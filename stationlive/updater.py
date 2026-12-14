@@ -6,7 +6,7 @@
                 pendant qu'il tourne), relance la nouvelle version ; l'ancien est effacé
                 au démarrage suivant (cleanup()).
 
-Seuls les fichiers publiés sur github.com/f4gopdenis-cyber/StationLive_F4GOP sont acceptés.
+Seuls les fichiers publiés sur github.com/f4gopdenis-cyber/LiveCam_F4GOP sont acceptés.
 
 Repris d'HFImage F4GOP (meme systeme de mise a jour pour tous les programmes F4GOP).
 """
@@ -23,7 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-REPO = "f4gopdenis-cyber/StationLive_F4GOP"
+REPO = "f4gopdenis-cyber/LiveCam_F4GOP"
 LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE_URL = f"https://github.com/{REPO}/releases/latest"
 LEGACY = False                                    # pas de variante Windows 7 pour Station Live

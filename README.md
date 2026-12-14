@@ -21,7 +21,7 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 
 ## 2. Installation et mises à jour
 
-1. Télécharge **StationLive_F4GOP.exe** dans les [Releases](https://github.com/f4gopdenis-cyber/StationLive_F4GOP/releases/latest). Il n'y a qu'un seul fichier, et Hamlib est intégré.
+1. Télécharge **StationLive_F4GOP.exe** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest). Il n'y a qu'un seul fichier, et Hamlib est intégré.
 2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
 3. **Mises à jour automatiques** : au démarrage, Station Live propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, remplace et relance). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
