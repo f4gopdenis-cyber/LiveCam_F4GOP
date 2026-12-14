@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Station Live F4GOP - diffusion en direct de la station radio vers Twitch,
+sans OBS : cameras, ecran, bandeau des postes Kenwood (CAT), son, encodage.
+
+Auteur  : Denis F4GOP - f4gop.denis@gmail.com
+Licence : MIT
+
+    python station_live.py            -> programme normal
+    python station_live.py --debug    -> trames CAT dans le journal
+"""
+import argparse
+import faulthandler
+import sys
+import threading
+import time
+import traceback
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
+from stationlive.cat import Journal
+from stationlive.config import (APP_NAME, VERSION, config_path, crash_log_path, load_config,
+                                log_exception)
+
+
+def install_crash_log(journal):
+    """Toute erreur (meme un plantage de Windows sans message) est ecrite dans crash.log."""
+    f = open(crash_log_path(), "a", encoding="utf-8")
+    f.write("\n----- demarrage %s  v%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION))
+    f.flush()
+    faulthandler.enable(file=f, all_threads=True)     # plantages natifs (son, camera...)
+
+    def hook(exc_type, exc, tb):
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        log_exception(text)
+        journal.write("ERREUR : %s (détail dans crash.log)" % exc)
+
+    sys.excepthook = hook
+    threading.excepthook = lambda a: hook(a.exc_type, a.exc_value, a.exc_traceback)
+    return f
+from stationlive.ui import MainWindow
+
+
+def selftest(path):
+    """Autotest (fabrication sur GitHub) : chaque partie importante, sans radio ni camera."""
+    import copy
+    import os
+    lines, ok = [], True
+
+    def check(name, fn):
+        nonlocal ok
+        try:
+            r = fn()
+            lines.append("%s -> OK %s" % (name, r or ""))
+        except Exception as e:
+            ok = False
+            lines.append("%s -> ECHEC %s" % (name, e))
+
+    from PySide6.QtGui import QGuiApplication
+    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    from stationlive import cat, config, core, extras, overlay, rigs, updater, weather
+
+    def t_rigctld():
+        import subprocess
+        exe = rigs.find_rigctld()
+        if not exe:
+            raise RuntimeError("rigctld introuvable")
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20,
+                             creationflags=0x08000000 if sys.platform == "win32" else 0)
+        return (out.stdout or out.stderr).strip().splitlines()[0]
+
+    def t_overlay():
+        st = {"callsign": "F4GOP", "locator": "IN98QR", "active": 0, "rigs": [
+            {"label": "TS-990S", "connected": True, "freq": 14205000, "mode": "USB", "tx": True,
+             "segments": 9, "s_text": "S9", "last_change": 0}]}
+        n = len(overlay.OverlayRenderer(1280, 720).render(st))
+        w = extras.weather_patch(weather.parse_current({"current": {"temperature_2m": 7, "weather_code": 61}}) |
+                                 {"place": "Flers"}, {}, "haut-gauche", 1280, 720, 150, 0.67)
+        if n != 2 or w is None:
+            raise RuntimeError("bandeau ou meteo non dessines")
+        return "(bandeau, ON AIR, meteo)"
+
+    def t_station():
+        cfg = copy.deepcopy(config.DEFAULT_CONFIG)
+        cfg.update(demo_rigs=True, check_updates=False)
+        cfg["cameras"][0]["source"] = "test"
+        cfg["screen"]["monitor"] = "test"
+        cfg["weather"]["enabled"] = False
+        for ch in cfg["audio"]["channels"]:
+            ch["device"] = ""
+        stn = core.Station(cfg, cat.Journal())
+        stn.start()
+        import time
+        time.sleep(3)
+        img, state = stn.latest, stn.rig_state()
+        stn.stop()
+        if img is None or not all(r["connected"] for r in state["rigs"]):
+            raise RuntimeError("image ou postes simules absents")
+        return "(image %dx%d, %d postes simules)" % (img.shape[1], img.shape[0], len(state["rigs"]))
+
+    lines.append("Station Live F4GOP %s - autotest" % config.VERSION)
+    check("Liste des postes Hamlib %s" % rigs.HAMLIB_VERSION, lambda: "(%d postes)" % len(rigs.HAMLIB))
+    check("Hamlib rigctld integre", t_rigctld)
+    check("Bandeau et meteo", t_overlay)
+    check("Composition video (postes et camera simules)", t_station)
+    check("Mise a jour : numeros de version", lambda: updater.newer("v0.2.1", "0.2.0") or (_ for _ in ()).throw(
+        RuntimeError("comparaison fausse")))
+    lines.append("RÉSULTAT : %s" % ("OK" if ok else "ÉCHEC"))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return 0 if ok else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=APP_NAME)
+    ap.add_argument("--debug", action="store_true", help="trames CAT dans le journal")
+    ap.add_argument("--screenshot", help=argparse.SUPPRESS)   # capture de la fenetre (essais)
+    ap.add_argument("--selftest", help=argparse.SUPPRESS)     # autotest (fabrication sur GitHub)
+    args = ap.parse_args()
+    if args.selftest:
+        sys.exit(selftest(args.selftest))
+
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    cfg = load_config()
+    journal = Journal()
+    journal.write("%s v%s - reglages : %s" % (APP_NAME, VERSION, config_path()))
+    crash_file = install_crash_log(journal)   # garde le fichier ouvert pour faulthandler
+    default_style = app.style().objectName()     # style de Windows, pour le theme "Systeme"
+    from stationlive.theme import remember_system_look
+    remember_system_look(app)                     # couleurs de Windows (clair ou sombre)
+    win = MainWindow(cfg, journal, args.debug, default_style)
+    win.resize(1280, 760)
+    win.show()
+
+    if args.screenshot:
+        def shot():
+            win.grab().save(args.screenshot)
+            win.station.stop()
+            app.quit()
+        QTimer.singleShot(5000, shot)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

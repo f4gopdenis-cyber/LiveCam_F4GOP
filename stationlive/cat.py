@@ -1,0 +1,230 @@
+# -*- coding: utf-8 -*-
+"""Lecture CAT des postes Kenwood TS-990S / TS-890 (reprise de Station Overlay v1)."""
+import collections
+import math
+import random
+import threading
+import time
+
+try:
+    import serial
+    import serial.tools.list_ports
+except ImportError:
+    serial = None
+
+KENWOOD_MODES = {
+    "1": "LSB", "2": "USB", "3": "CW", "4": "FM", "5": "AM",
+    "6": "FSK", "7": "CW-R", "9": "FSK-R", "A": "PSK", "B": "PSK-R",
+    "C": "LSB-D", "D": "USB-D", "E": "FM-D", "F": "AM-D",
+    "G": "LSB-D2", "H": "USB-D2", "I": "FM-D2", "J": "AM-D2",
+    "K": "LSB-D3", "L": "USB-D3", "M": "FM-D3", "N": "AM-D3",
+}
+
+
+MODELS = {
+    "TS-990S": {"sm_cmd": "SM0;"},   # SM0 = recepteur principal
+    "TS-890": {"sm_cmd": "SM;"},
+}
+
+
+BAUDS = [4800, 9600, 19200, 38400, 57600, 115200]
+
+
+def smeter(raw, s9_raw, max_raw):
+    """Valeur brute Kenwood -> (segments allumes sur 15, texte 'S7' / 'S9+20')."""
+    s9_raw = max(1, s9_raw)
+    max_raw = max(s9_raw + 1, max_raw)
+    raw = max(0, min(raw, max_raw))
+    if raw <= s9_raw:
+        s = raw / s9_raw * 9
+        return s, "S%d" % int(round(s))
+    db = (raw - s9_raw) / (max_raw - s9_raw) * 60
+    step = int(round(db / 10)) * 10
+    return 9 + db / 10, ("S9+%d" % step) if step else "S9"
+
+
+class Journal:
+    """Journal partage entre les fils et la fenetre."""
+
+    def __init__(self, maxlen=500):
+        self.lines = collections.deque(maxlen=maxlen)
+        self.count = 0
+        self.lock = threading.Lock()
+
+    def write(self, msg):
+        line = time.strftime("%H:%M:%S  ") + msg
+        with self.lock:
+            self.lines.append(line)
+            self.count += 1
+        try:
+            print(line, flush=True)
+        except Exception:
+            pass
+
+    def since(self, count):
+        with self.lock:
+            new = self.count - count
+            return self.count, list(self.lines)[-new:] if new > 0 else []
+
+
+class RigState:
+    def __init__(self, rig_cfg):
+        self.lock = threading.Lock()
+        self.label = rig_cfg["label"]
+        self.s9_raw = int(rig_cfg["s9_raw"])
+        self.max_raw = int(rig_cfg["max_raw"])
+        self.connected = False
+        self.freq = 0
+        self.mode = ""
+        self.tx = False
+        self.raw = 0
+        self.last_change = 0.0
+
+    def set_connected(self, value):
+        with self.lock:
+            self.connected = value
+            if not value:
+                self.tx = False
+
+    def update(self, freq=None, mode=None, tx=None, raw=None):
+        with self.lock:
+            now = time.time()
+            if freq is not None and freq != self.freq:
+                self.freq, self.last_change = freq, now
+            if mode is not None and mode != self.mode:
+                self.mode, self.last_change = mode, now
+            if tx is not None:
+                if tx and not self.tx:
+                    self.last_change = now
+                self.tx = tx
+            if raw is not None:
+                self.raw = raw
+
+    def snapshot(self):
+        with self.lock:
+            segs, text = smeter(self.raw, self.s9_raw, self.max_raw)
+            return {
+                "label": self.label,
+                "connected": self.connected,
+                "freq": self.freq,
+                "mode": self.mode,
+                "tx": self.tx,
+                "segments": round(segs, 2),
+                "s_text": text,
+                "last_change": self.last_change,
+            }
+
+
+class CatPoller(threading.Thread):
+    def __init__(self, rig_cfg, state, journal, stop_event, poll_ms, debug=False):
+        super().__init__(daemon=True)
+        self.cfg = rig_cfg
+        self.state = state
+        self.journal = journal
+        self.stop_event = stop_event
+        self.poll = max(50, int(poll_ms)) / 1000.0
+        self.debug = debug
+        from .rigs import find_model          # catalogue de tous les postes de la famille Kenwood
+        _, _, info = find_model(rig_cfg.get("brand"), rig_cfg.get("model"))
+        self.sm_cmd = info.get("sm_cmd", "SM;")
+        self.modes = info.get("modes", KENWOOD_MODES)
+        self.buf = b""
+
+    def log(self, msg):
+        self.journal.write("%s : %s" % (self.cfg["label"], msg))
+
+    def run(self):
+        last_error = None
+        while not self.stop_event.is_set():
+            try:
+                with serial.Serial(self.cfg["port"], int(self.cfg["baud"]),
+                                   timeout=0.1, write_timeout=1,
+                                   rtscts=bool(self.cfg.get("rtscts"))) as ser:
+                    self.log("port %s ouvert (%s bauds)" % (self.cfg["port"], self.cfg["baud"]))
+                    last_error = None
+                    self.loop(ser)
+            except (serial.SerialException, OSError, ValueError) as e:
+                self.state.set_connected(False)
+                if str(e) != last_error:
+                    self.log("port %s indisponible (%s) - nouvel essai toutes les 3 s"
+                             % (self.cfg["port"], e))
+                    last_error = str(e)
+                self.stop_event.wait(3)
+        self.state.set_connected(False)
+
+    def loop(self, ser):
+        silent = 0
+        self.buf = b""
+        while not self.stop_event.is_set():
+            got_if = self.query(ser, "IF;", "IF")
+            self.query(ser, self.sm_cmd, "SM")
+            if got_if:
+                if silent >= 5 or not self.state.connected:
+                    self.log("poste en ligne")
+                silent = 0
+                self.state.set_connected(True)
+            else:
+                silent += 1
+                if silent == 5:
+                    self.log("aucune reponse du poste (eteint ? mauvaise vitesse ?)")
+                    self.state.set_connected(False)
+            self.stop_event.wait(self.poll)
+
+    def query(self, ser, cmd, prefix):
+        ser.write(cmd.encode("ascii"))
+        deadline = time.time() + 0.5
+        while time.time() < deadline:
+            chunk = ser.read(ser.in_waiting or 1)
+            if chunk:
+                self.buf += chunk
+            while b";" in self.buf:
+                frame, self.buf = self.buf.split(b";", 1)
+                text = frame.decode("ascii", "replace").strip()
+                if text:
+                    self.handle(text)
+                    if text.startswith(prefix):
+                        return text
+        return None
+
+    def handle(self, text):
+        if self.debug:
+            self.log("<- %s;" % text)
+        if text.startswith("IF"):
+            body = text[2:]
+            # P1 freq(11) P2(5) P3 RIT/XIT(5) P4 P5 P6(1+1+1) P7(2) P8 TX/RX P9 mode
+            if len(body) >= 28 and body[:11].isdigit():
+                self.state.update(freq=int(body[:11]),
+                                  tx=(body[26] == "1"),
+                                  mode=self.modes.get(body[27], "?"))
+        elif text.startswith("FA") and text[2:].isdigit():
+            self.state.update(freq=int(text[2:]))
+        elif text.startswith("SM"):
+            digits = text[-4:]
+            if digits.isdigit():
+                self.state.update(raw=int(digits))
+
+
+class DemoPoller(threading.Thread):
+    """Postes simules, pour regler OBS sans radio."""
+
+    def __init__(self, index, state, journal, stop_event):
+        super().__init__(daemon=True)
+        self.index, self.state, self.stop_event = index, state, stop_event
+        journal.write("%s : mode demo (poste simule)" % state.label)
+
+    def run(self):
+        self.state.set_connected(True)
+        freq, mode = (14205000, "USB") if self.index == 0 else (7074000, "USB-D")
+        t0 = time.time()
+        while not self.stop_event.is_set():
+            t = time.time() - t0
+            if self.index == 0:
+                tx = (t % 24) > 18          # emission 6 s toutes les 24 s
+                raw = int(22 + 12 * math.sin(t / 2) + random.randint(-3, 3))
+            else:
+                tx = False
+                if random.random() < 0.01:
+                    freq += random.choice([-500, 500])
+                raw = int(14 + 6 * math.sin(t / 3) + random.randint(-2, 2))
+            self.state.update(freq=freq, mode=mode, tx=tx, raw=max(0, raw))
+            self.stop_event.wait(0.2)

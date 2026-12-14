@@ -1,0 +1,1588 @@
+# -*- coding: utf-8 -*-
+"""Fenetre principale et fenetre de reglages."""
+import sys
+import threading
+import time
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+                               QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QPushButton, QRadioButton, QSlider, QSpinBox, QTabWidget,
+                               QVBoxLayout, QWidget, QColorDialog, QFileDialog, QDoubleSpinBox)
+
+from . import audio as audio_mod
+from .cat import BAUDS
+from . import rigs
+from .config import APP_NAME, SCENES, VERSION, config_path, log_exception, save_config
+from .core import Station
+from .devices import list_cameras, list_monitors
+from .encoder import ENCODER_NAMES
+from .meter import RigPanel
+from .extras import CORNERS, DEFAULT_CORNER
+from . import weather as weather_mod
+from . import updater
+from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
+                    system_colors, theme_colors)
+
+try:
+    import serial.tools.list_ports as list_ports
+except ImportError:
+    list_ports = None
+
+RESOLUTIONS = ["854x480", "1280x720", "1920x1080"]
+CAM_RES = ["640x480", "1280x720", "1920x1080"]
+X264_PRESETS = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"]
+
+
+WINDOWS = sys.platform == "win32"
+
+
+def fill_com_ports(combo, current):
+    """Ports presents en premier (avec leur description), puis COM1 a COM99,
+    meme non detectes (poste eteint, cable debranche, port virtuel)."""
+    present = []
+    if list_ports:
+        try:
+            present = sorted(list_ports.comports(), key=lambda p: (len(p.device), p.device))
+        except Exception:
+            present = []
+    combo.blockSignals(True)
+    combo.clear()
+    names = set()
+    for p in present:
+        desc = p.description if p.description and p.description != "n/a" else ""
+        desc = desc.replace("(%s)" % p.device, "").strip()          # pas de « (COM5) » en double
+        combo.addItem("✓ %s — %s" % (p.device, desc) if desc else "✓ %s" % p.device, p.device)
+        names.add(p.device.upper())
+    if present:
+        combo.insertSeparator(combo.count())
+    if WINDOWS or not present:
+        for i in range(1, 100):
+            if "COM%d" % i not in names:
+                combo.addItem("COM%d" % i, "COM%d" % i)
+    idx = combo.findData(current)
+    if idx < 0:
+        idx = next((i for i in range(combo.count()) if (combo.itemData(i) or "").upper() == (current or "").upper()), -1)
+    if idx >= 0:
+        combo.setCurrentIndex(idx)
+    else:
+        combo.setEditText(current or "")
+    if combo.lineEdit():
+        combo.lineEdit().setCursorPosition(0)       # le debut (« COM5 ») toujours visible
+    combo.blockSignals(False)
+
+
+def port_name(text):
+    """'✓ COM5 — Silicon Labs...' -> 'COM5' ; un texte tape a la main est garde tel quel."""
+    import re
+    t = (text or "").replace("✓", "").strip()
+    m = re.match(r"(COM\d+)\b", t, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    return t.split(" — ")[0].strip()
+
+
+def netssl_explain(e):
+    from . import netssl
+    return netssl.explain(e)
+
+
+def mono(size=10, bold=False):
+    f = QFont("Consolas")
+    f.setStyleHint(QFont.Monospace)
+    f.setPointSize(size)
+    f.setBold(bold)
+    return f
+
+
+# =============================================================================
+# Apercu : meteo et images deplacables a la souris
+# =============================================================================
+class PreviewLabel(QLabel):
+    """Apercu video. Glisser = deplacer la meteo / l'image ; molette = taille ;
+    double-clic = retour au coin d'origine."""
+    ORDER = ("weather", "slideshow", "logo")      # du dessus vers le dessous
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.setMouseTracking(True)
+        self.drag = None
+        self.hover = None
+
+    # --- conversions ecran -> image video
+    def _geom(self):
+        st = self.win.station
+        pix = self.pixmap()
+        if st is None or pix is None or pix.isNull():
+            return None
+        pw, ph = pix.width() / pix.devicePixelRatio(), pix.height() / pix.devicePixelRatio()
+        ox, oy = (self.width() - pw) / 2, (self.height() - ph) / 2
+        return ox, oy, pw / st.W, st
+
+    def to_frame(self, pt):
+        g = self._geom()
+        if not g:
+            return None
+        ox, oy, k, st = g
+        return (pt.x() - ox) / k, (pt.y() - oy) / k
+
+    def element_at(self, pt):
+        f = self.to_frame(pt)
+        comp = self.win.station.compositor if self.win.station else None
+        if not f or not comp:
+            return None
+        for key in self.ORDER:
+            box = comp.hit_boxes.get(key)
+            if box and box[0] <= f[0] <= box[0] + box[2] and box[1] <= f[1] <= box[1] + box[3]:
+                return key
+        return None
+
+    def elem_cfg(self, key):
+        return self.win.cfg["weather"] if key == "weather" else self.win.cfg["images"][key]
+
+    # --- souris
+    def mousePressEvent(self, ev):
+        key = self.element_at(ev.position())
+        if ev.button() == Qt.LeftButton and key:
+            box = self.win.station.compositor.hit_boxes[key]
+            self.drag = (key, self.to_frame(ev.position()), box[0], box[1])
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, ev):
+        if self.drag:
+            key, start, ex, ey = self.drag
+            f = self.to_frame(ev.position())
+            st = self.win.station
+            if f:
+                c = self.elem_cfg(key)
+                c["corner"] = "libre"
+                c["pos"] = [round((ex + f[0] - start[0]) / st.W, 4), round((ey + f[1] - start[1]) / st.H, 4)]
+            return
+        key = self.element_at(ev.position())
+        if key != self.hover:
+            self.hover = key
+            self.setCursor(Qt.OpenHandCursor if key else Qt.ArrowCursor)
+            self.setToolTip("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin"
+                            if key else "")
+
+    def mouseReleaseEvent(self, ev):
+        if self.drag:
+            self.drag = None
+            self.setCursor(Qt.OpenHandCursor if self.element_at(ev.position()) else Qt.ArrowCursor)
+            save_config(self.win.cfg)
+
+    def mouseDoubleClickEvent(self, ev):
+        key = self.element_at(ev.position())
+        if key:
+            c = self.elem_cfg(key)
+            c["corner"] = DEFAULT_CORNER[key]
+            c["pos"] = None
+            save_config(self.win.cfg)
+
+    def wheelEvent(self, ev):
+        key = self.element_at(ev.position())
+        if not key:
+            return super().wheelEvent(ev)
+        step = 1 if ev.angleDelta().y() > 0 else -1
+        c = self.elem_cfg(key)
+        if key == "weather":
+            c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
+        else:
+            c["size"] = max(3, min(90, int(c.get("size", 15)) + step))
+        save_config(self.win.cfg)
+        ev.accept()
+
+    def leaveEvent(self, ev):
+        self.hover = None
+
+
+# =============================================================================
+# Fenetre principale
+# =============================================================================
+class MainWindow(QMainWindow):
+    def __init__(self, cfg, journal, debug=False, default_style="Fusion"):
+        super().__init__()
+        self.cfg, self.journal, self.debug = cfg, journal, debug
+        self.default_style = default_style
+        self.station = None
+        self.seen = 0
+        self.slow_since = None
+        self.setWindowTitle("%s  v%s" % (APP_NAME, VERSION))
+
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QHBoxLayout(central)
+
+        # ---- colonne gauche : apercu, etat, journal
+        left = QVBoxLayout()
+        root.addLayout(left, 1)
+        self.preview = PreviewLabel(self)
+        self.preview.setMinimumSize(768, 432)
+        self.preview.setAlignment(Qt.AlignCenter)
+        self.preview.setStyleSheet("background:#111;")
+        self.upd_bar = QWidget()
+        self.upd_bar.setStyleSheet("background:#ff9f1a; border-radius:4px;")
+        ub = QHBoxLayout(self.upd_bar)
+        ub.setContentsMargins(10, 4, 6, 4)
+        self.upd_lbl = QLabel("")
+        self.upd_lbl.setStyleSheet("color:#1a1a1a; font-weight:bold; background:transparent;")
+        ub.addWidget(self.upd_lbl, 1)
+        for text, fn in (("Nouveautés", self.show_update_notes), ("Mettre à jour", self.do_update),
+                         ("Ignorer cette version", self.skip_update), ("Plus tard", lambda: self.upd_bar.hide())):
+            b = QPushButton(text)
+            b.setStyleSheet("QPushButton { background:#fff3e0; color:#1a1a1a; border:1px solid #c77700;"
+                            " border-radius:4px; padding:3px 8px; }")
+            b.clicked.connect(fn)
+            ub.addWidget(b)
+        self.upd_bar.hide()
+        left.addWidget(self.upd_bar)
+        self.upd_info = None
+        self.upd_result = None
+        self.upd_progress = None
+        self.update_after_live = False
+        left.addWidget(self.preview, 1)
+        self.status = QLabel("Prêt")
+        self.status.setFont(mono(11, True))
+        left.addWidget(self.status)
+        self.warning = QLabel("")
+        self.warning.setStyleSheet("font-weight:bold;")
+        self.warning.setWordWrap(True)
+        left.addWidget(self.warning)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setFont(mono(9))
+        self.log.setMaximumHeight(120)
+        left.addWidget(self.log)
+
+        # ---- colonne droite : commandes
+        right = QVBoxLayout()
+        panel = QWidget()
+        panel.setLayout(right)
+        panel.setFixedWidth(366)
+        root.addWidget(panel)
+
+        g = QGroupBox("Scène")
+        v = QVBoxLayout(g)
+        self.scene_buttons = {}
+        for key, label in SCENES:
+            b = QRadioButton(label)
+            b.toggled.connect(lambda on, k=key: on and self.set_scene(k))
+            v.addWidget(b)
+            self.scene_buttons[key] = b
+        extra_row = QHBoxLayout()
+        self.extra_buttons = {}
+        for key, label, tip in (("weather", "Météo", "Afficher la météo sur la vidéo"),
+                                ("logo", "Image", "Afficher l'image fixe (logo, QSL...)"),
+                                ("slideshow", "Diapo", "Faire défiler les images du dossier choisi"),
+                                ("pause", "Pause", "Écran de pause en plein écran")):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda on, k=key: self.toggle_extra(k, on))
+            extra_row.addWidget(b)
+            self.extra_buttons[key] = b
+        v.addLayout(extra_row)
+        right.addWidget(g)
+
+        g = QGroupBox("Caméra")
+        v = QVBoxLayout(g)
+        self.cam_grid = QGridLayout()
+        v.addLayout(self.cam_grid)
+        self.cam_buttons = []
+        dual = QHBoxLayout()
+        self.dual_side = QRadioButton("Côte à côte")
+        self.dual_pip = QRadioButton("Incrustation")
+        self.dual_swap = QPushButton("Inverser")
+        self.dual_swap.setToolTip("Échange les deux caméras (grande / petite, gauche / droite)")
+        self.dual_side.toggled.connect(lambda on: on and self.set_dual("side"))
+        self.dual_pip.toggled.connect(lambda on: on and self.set_dual("pip"))
+        self.dual_swap.clicked.connect(self.swap_cameras)
+        for wdg in (self.dual_side, self.dual_pip, self.dual_swap):
+            dual.addWidget(wdg)
+        self.dual_label = QLabel("Les deux caméras activées :")
+        self.dual_label.setProperty("role", "hint")
+        v.addWidget(self.dual_label)
+        v.addLayout(dual)
+        right.addWidget(g)
+
+        g = QGroupBox("Postes")
+        v = QVBoxLayout(g)
+        self.rig_panel = RigPanel()
+        v.addWidget(self.rig_panel)
+        right.addWidget(g)
+
+        g = QGroupBox("Son")
+        self.audio_grid = QGridLayout(g)
+        self.audio_rows = []
+        right.addWidget(g)
+
+        g = QGroupBox("Twitch")
+        v = QVBoxLayout(g)
+        self.bw_test = QCheckBox("Test de bande passante (rien n'est diffusé)")
+        self.bw_test.setChecked(bool(cfg["stream"].get("bandwidth_test")))
+        self.bw_test.toggled.connect(lambda on: cfg["stream"].__setitem__("bandwidth_test", on))
+        v.addWidget(self.bw_test)
+        self.live_btn = QPushButton("DÉMARRER LE DIRECT")
+        self.live_btn.setMinimumHeight(48)
+        self.live_btn.clicked.connect(self.toggle_live)
+        v.addWidget(self.live_btn)
+        self.settings_btn = QPushButton("Réglages...")
+        self.settings_btn.clicked.connect(self.open_settings)
+        v.addWidget(self.settings_btn)
+        right.addWidget(g)
+        right.addStretch(1)
+
+        self.style_live_button(False)
+        self.apply_appearance()
+        self.start_station()
+
+        self.t_preview = QTimer(self)
+        self.t_preview.timeout.connect(self.update_preview)
+        self.t_preview.start(66)
+        self.t_info = QTimer(self)
+        self.t_info.timeout.connect(self.update_info)
+        self.t_info.start(250)
+        # mise a jour automatique (meme systeme qu'HFImage)
+        try:
+            updater.cleanup()
+        except Exception:
+            pass
+        if cfg.get("check_updates", True):
+            QTimer.singleShot(4000, lambda: self.check_updates(manual=False))
+
+    # ---------------------------------------------------------------- station
+    def start_station(self):
+        if self.station:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                self.station.stop(wait=True)     # attend la liberation camera / son / COM
+            finally:
+                QApplication.restoreOverrideCursor()
+        self.station = Station(self.cfg, self.journal, self.debug)
+        self.station.start()
+        # detection des encodeurs en arriere-plan (quelques secondes)
+        threading.Thread(target=self.station.available_encoders, daemon=True).start()
+        self.reload_controls()
+
+    def reload_controls(self):
+        cfg = self.cfg
+        self.scene_buttons.get(cfg.get("scene", "camera"), self.scene_buttons["camera"]).setChecked(True)
+        while self.cam_grid.count():
+            w = self.cam_grid.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        self.cam_buttons = []
+        for i, c in enumerate(cfg["cameras"]):
+            lab = QLabel(c["name"])
+            btn = QPushButton()
+            btn.setCheckable(True)
+            btn.setFixedWidth(120)
+            if not str(c.get("source", "")).strip():
+                btn.setEnabled(False)
+                btn.setToolTip("Aucune source : à régler dans Réglages > Caméras")
+            btn.clicked.connect(lambda on, k=i: self.set_camera(k, on))
+            self.cam_grid.addWidget(lab, i, 0)
+            self.cam_grid.addWidget(btn, i, 1)
+            self.cam_buttons.append(btn)
+        self.refresh_camera_buttons()
+        if hasattr(self, "extra_buttons"):
+            self.refresh_extra_buttons()
+
+        while self.audio_grid.count():
+            w = self.audio_grid.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        self.audio_rows = []
+        for i, ch in enumerate(self.station.audio.channels):
+            name = QLabel(ch.cfg["label"])
+            bar = QProgressBar()
+            bar.setRange(0, 60)
+            bar.setTextVisible(False)
+            bar.setMaximumHeight(12)
+            gain = QSlider(Qt.Horizontal)
+            gain.setRange(0, 200)
+            gain.setValue(int(float(ch.cfg.get("gain", 1.0)) * 100))
+            gain.setToolTip("Volume")
+            gain.valueChanged.connect(lambda v, c=ch: c.cfg.__setitem__("gain", v / 100.0))
+            mute = QCheckBox("Muet")
+            mute.setChecked(bool(ch.cfg.get("muted")))
+            mute.toggled.connect(lambda on, c=ch: c.cfg.__setitem__("muted", on))
+            if not ch.cfg.get("device"):
+                name.setText(ch.cfg["label"] + " (aucun)")
+            self.audio_grid.addWidget(name, i * 2, 0)
+            self.audio_grid.addWidget(mute, i * 2, 1)
+            self.audio_grid.addWidget(bar, i * 2 + 1, 0)
+            self.audio_grid.addWidget(gain, i * 2 + 1, 1)
+            self.audio_rows.append((ch, bar))
+
+    def apply_appearance(self):
+        ap = self.cfg.setdefault("appearance", {})
+        self.colors = apply_theme(QApplication.instance(), ap, self.default_style)
+        c = self.colors
+        self.warning.setStyleSheet("color:%s; font-weight:bold;" % c["warning"])
+        self.rig_panel.set_colors(QColor(c["accent"]), freq_color(ap, "window", c["bg"]), QColor(c["danger"]))
+        self.refresh_camera_buttons()
+        if hasattr(self, "extra_buttons"):
+            self.refresh_extra_buttons()
+
+    def _extra_cfg(self, key):
+        if key == "weather":
+            return self.cfg["weather"]
+        return self.cfg["images"][key]
+
+    def toggle_extra(self, key, on):
+        c = self._extra_cfg(key)
+        if on and key == "logo" and not c.get("path"):
+            QMessageBox.information(self, APP_NAME, "Choisissez d'abord l'image dans Réglages > Météo et images.")
+            on = False
+        if on and key == "slideshow" and not c.get("folder"):
+            QMessageBox.information(self, APP_NAME, "Choisissez d'abord le dossier dans Réglages > Météo et images.")
+            on = False
+        c["active" if key == "pause" else "enabled"] = on
+        if key == "weather" and on and getattr(self.station, "weather", None):
+            self.station.weather.refresh_now()
+        self.refresh_extra_buttons()
+
+    def refresh_extra_buttons(self):
+        c = getattr(self, "colors", None) or {}
+        acc = c.get("accent", "#3DDC97")
+        for key, b in self.extra_buttons.items():
+            cc = self._extra_cfg(key)
+            on = bool(cc.get("active" if key == "pause" else "enabled"))
+            b.setChecked(on)
+            if on:
+                col = c.get("danger", "#FF3B3B") if key == "pause" else acc
+                b.setStyleSheet("QPushButton { background:%s; color:%s; font-weight:bold; border:1px solid %s;"
+                                " border-radius:4px; padding:3px; }" % (col, best_text(col), col))
+            else:
+                b.setStyleSheet("")
+
+    def set_scene(self, key):
+        self.cfg["scene"] = key
+
+    def set_camera(self, idx, on):
+        """Chaque camera s'active ou se desactive independamment (les deux possibles)."""
+        act = set(self.cfg.get("active_cameras", []))
+        if on:
+            act.add(idx)
+        else:
+            act.discard(idx)
+        self.cfg["active_cameras"] = sorted(act)
+        self.refresh_camera_buttons()
+
+    def set_dual(self, layout):
+        self.cfg["dual_layout"] = layout
+
+    def swap_cameras(self):
+        self.cfg["dual_swap"] = not self.cfg.get("dual_swap", False)
+
+    def refresh_camera_buttons(self):
+        active = set(self.cfg.get("active_cameras", []))
+        both = len(active) >= 2
+        for wdg in (self.dual_side, self.dual_pip, self.dual_swap, self.dual_label):
+            wdg.setEnabled(both)
+        self.dual_side.blockSignals(True)
+        self.dual_pip.blockSignals(True)
+        (self.dual_pip if self.cfg.get("dual_layout") == "pip" else self.dual_side).setChecked(True)
+        self.dual_side.blockSignals(False)
+        self.dual_pip.blockSignals(False)
+        c = getattr(self, "colors", None) or {}
+        for i, btn in enumerate(self.cam_buttons):
+            on = (i in active)
+            btn.setChecked(on)
+            if not btn.isEnabled():
+                btn.setText("non réglée")
+                btn.setStyleSheet("")
+            elif on:
+                acc = c.get("accent", "#3DDC97")
+                btn.setText("ACTIVÉE")
+                # bordure explicite : le bouton est dessine entierement par le programme
+                # (sinon certains styles de Windows le hachurent quand il est enfonce)
+                btn.setStyleSheet("QPushButton { background:%s; color:%s; font-weight:bold; border:1px solid %s;"
+                                  " border-radius:4px; padding:3px; }" % (acc, best_text(acc), acc))
+            else:
+                btn.setText("désactivée")
+                btn.setStyleSheet("")
+
+    # ---------------------------------------------------------------- direct
+    def style_live_button(self, live):
+        if live:
+            self.live_btn.setText("ARRÊTER LE DIRECT")
+            self.live_btn.setStyleSheet("background:#c62828; color:white; font-weight:bold; font-size:15px;")
+        else:
+            self.live_btn.setText("DÉMARRER LE DIRECT")
+            self.live_btn.setStyleSheet("background:#2e7d32; color:white; font-weight:bold; font-size:15px;")
+
+    # ---------------------------------------------------------------- mises a jour
+    def check_updates(self, manual=False):
+        """Regarde sur GitHub s'il existe une version plus recente (en arriere-plan)."""
+        def work():
+            try:
+                self.upd_result = ("ok", updater.check(), manual)
+            except Exception as e:
+                self.upd_result = ("err", e, manual)
+        self.upd_result = None
+        threading.Thread(target=work, daemon=True).start()
+        if manual:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+        self._wait_check(manual)
+
+    def _wait_check(self, manual):
+        if self.upd_result is None:
+            QTimer.singleShot(200, lambda: self._wait_check(manual))
+            return
+        if manual:
+            QApplication.restoreOverrideCursor()
+        kind, data, manual = self.upd_result
+        if kind == "err":
+            self.journal.write("Mise à jour : vérification impossible (%s)" % netssl_explain(data))
+            if manual:
+                QMessageBox.warning(self, APP_NAME, "Vérification impossible :\n%s" % netssl_explain(data))
+            return
+        if updater.newer(data["version"], VERSION) and (manual or data["version"] != self.cfg.get("skip_version")):
+            self.upd_info = data
+            self.upd_lbl.setText("Station Live %s est disponible (vous avez la %s)" % (data["version"], VERSION))
+            self.upd_bar.show()
+            self.journal.write("Mise à jour : version %s disponible" % data["version"])
+        elif manual:
+            QMessageBox.information(self, APP_NAME, "Station Live %s est à jour." % VERSION)
+
+    def show_update_notes(self):
+        info = self.upd_info or {}
+        box = QMessageBox(self)
+        box.setWindowTitle("Nouveautés de la version %s" % info.get("version", "?"))
+        box.setTextFormat(Qt.MarkdownText)
+        box.setText((info.get("notes") or "Voir la page de la version sur GitHub.")[:4000]
+                    + "\n\n[Page de la version sur GitHub](%s)" % (info.get("page") or updater.PAGE_URL))
+        box.exec()
+
+    def skip_update(self):
+        if self.upd_info:
+            self.cfg["skip_version"] = self.upd_info["version"]
+            save_config(self.cfg)
+        self.upd_bar.hide()
+
+    def do_update(self):
+        info = self.upd_info
+        if not info:
+            return
+        if self.station and self.station.encoder:          # jamais pendant un direct
+            self.update_after_live = True
+            QMessageBox.information(self, APP_NAME, "Vous êtes en direct : la mise à jour vous sera proposée "
+                                                    "dès la fin du direct.")
+            return
+        if not updater.frozen() or not info.get("url"):
+            import webbrowser
+            webbrowser.open(info.get("page") or updater.PAGE_URL)
+            return
+        from PySide6.QtWidgets import QProgressDialog
+        dlg = QProgressDialog("Téléchargement de Station Live %s..." % info["version"], "Annuler", 0, 100, self)
+        dlg.setWindowTitle(APP_NAME)
+        dlg.setMinimumDuration(0)
+        stop = threading.Event()
+        dlg.canceled.connect(stop.set)
+        state = {"frac": 0.0, "done": None}
+
+        def work():
+            try:
+                state["done"] = ("ok", updater.download(info, lambda f: state.__setitem__("frac", f), stop))
+            except Exception as e:
+                state["done"] = ("err", e)
+        threading.Thread(target=work, daemon=True).start()
+
+        def poll():
+            dlg.setValue(int(state["frac"] * 100))
+            if state["done"] is None:
+                QTimer.singleShot(150, poll)
+                return
+            dlg.close()
+            kind, val = state["done"]
+            if kind == "err":
+                if not stop.is_set():
+                    QMessageBox.warning(self, APP_NAME, "Mise à jour impossible :\n%s" % netssl_explain(val))
+                return
+            self._install_update(val)
+        poll()
+
+    def _install_update(self, path):
+        save_config(self.cfg)
+        try:
+            started = updater.install(path)
+        except updater.InstallError as e:
+            if updater.access_denied(e) and updater.install_elevated(e.path):
+                started = True
+            else:
+                QMessageBox.warning(self, APP_NAME, "La nouvelle version est téléchargée mais n'a pas pu remplacer "
+                                    "le programme :\n%s\n\nVous pouvez la copier à la main depuis :\n%s"
+                                    % (e, e.path))
+                return
+        if started:
+            self.journal.write("Mise à jour installée : redémarrage")
+            if self.station:
+                self.station.stop()
+            QApplication.quit()
+
+    def toggle_live(self):
+        if self.station.encoder:
+            if QMessageBox.question(self, APP_NAME, "Arrêter le direct ?") != QMessageBox.Yes:
+                return
+            self.station.end_live()
+            self.style_live_button(False)
+            self.settings_btn.setEnabled(True)
+            if self.update_after_live and self.upd_info:
+                self.update_after_live = False
+                if QMessageBox.question(self, APP_NAME, "Le direct est terminé. Installer maintenant Station "
+                                        "Live %s ?" % self.upd_info["version"]) == QMessageBox.Yes:
+                    self.do_update()
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            save_config(self.cfg)
+            self.station.go_live()
+        except RuntimeError as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, APP_NAME, str(e))
+            return
+        QApplication.restoreOverrideCursor()
+        self.style_live_button(True)
+        self.settings_btn.setEnabled(False)
+        self.slow_since = None
+
+    def open_settings(self):
+        dlg = SettingsDialog(self.cfg, self.station, self)
+        if dlg.exec() == QDialog.Accepted:
+            save_config(self.cfg)
+            self.apply_appearance()
+            self.journal.write("Réglages enregistrés - redémarrage des sources")
+            try:
+                self.start_station()
+            except Exception as e:
+                import traceback
+                self.journal.write("Erreur au redémarrage : %s" % e)
+                QMessageBox.warning(self, APP_NAME, "Erreur au redémarrage des sources :\n%s\n\n"
+                                    "Les réglages sont enregistrés : relancez le programme.\n"
+                                    "Détail dans crash.log" % e)
+                log_exception(traceback.format_exc())
+
+    # ---------------------------------------------------------------- affichage
+    def update_preview(self):
+        frame = self.station.latest if self.station else None
+        if frame is None:
+            return
+        h, w = frame.shape[:2]
+        img = QImage(frame.data, w, h, w * 3, QImage.Format_BGR888)
+        pix = QPixmap.fromImage(img).scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        # cadre pointille autour de l'element survole ou deplace
+        key = self.preview.drag[0] if self.preview.drag else self.preview.hover
+        box = self.station.compositor.hit_boxes.get(key) if key and self.station.compositor else None
+        if box:
+            k = pix.width() / w
+            p = QPainter(pix)
+            pen = QPen(QColor(self.colors.get("accent", "#3DDC97")) if getattr(self, "colors", None)
+                       else QColor("#3DDC97"), 2, Qt.DashLine)
+            p.setPen(pen)
+            p.drawRect(QRectF(box[0] * k - 2, box[1] * k - 2, box[2] * k + 4, box[3] * k + 4))
+            p.end()
+        self.preview.setPixmap(pix)
+
+    def update_info(self):
+        self.seen, lines = self.journal.since(self.seen)
+        for line in lines:
+            self.log.appendPlainText(line)
+
+        state = self.station.rig_state()
+        self.rig_panel.set_state(state)
+
+        for ch, bar in self.audio_rows:
+            bar.setValue(int(max(0, min(60, ch.level_db + 60))))
+            hot = ch.level_db > -3
+            bar.setStyleSheet("QProgressBar::chunk{background:%s;}"
+                              % (self.colors["danger"] if hot else self.colors["accent"]))
+
+        enc = self.station.encoder
+        if not enc:
+            self.status.setText("Hors direct  |  aperçu %dx%d %d i/s" % (self.station.W, self.station.H,
+                                                                       self.station.fps))
+            self.status.setStyleSheet("")
+            self.warning.setText("")
+            return
+        st = enc.stats
+        if st["state"] == "erreur":       # erreur definitive : on arrete et on explique
+            msg = enc.error or "?"
+            self.station.end_live()
+            self.style_live_button(False)
+            self.settings_btn.setEnabled(True)
+            QMessageBox.warning(self, APP_NAME, "Le direct s'est arrêté sur une erreur de FFmpeg :\n\n"
+                                + msg + "\n\nEnvoyez ce message à F4GOP.")
+            return
+        dur = int(time.time() - st["since"])
+        label = {"en direct": "EN DIRECT", "connexion": "CONNEXION...",
+                 "reconnexion": "RECONNEXION..."}.get(st["state"], st["state"].upper())
+        self.status.setText("%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s" % (
+            label, dur // 3600, dur // 60 % 60, dur % 60, st["bitrate"], st["fps"], st["speed"],
+            ENCODER_NAMES.get(enc.encoder, enc.encoder)))
+        self.status.setStyleSheet("color:%s;" % (self.colors["danger"] if st["state"] == "en direct"
+                                                 else self.colors["warning"]))
+
+        if st["state"] == "en direct" and 0 < st["speed"] < 0.95:
+            self.slow_since = self.slow_since or time.time()
+        else:
+            self.slow_since = None
+        if self.slow_since and time.time() - self.slow_since > 5:
+            self.warning.setText("Le PC ou la connexion ne suit pas (vitesse < 1). Baissez la résolution, "
+                                 "le débit ou le préréglage x264 dans Réglages > Twitch.")
+        elif st["restarts"]:
+            self.warning.setText("Connexions perdues depuis le début : %d (reconnexion automatique)"
+                                 % st["restarts"])
+        else:
+            self.warning.setText("")
+
+    def closeEvent(self, ev):
+        if self.station and self.station.encoder:
+            if QMessageBox.question(self, APP_NAME, "Le direct est en cours. Quitter quand même ?") != QMessageBox.Yes:
+                ev.ignore()
+                return
+        save_config(self.cfg)
+        if self.station:
+            self.station.stop()
+        ev.accept()
+
+
+# =============================================================================
+# Reglages
+# =============================================================================
+class SettingsDialog(QDialog):
+    def __init__(self, cfg, station, parent=None):
+        super().__init__(parent)
+        self.cfg, self.station = cfg, station
+        self.setWindowTitle("Réglages - " + APP_NAME)
+        lay = QVBoxLayout(self)
+        tabs = QTabWidget()
+        lay.addWidget(tabs)
+        tabs.addTab(self.tab_station(), "Station")
+        tabs.addTab(self.tab_rigs(), "Postes")
+        tabs.addTab(self.tab_cameras(), "Caméras")
+        tabs.addTab(self.tab_screen(), "Écran")
+        tabs.addTab(self.tab_audio(), "Son")
+        tabs.addTab(self.tab_twitch(), "Twitch")
+        tabs.addTab(self.tab_extras(), "Météo et images")
+        tabs.addTab(self.tab_appearance(), "Apparence")
+        info = QLabel("Fichier de réglages : " + config_path())
+        info.setProperty("role", "hint")
+        lay.addWidget(info)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    # ---------------------------------------------------------------- onglets
+    def tab_station(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        self.e_call = QLineEdit(self.cfg["callsign"])
+        self.e_loc = QLineEdit(self.cfg["locator"])
+        self.c_demo = QCheckBox("Postes simulés (pour essayer sans radio)")
+        self.c_demo.setChecked(bool(self.cfg.get("demo_rigs")))
+        f.addRow("Indicatif", self.e_call)
+        f.addRow("Locator", self.e_loc)
+        f.addRow("", self.c_demo)
+        self.c_upd = QCheckBox("Vérifier les mises à jour au démarrage (GitHub)")
+        self.c_upd.setChecked(bool(self.cfg.get("check_updates", True)))
+        f.addRow("", self.c_upd)
+        b = QPushButton("Vérifier maintenant")
+        b.clicked.connect(lambda: self.parent().check_updates(manual=True) if self.parent() else None)
+        f.addRow("", b)
+        lab = QLabel("Version %s  ·  github.com/%s" % (VERSION, updater.REPO))
+        lab.setProperty("role", "hint")
+        f.addRow("", lab)
+        return w
+
+    def tab_rigs(self):
+        w = QWidget()
+        h = QHBoxLayout(w)
+        self.rig_w = []
+        for i, rig in enumerate(self.cfg["rigs"]):
+            g = QGroupBox("Poste %d" % (i + 1))
+            f = QFormLayout(g)
+            brand, model, _ = rigs.find_model(rig.get("brand"), rig.get("model"))
+            d = {"enabled": QCheckBox("Utiliser ce poste"), "label": QLineEdit(rig["label"]),
+                 "brand": QComboBox(), "model": QComboBox(), "port": QComboBox(), "baud": QComboBox(),
+                 "rtscts": QCheckBox("Contrôle de flux RTS/CTS"), "civ": QLineEdit(str(rig.get("civ") or "")),
+                 "host": QLineEdit(rig.get("host") or ""), "tcp": QSpinBox(),
+                 "force": QCheckBox("Passer par Hamlib (comme TxPix) au lieu de la méthode directe"),
+                 "method": QLabel(""),
+                 "s9_raw": QSpinBox(), "max_raw": QSpinBox(), "form": f}
+            d["enabled"].setChecked(rig["enabled"])
+            d["brand"].addItems(list(rigs.CATALOG))
+            d["brand"].setCurrentText(brand)
+            d["brand"].setMaxVisibleItems(20)
+            d["model"].setMaxVisibleItems(20)
+            self._fill_models(d, brand, model)
+            d["force"].setChecked(bool(rig.get("force_hamlib")))
+            d["method"].setWordWrap(True)
+            d["port"].setEditable(True)
+            d["port"].setMinimumWidth(260)
+            fill_com_ports(d["port"], rig["port"])
+            d["baud"].addItems([str(b) for b in BAUDS])
+            d["baud"].setCurrentText(str(rig["baud"]))
+            d["rtscts"].setChecked(bool(rig.get("rtscts")))
+            d["civ"].setPlaceholderText("94")
+            d["civ"].setMaxLength(2)
+            d["civ"].setFixedWidth(60)
+            d["host"].setPlaceholderText("127.0.0.1")
+            d["tcp"].setRange(0, 65535)
+            d["tcp"].setValue(int(rig.get("tcp") or 0))
+            d["tcp"].setSpecialValueText("par défaut")
+            for k in ("s9_raw", "max_raw"):
+                d[k].setRange(1, 9999)
+                d[k].setValue(int(rig[k]))
+            f.addRow(d["enabled"])
+            f.addRow("Nom affiché", d["label"])
+            f.addRow("Marque", d["brand"])
+            f.addRow("Modèle", d["model"])
+            f.addRow(d["method"])
+            f.addRow(d["force"])
+            refresh = QPushButton("Actualiser")
+            refresh.setToolTip("Relire les ports présents sur le PC")
+            refresh.clicked.connect(lambda _=False, cb=d["port"]: fill_com_ports(cb, port_name(cb.currentText())))
+            row = QHBoxLayout()
+            row.addWidget(d["port"], 1)
+            row.addWidget(refresh)
+            f.addRow("Port COM", row)
+            f.addRow("Vitesse", d["baud"])
+            f.addRow(d["rtscts"])
+            civ_row = QHBoxLayout()
+            civ_row.addWidget(d["civ"])
+            civ_hint = QLabel("hexadécimal, ex. 94 pour l'IC-7300")
+            civ_hint.setProperty("role", "hint")
+            civ_row.addWidget(civ_hint, 1)
+            f.addRow("Adresse CI-V", civ_row)
+            f.addRow("Adresse du serveur", d["host"])
+            f.addRow("Port réseau", d["tcp"])
+            d["net_hint"] = QLabel("")
+            d["net_hint"].setProperty("role", "hint")
+            d["net_hint"].setWordWrap(True)
+            f.addRow(d["net_hint"])
+            f.addRow("Valeur brute S9", d["s9_raw"])
+            f.addRow("Valeur brute max", d["max_raw"])
+            d["brand"].currentTextChanged.connect(lambda b, dd=d: self._rig_brand(dd, b))
+            d["model"].currentIndexChanged.connect(
+                lambda _i, dd=d: self._rig_model(dd, dd["model"].currentData(), apply_defaults=True))
+            d["force"].toggled.connect(lambda _on, dd=d: self._rig_force(dd))
+            self._rig_model(d, model, apply_defaults=False)
+            h.addWidget(g)
+            self.rig_w.append(d)
+        outer = QWidget()
+        v = QVBoxLayout(outer)
+        v.addWidget(w, 1)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("rigctld.exe (Hamlib %s) :" % rigs.HAMLIB_VERSION))
+        self.rigctld_edit = QLineEdit(self.cfg.get("rigctld_path", ""))
+        found = rigs.find_rigctld()
+        self.rigctld_edit.setPlaceholderText("trouvé automatiquement : %s" % found if found
+                                             else "introuvable - relancez build_exe.bat ou indiquez le chemin")
+        row.addWidget(self.rigctld_edit, 1)
+        pick = QPushButton("Parcourir...")
+        pick.clicked.connect(lambda: self.rigctld_edit.setText(
+            QFileDialog.getOpenFileName(self, "Choisir rigctld.exe", "", "rigctld (rigctld*)")[0]
+            or self.rigctld_edit.text()))
+        row.addWidget(pick)
+        v.addLayout(row)
+        tip = QLabel("Liste des postes : Hamlib %s (%d postes, comme TxPix). Méthode directe pour les postes "
+                     "intégrés, sinon Station Live lance rigctld tout seul." % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+        return outer
+
+    def _fill_models(self, d, brand, current=None):
+        d["model"].blockSignals(True)
+        d["model"].clear()
+        for m, state in rigs.CATALOG.get(brand, {}).items():
+            d["model"].addItem(m if state == "Stable" else "%s (%s)" % (m, state), m)
+        i = d["model"].findData(current) if current else 0
+        d["model"].setCurrentIndex(max(0, i))
+        d["model"].blockSignals(False)
+
+    def _rig_force(self, d):
+        """Bascule methode directe / Hamlib : l'echelle du S-metre n'est pas la meme."""
+        self._rig_model(d, d["model"].currentData(), apply_defaults=False)
+        _, _, info = rigs.find_model(d["brand"].currentText(), d["model"].currentData(), d["force"].isChecked())
+        d["s9_raw"].setValue(int(info["s9"]))
+        d["max_raw"].setValue(int(info["max"]))
+
+    def _rig_brand(self, d, brand):
+        self._fill_models(d, brand)
+        self._rig_model(d, d["model"].currentData(), apply_defaults=True)
+
+    def _rig_model(self, d, model, apply_defaults):
+        """Montre les champs utiles a la famille du poste ; remplit les valeurs par defaut."""
+        brand = d["brand"].currentText()
+        if not model:
+            return
+        native = (brand, model) in rigs.NATIVE
+        _, _, info = rigs.find_model(brand, model, d["force"].isChecked() and native)
+        proto = info["proto"]
+        d["force"].setVisible(native)
+        if proto == "hamlib_auto":
+            d["method"].setText("Méthode : Hamlib, modèle n° %s - rigctld est lancé automatiquement%s"
+                                % (info["hamlib"], "" if info.get("state") == "Stable"
+                                   else " (pilote Hamlib « %s »)" % info.get("state")))
+        elif proto in ("hamlib", "flrig"):
+            d["method"].setText("Méthode : serveur %s déjà lancé sur ce PC ou le réseau" % proto)
+        else:
+            d["method"].setText("Méthode : directe (intégrée à Station Live)")
+        d["method"].setProperty("role", "hint")
+        d["method"].style().unpolish(d["method"])
+        d["method"].style().polish(d["method"])
+        serial_ = proto in rigs.SERIAL_PROTOS
+        f = d["form"]
+        for wdg, show in ((d["port"], serial_), (d["baud"], serial_), (d["rtscts"], serial_),
+                          (d["civ"], proto == "civ"), (d["host"], not serial_), (d["tcp"], not serial_),
+                          (d["net_hint"], not serial_)):
+            row = self._form_row_of(f, wdg)
+            if row is not None:
+                f.setRowVisible(row, show)
+        if proto == "hamlib":
+            d["net_hint"].setText("Lancez rigctld (Hamlib) avec votre poste, par exemple :\n"
+                                  "rigctld -m <numéro du modèle> -r COM5 -s 38400")
+        elif proto == "flrig":
+            d["net_hint"].setText("Lancez flrig et réglez-y votre poste ; Station Live lit flrig.")
+        if apply_defaults:
+            if serial_:
+                d["baud"].setCurrentText(str(info.get("baud", 38400)))
+            if proto == "civ":
+                d["civ"].setText("%02X" % info.get("civ", 0x94))
+            if not serial_:
+                d["host"].setText(info.get("host", "127.0.0.1"))
+                d["tcp"].setValue(int(info.get("tcp", 0)))
+            d["s9_raw"].setValue(int(info["s9"]))
+            d["max_raw"].setValue(int(info["max"]))
+            names = {m for models in rigs.CATALOG.values() for m in models}
+            cur = d["label"].text().strip()
+            if (not cur or cur in names or cur in {"TS-890"}) and brand != rigs.SERVERS_BRAND:
+                d["label"].setText(model)
+
+    @staticmethod
+    def _form_row_of(form, widget):
+        """Numero de la ligne d'un QFormLayout qui contient widget (directement ou dans un layout)."""
+        for r in range(form.rowCount()):
+            for role in (QFormLayout.FieldRole, QFormLayout.SpanningRole):
+                it = form.itemAt(r, role)
+                if it is None:
+                    continue
+                if it.widget() is widget:
+                    return r
+                lay = it.layout()
+                if lay is not None:
+                    for k in range(lay.count()):
+                        if lay.itemAt(k).widget() is widget:
+                            return r
+        return None
+
+    def tab_cameras(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        help_ = QLabel("Webcam USB, carte de capture, caméra virtuelle : choisir dans la liste.\n"
+                       "Caméra IP / Wi-Fi : taper son adresse (rtsp://... ou http://...).\n"
+                       "'test' = mire de test.  Vide = caméra non utilisée.")
+        help_.setProperty("role", "hint")
+        v.addWidget(help_)
+        found = ["%d - %s" % (i, n) for i, n in enumerate(list_cameras())]
+        if not found:
+            found = ["0", "1", "2"]
+        self.cam_w = []
+        for cam in self.cfg["cameras"]:
+            g = QGroupBox(cam["name"])
+            f = QFormLayout(g)
+            d = {"name": QLineEdit(cam["name"]), "source": QComboBox(), "res": QComboBox(),
+                 "fps": QComboBox(), "mirror": QCheckBox("Effet miroir")}
+            d["source"].setEditable(True)
+            d["source"].addItems([""] + found + ["test"])
+            src = str(cam["source"])
+            match = [x for x in found if x.split(" - ")[0] == src]
+            d["source"].setCurrentText(match[0] if match else src)
+            d["res"].addItems(CAM_RES)
+            d["res"].setCurrentText("%sx%s" % (cam["width"], cam["height"]))
+            d["fps"].addItems(["15", "30", "60"])
+            d["fps"].setCurrentText(str(cam["fps"]))
+            d["mirror"].setChecked(bool(cam.get("mirror")))
+            f.addRow("Nom", d["name"])
+            f.addRow("Source", d["source"])
+            f.addRow("Résolution", d["res"])
+            f.addRow("Images/s", d["fps"])
+            f.addRow(d["mirror"])
+            v.addWidget(g)
+            self.cam_w.append(d)
+        return w
+
+    def tab_screen(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        sc = self.cfg["screen"]
+        self.s_enabled = QCheckBox("Capturer l'écran du PC")
+        self.s_enabled.setChecked(bool(sc.get("enabled")))
+        self.s_mon = QComboBox()
+        for i, mw, mh in list_monitors():
+            self.s_mon.addItem("Écran %d (%dx%d)" % (i, mw, mh), i)
+        self.s_mon.addItem("Mire de test", "test")
+        idx = self.s_mon.findData(sc.get("monitor"))
+        self.s_mon.setCurrentIndex(max(0, idx))
+        self.s_crop = [QSpinBox() for _ in range(4)]
+        for sp, val in zip(self.s_crop, sc.get("crop", [0, 0, 0, 0])):
+            sp.setRange(0, 10000)
+            sp.setValue(int(val))
+        crop = QHBoxLayout()
+        for lab, sp in zip(("x", "y", "largeur", "hauteur"), self.s_crop):
+            crop.addWidget(QLabel(lab))
+            crop.addWidget(sp)
+        self.s_fps = QComboBox()
+        self.s_fps.addItems(["5", "10", "15", "30"])
+        self.s_fps.setCurrentText(str(sc.get("fps", 15)))
+        f.addRow(self.s_enabled)
+        f.addRow("Écran", self.s_mon)
+        f.addRow("Zone (0 = tout)", crop)
+        f.addRow("Images/s", self.s_fps)
+        tip = QLabel("Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\n"
+                     "indiquez la zone de l'écran où se trouve sa fenetre.")
+        tip.setProperty("role", "hint")
+        f.addRow(tip)
+        return w
+
+    def tab_audio(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        devices = audio_mod.list_input_devices()
+        if audio_mod.sd is None:
+            f.addRow(QLabel("Module sounddevice indisponible : pas de son."))
+        self.a_w = []
+        for ch in self.cfg["audio"]["channels"]:
+            name = QLineEdit(ch["label"])
+            dev = QComboBox()
+            dev.addItems(["(aucun)"] + devices)
+            dev.setCurrentText(ch.get("device") or "(aucun)")
+            row = QHBoxLayout()
+            row.addWidget(name, 1)
+            row.addWidget(dev, 3)
+            f.addRow(row)
+            self.a_w.append((name, dev))
+        self.a_delay = QSpinBox()
+        self.a_delay.setRange(0, 2000)
+        self.a_delay.setSuffix(" ms")
+        self.a_delay.setValue(int(self.cfg["stream"].get("audio_delay_ms", 100)))
+        f.addRow("Retard du son", self.a_delay)
+        tip = QLabel("Le son des postes Kenwood arrive par le cable USB : périphérique 'USB Audio CODEC'.\n"
+                     "Retard du son : à augmenter si les lèvres bougent après la voix.")
+        tip.setProperty("role", "hint")
+        f.addRow(tip)
+        return w
+
+    def tab_twitch(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        st = self.cfg["stream"]
+        self.t_server = QLineEdit(st["server"])
+        self.t_key = QLineEdit(st.get("key", ""))
+        self.t_key.setEchoMode(QLineEdit.Password)
+        show = QCheckBox("Afficher")
+        show.toggled.connect(lambda on: self.t_key.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
+        key_row = QHBoxLayout()
+        key_row.addWidget(self.t_key, 1)
+        key_row.addWidget(show)
+        self.t_res = QComboBox()
+        self.t_res.addItems(RESOLUTIONS)
+        self.t_res.setCurrentText(st["resolution"])
+        self.t_fps = QComboBox()
+        self.t_fps.addItems(["30", "60"])
+        self.t_fps.setCurrentText(str(st["fps"]))
+        self.t_rate = QSpinBox()
+        self.t_rate.setRange(500, 8000)
+        self.t_rate.setSingleStep(250)
+        self.t_rate.setSuffix(" kbps")
+        self.t_rate.setValue(int(st["bitrate"]))
+        self.t_enc = QComboBox()
+        self.t_enc.addItem("Automatique", "auto")
+        avail = self.station.encoders or []
+        for k, name in ENCODER_NAMES.items():
+            ok = (k in avail) if avail else True
+            self.t_enc.addItem(name + ("" if ok else "  (indisponible)"), k)
+        self.t_enc.setCurrentIndex(max(0, self.t_enc.findData(st.get("encoder", "auto"))))
+        self.t_preset = QComboBox()
+        self.t_preset.addItems(X264_PRESETS)
+        self.t_preset.setCurrentText(st.get("x264_preset", "veryfast"))
+        f.addRow("Serveur", self.t_server)
+        f.addRow("Clé de stream", key_row)
+        f.addRow("Résolution", self.t_res)
+        f.addRow("Images/s", self.t_fps)
+        f.addRow("Débit vidéo", self.t_rate)
+        f.addRow("Encodeur", self.t_enc)
+        f.addRow("Préréglage x264", self.t_preset)
+        tip = QLabel("Clé de stream : Twitch > Tableau de bord créateur > Paramètres > Stream.\n"
+                     "Sans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\n"
+                     "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.")
+        tip.setProperty("role", "hint")
+        f.addRow(tip)
+        return w
+
+    def tab_extras(self):
+        w = QWidget()
+        lay = QHBoxLayout(w)
+        col1, col2 = QVBoxLayout(), QVBoxLayout()
+        lay.addLayout(col1, 1)
+        lay.addLayout(col2, 1)
+        wc, ic = self.cfg["weather"], self.cfg["images"]
+
+        def corner_combo(value):
+            cb = QComboBox()
+            for k, lab in CORNERS:
+                cb.addItem(lab, k)
+            cb.setCurrentIndex(max(0, cb.findData(value)))
+            return cb
+
+        # ---- meteo
+        g = QGroupBox("Météo")
+        f = QFormLayout(g)
+        self.w_enabled = QCheckBox("Afficher la météo sur la vidéo")
+        self.w_enabled.setChecked(bool(wc.get("enabled")))
+        f.addRow(self.w_enabled)
+        self.w_place = QLineEdit(wc.get("place", ""))
+        self.w_place.setPlaceholderText("Flers")
+        find = QPushButton("Rechercher")
+        find.clicked.connect(self._w_search)
+        row = QHBoxLayout()
+        row.addWidget(self.w_place, 1)
+        row.addWidget(find)
+        f.addRow("Ville", row)
+        self.w_lat, self.w_lon = QDoubleSpinBox(), QDoubleSpinBox()
+        for sp, rng in ((self.w_lat, 90), (self.w_lon, 180)):
+            sp.setRange(-rng, rng)
+            sp.setDecimals(4)
+        self.w_lat.setValue(float(wc.get("lat") or 0))
+        self.w_lon.setValue(float(wc.get("lon") or 0))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("lat."))
+        row.addWidget(self.w_lat)
+        row.addWidget(QLabel("lon."))
+        row.addWidget(self.w_lon)
+        f.addRow("Position", row)
+        loc_btn = QPushButton("Utiliser mon locator")
+        loc_btn.clicked.connect(self._w_from_locator)
+        f.addRow("", loc_btn)
+        self.w_corner = corner_combo(wc.get("corner", "haut-gauche"))
+        f.addRow("Emplacement", self.w_corner)
+        show = wc.get("show", {})
+        self.w_show = {}
+        grid = QGridLayout()
+        for i, (k, lab, default) in enumerate((("sky", "Temps (icône)", True), ("temp", "Température", True),
+                                               ("wind", "Vent", True), ("pressure", "Pression", True),
+                                               ("humidity", "Humidité", False))):
+            cb = QCheckBox(lab)
+            cb.setChecked(bool(show.get(k, default)))
+            grid.addWidget(cb, i // 2, i % 2)
+            self.w_show[k] = cb
+        f.addRow("Afficher", grid)
+        tip = QLabel("Source : Open-Meteo (gratuit, sans inscription). Mise à jour toutes les 15 minutes.")
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        f.addRow(tip)
+        col1.addWidget(g)
+        col1.addStretch(1)
+
+        # ---- image fixe
+        def file_row(edit, folder=False):
+            b = QPushButton("Parcourir...")
+            def pick():
+                if folder:
+                    d = QFileDialog.getExistingDirectory(self, "Choisir le dossier d'images", edit.text())
+                else:
+                    d, _ = QFileDialog.getOpenFileName(self, "Choisir une image", edit.text(),
+                                                       "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
+                if d:
+                    edit.setText(d)
+            b.clicked.connect(pick)
+            r = QHBoxLayout()
+            r.addWidget(edit, 1)
+            r.addWidget(b)
+            return r
+
+        def slider(value, lo, hi, suffix):
+            sp = QSpinBox()
+            sp.setRange(lo, hi)
+            sp.setValue(int(value))
+            sp.setSuffix(suffix)
+            return sp
+
+        g = QGroupBox("Image fixe (logo, carte QSL, photo...)")
+        f = QFormLayout(g)
+        lg = ic["logo"]
+        self.l_path = QLineEdit(lg.get("path", ""))
+        f.addRow("Image", file_row(self.l_path))
+        self.l_corner = corner_combo(lg.get("corner", "bas-droite"))
+        f.addRow("Emplacement", self.l_corner)
+        self.l_size = slider(lg.get("size", 15), 3, 90, " % de la largeur")
+        f.addRow("Taille", self.l_size)
+        self.l_opacity = slider(lg.get("opacity", 100), 10, 100, " %")
+        f.addRow("Opacité", self.l_opacity)
+        col2.addWidget(g)
+
+        g = QGroupBox("Diaporama (fait défiler les images d'un dossier)")
+        f = QFormLayout(g)
+        sl = ic["slideshow"]
+        self.s_folder = QLineEdit(sl.get("folder", ""))
+        f.addRow("Dossier", file_row(self.s_folder, folder=True))
+        self.s_interval = slider(sl.get("interval", 10), 2, 600, " s")
+        f.addRow("Chaque image", self.s_interval)
+        self.s_corner = corner_combo(sl.get("corner", "bas-gauche"))
+        f.addRow("Emplacement", self.s_corner)
+        self.s_size = slider(sl.get("size", 25), 5, 90, " % de la largeur")
+        f.addRow("Taille", self.s_size)
+        col2.addWidget(g)
+
+        g = QGroupBox("Écran de pause")
+        f = QFormLayout(g)
+        self.p_path = QLineEdit(ic["pause"].get("path", ""))
+        self.p_path.setPlaceholderText("vide = écran « Je reviens dans quelques minutes »")
+        f.addRow("Image", file_row(self.p_path))
+        col2.addWidget(g)
+        tip = QLabel("Les boutons Météo, Image, Diapo et Pause de la fenêtre principale\n"
+                     "affichent ou retirent chaque élément, même pendant le direct.")
+        tip.setProperty("role", "hint")
+        col2.addWidget(tip)
+        col2.addStretch(1)
+        return w
+
+    def _w_search(self):
+        name = self.w_place.text().strip()
+        if not name:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            res = weather_mod.geocode(name)
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, APP_NAME, "Recherche impossible (internet ?) :\n%s" % e)
+            return
+        QApplication.restoreOverrideCursor()
+        if not res:
+            QMessageBox.information(self, APP_NAME, "Aucune ville trouvée pour « %s »." % name)
+            return
+        label, lat, lon, short = res[0]
+        if len(res) > 1:
+            from PySide6.QtWidgets import QInputDialog
+            labels = [r[0] for r in res]
+            choice, ok = QInputDialog.getItem(self, APP_NAME, "Plusieurs villes trouvées :", labels, 0, False)
+            if not ok:
+                return
+            label, lat, lon, short = res[labels.index(choice)]
+        self.w_place.setText(short)
+        self.w_lat.setValue(lat)
+        self.w_lon.setValue(lon)
+
+    def _w_from_locator(self):
+        ll = weather_mod.locator_to_latlon(self.e_loc.text())
+        if ll:
+            self.w_lat.setValue(ll[0])
+            self.w_lon.setValue(ll[1])
+            self.w_place.setText(self.e_loc.text().strip().upper())
+
+    def tab_appearance(self):
+        ap = self.cfg.setdefault("appearance", {})
+        custom = {"bg": "#202020", "text": "#E6E6E6", "accent": "#3DDC97", "auto_text": True}
+        custom.update(ap.get("custom", {}))
+        self.ap = {"theme": ap.get("theme", "Système (Windows)"),
+                   "custom": custom,
+                   "freq_color": ap.get("freq_color", ""),
+                   "freq_in_window": ap.get("freq_in_window", True),
+                   "freq_in_stream": ap.get("freq_in_stream", True),
+                   "call_color": ap.get("call_color", ""),
+                   "loc_color": ap.get("loc_color", "")}
+        w = QWidget()
+        h = QHBoxLayout(w)
+        left = QVBoxLayout()
+        h.addLayout(left, 1)
+
+        g = QGroupBox("Couleurs du programme")
+        f = QFormLayout(g)
+        self.ap_theme = QComboBox()
+        self.ap_theme.addItems(list(THEMES) + [CUSTOM])
+        self.ap_theme.setCurrentText(self.ap["theme"])
+        self.ap_theme.currentTextChanged.connect(self._ap_theme_changed)
+        f.addRow("Thème", self.ap_theme)
+        self.ap_btn = {}
+        for key, label in (("bg", "Fond"), ("text", "Texte"), ("accent", "Boutons / accent")):
+            b = QPushButton()
+            b.setFixedWidth(160)
+            b.clicked.connect(lambda _=False, k=key: self._ap_pick(k))
+            if key == "text":
+                row = QHBoxLayout()
+                row.addWidget(b)
+                self.ap_auto = QCheckBox("automatique")
+                self.ap_auto.setChecked(bool(self.ap["custom"].get("auto_text", True)))
+                self.ap_auto.setToolTip("Le texte prend tout seul la couleur la plus lisible sur le fond")
+                self.ap_auto.toggled.connect(self._ap_auto_toggled)
+                row.addWidget(self.ap_auto)
+                row.addStretch(1)
+                f.addRow(label, row)
+            else:
+                f.addRow(label, b)
+            self.ap_btn[key] = b
+        tip = QLabel("Changer une couleur passe le thème en « Personnalisé ».\n"
+                     "Les textes et l'accent sont toujours rendus lisibles sur le fond.")
+        tip.setProperty("role", "hint")
+        f.addRow(tip)
+        left.addWidget(g)
+
+        g = QGroupBox("Fréquence")
+        f = QFormLayout(g)
+        self.ap_freq_btn = QPushButton()
+        self.ap_freq_btn.setFixedWidth(160)
+        self.ap_freq_btn.clicked.connect(lambda: self._ap_pick("freq"))
+        f.addRow("Couleur de la fréquence", self.ap_freq_btn)
+        self.ap_in_win = QCheckBox("dans la fenêtre du programme")
+        self.ap_in_win.setChecked(self.ap["freq_in_window"])
+        self.ap_in_stream = QCheckBox("dans le bandeau du direct")
+        self.ap_in_stream.setChecked(self.ap["freq_in_stream"])
+        for cb in (self.ap_in_win, self.ap_in_stream):
+            cb.toggled.connect(self._ap_refresh)
+            f.addRow(cb)
+        left.addWidget(g)
+
+        g = QGroupBox("Indicatif et locator (bandeau du direct et écran de pause)")
+        f = QFormLayout(g)
+        self.ap_call_btn = QPushButton()
+        self.ap_call_btn.setFixedWidth(160)
+        self.ap_call_btn.clicked.connect(lambda: self._ap_pick("call"))
+        f.addRow("Couleur de l'indicatif", self.ap_call_btn)
+        self.ap_loc_btn = QPushButton()
+        self.ap_loc_btn.setFixedWidth(160)
+        self.ap_loc_btn.clicked.connect(lambda: self._ap_pick("loc"))
+        f.addRow("Couleur du locator", self.ap_loc_btn)
+        left.addWidget(g)
+        reset = QPushButton("Revenir aux couleurs d'origine")
+        reset.clicked.connect(self._ap_reset)
+        left.addWidget(reset)
+        left.addStretch(1)
+
+        right = QVBoxLayout()
+        self.ap_preview = AppearancePreview(self)
+        right.addWidget(self.ap_preview)
+        right.addStretch(1)
+        h.addLayout(right)
+        self._ap_refresh()
+        return w
+
+    def _ap_current(self):
+        return theme_colors(self.ap) or system_colors(QApplication.instance())
+
+    def _ap_to_custom(self):
+        """Passe en Personnalise en partant des couleurs affichees."""
+        if self.ap["theme"] != CUSTOM:
+            cur = self._ap_current()
+            self.ap["custom"].update({"bg": cur["bg"], "text": cur["text"], "accent": cur["accent"]})
+            self.ap["theme"] = CUSTOM
+            self.ap_theme.blockSignals(True)
+            self.ap_theme.setCurrentText(CUSTOM)
+            self.ap_theme.blockSignals(False)
+
+    def _ap_auto_toggled(self, on):
+        self._ap_to_custom()
+        self.ap["custom"]["auto_text"] = on
+        self._ap_refresh()
+
+    def _ap_theme_changed(self, name):
+        self.ap["theme"] = name
+        if name == CUSTOM and not self.ap.get("custom"):
+            self.ap["custom"] = {"bg": "#202020", "text": "#E6E6E6", "accent": "#3DDC97"}
+        self._ap_refresh()
+
+    def _ap_pick(self, key):
+        band_keys = {"call": ("call_color", "#E8EEF5"), "loc": ("loc_color", "#7D8A99")}
+        if key == "freq":
+            start = QColor(self.ap["freq_color"] or "#FFBF00")
+        elif key in band_keys:
+            k, default = band_keys[key]
+            start = QColor(self.ap.get(k) or default)
+        else:
+            start = QColor(self._ap_current()[key])
+        col = QColorDialog.getColor(start, self, "Choisir une couleur")
+        if not col.isValid():
+            return
+        if key == "freq":
+            self.ap["freq_color"] = col.name()
+        elif key in band_keys:
+            self.ap[band_keys[key][0]] = col.name()
+        else:
+            self._ap_to_custom()
+            self.ap["custom"][key] = col.name()
+            if key == "text":                   # couleur choisie a la main
+                self.ap["custom"]["auto_text"] = False
+                self.ap_auto.blockSignals(True)
+                self.ap_auto.setChecked(False)
+                self.ap_auto.blockSignals(False)
+        self._ap_refresh()
+
+    def _ap_reset(self):
+        self.ap.update({"theme": "Système (Windows)", "freq_color": "",
+                        "freq_in_window": True, "freq_in_stream": True, "call_color": "", "loc_color": ""})
+        self.ap["custom"]["auto_text"] = True
+        self.ap_auto.setChecked(True)
+        self.ap_theme.setCurrentText("Système (Windows)")
+        self.ap_in_win.setChecked(True)
+        self.ap_in_stream.setChecked(True)
+        self._ap_refresh()
+
+    def _ap_refresh(self, *_):
+        self.ap["freq_in_window"] = self.ap_in_win.isChecked()
+        self.ap["freq_in_stream"] = self.ap_in_stream.isChecked()
+        c = self._ap_current()
+
+        def paint(btn, hexcol, text=None):
+            fg = best_text(hexcol)              # texte du bouton toujours lisible
+            btn.setText(text or hexcol.upper())
+            btn.setStyleSheet("background:%s; color:%s; border:1px solid #777; border-radius:4px; padding:4px;"
+                              % (hexcol, fg))
+        for key, b in self.ap_btn.items():
+            paint(b, c[key])
+        self.ap_auto.setVisible(self.ap["theme"] == CUSTOM)
+        self.ap_btn["text"].setEnabled(not (self.ap["theme"] == CUSTOM and self.ap["custom"].get("auto_text", True)))
+        if self.ap["freq_color"]:
+            paint(self.ap_freq_btn, self.ap["freq_color"])
+        else:
+            paint(self.ap_freq_btn, c["text"], "Normale (texte)")
+        paint(self.ap_call_btn, self.ap["call_color"] or "#E8EEF5",
+              None if self.ap["call_color"] else "D'origine (blanc)")
+        paint(self.ap_loc_btn, self.ap["loc_color"] or "#7D8A99",
+              None if self.ap["loc_color"] else "D'origine (gris)")
+        self.ap_preview.set_colors(c, self.ap)
+
+    # ---------------------------------------------------------------- validation
+    def accept(self):
+        cfg = self.cfg
+        cfg["callsign"] = self.e_call.text().strip().upper() or "F4GOP"
+        cfg["locator"] = self.e_loc.text().strip().upper()
+        cfg["demo_rigs"] = self.c_demo.isChecked()
+        cfg["check_updates"] = self.c_upd.isChecked()
+        for rig, d in zip(cfg["rigs"], self.rig_w):
+            civ = d["civ"].text().strip().upper()
+            rig.update({"enabled": d["enabled"].isChecked(), "label": d["label"].text().strip(),
+                        "brand": d["brand"].currentText(), "model": d["model"].currentData(),
+                        "force_hamlib": d["force"].isChecked() and
+                        (d["brand"].currentText(), d["model"].currentData()) in rigs.NATIVE,
+                        "civ": civ if all(c in "0123456789ABCDEF" for c in civ) else "",
+                        "host": d["host"].text().strip(), "tcp": d["tcp"].value(),
+                        "port": port_name(d["port"].currentText()),
+                        "baud": int(d["baud"].currentText()), "rtscts": d["rtscts"].isChecked(),
+                        "s9_raw": d["s9_raw"].value(), "max_raw": d["max_raw"].value()})
+        cfg["rigctld_path"] = self.rigctld_edit.text().strip()
+        for cam, d in zip(cfg["cameras"], self.cam_w):
+            src = d["source"].currentText().strip()
+            if " - " in src and src.split(" - ")[0].isdigit():
+                src = src.split(" - ")[0]
+            cw, ch = d["res"].currentText().split("x")
+            cam.update({"name": d["name"].text().strip() or cam["name"], "source": src,
+                        "width": int(cw), "height": int(ch), "fps": int(d["fps"].currentText()),
+                        "mirror": d["mirror"].isChecked()})
+        sc = cfg["screen"]
+        sc["enabled"] = self.s_enabled.isChecked()
+        sc["monitor"] = self.s_mon.currentData()
+        sc["crop"] = [sp.value() for sp in self.s_crop]
+        sc["fps"] = int(self.s_fps.currentText())
+        for ch, (name, dev) in zip(cfg["audio"]["channels"], self.a_w):
+            ch["label"] = name.text().strip() or ch["label"]
+            ch["device"] = "" if dev.currentText() == "(aucun)" else dev.currentText()
+        st = cfg["stream"]
+        st["audio_delay_ms"] = self.a_delay.value()
+        st["server"] = self.t_server.text().strip()
+        st["key"] = self.t_key.text().strip()
+        st["resolution"] = self.t_res.currentText()
+        st["fps"] = int(self.t_fps.currentText())
+        st["bitrate"] = self.t_rate.value()
+        st["encoder"] = self.t_enc.currentData()
+        st["x264_preset"] = self.t_preset.currentText()
+        self.cfg["appearance"] = dict(self.ap)
+        wc = cfg["weather"]
+        wc.update({"enabled": self.w_enabled.isChecked(), "place": self.w_place.text().strip(),
+                   "lat": self.w_lat.value(), "lon": self.w_lon.value(),
+                   "corner": self.w_corner.currentData(),
+                   "show": {k: cb.isChecked() for k, cb in self.w_show.items()}})
+        ic = cfg["images"]
+        ic["logo"].update({"path": self.l_path.text().strip(), "corner": self.l_corner.currentData(),
+                           "size": self.l_size.value(), "opacity": self.l_opacity.value()})
+        ic["slideshow"].update({"folder": self.s_folder.text().strip(), "interval": self.s_interval.value(),
+                                "corner": self.s_corner.currentData(), "size": self.s_size.value()})
+        ic["pause"]["path"] = self.p_path.text().strip()
+        super().accept()
+
+
+class AppearancePreview(QWidget):
+    """Apercu immediat des couleurs : fenetre du programme et bandeau du direct."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(330, 170)
+        self.c, self.ap = None, None
+
+    def set_colors(self, c, ap):
+        self.c, self.ap = c, ap
+        self.update()
+
+    def paintEvent(self, ev):
+        if not self.c:
+            return
+        c, ap = self.c, self.ap
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.TextAntialiasing)
+        bg, txt, acc = QColor(c["bg"]), QColor(c["text"]), QColor(c["accent"])
+        p.fillRect(self.rect(), bg)
+        p.setPen(QColor(c["muted"]))
+        p.setFont(QFont("Segoe UI", 9))
+        p.drawText(QRectF(8, 4, 300, 16), Qt.AlignLeft, "Aperçu - fenêtre du programme")
+        fw = freq_color(ap, "window", c["bg"]) or txt
+        fs = freq_color(ap, "stream") or QColor(232, 238, 245)
+        f = QFont("Segoe UI")
+        f.setPixelSize(15)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(acc)
+        p.drawText(QRectF(10, 26, 90, 30), Qt.AlignVCenter, "TS-890")
+        m = QFont("Consolas")
+        m.setStyleHint(QFont.Monospace)
+        m.setPixelSize(26)
+        m.setBold(True)
+        p.setFont(m)
+        p.setPen(fw)
+        p.drawText(QRectF(96, 26, 230, 30), Qt.AlignVCenter, "3.733.000")
+        b = QRectF(10, 62, 150, 22)
+        p.setPen(acc)
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(b, 4, 4)
+        f.setPixelSize(11)
+        p.setFont(f)
+        p.drawText(b, Qt.AlignCenter, "Bouton")
+        p.fillRect(QRectF(0, 96, 330, 74), QColor(STREAM_BAND_BG))
+        p.fillRect(QRectF(0, 96, 330, 2), QColor(61, 220, 151))
+        f.setPixelSize(16)
+        p.setFont(f)
+        p.setPen(band_color(ap, "call_color") or QColor(232, 238, 245))
+        p.drawText(QRectF(10, 100, 100, 24), Qt.AlignVCenter, "F4GOP")
+        fl = QFont("Segoe UI")
+        fl.setPixelSize(10)
+        fl.setLetterSpacing(QFont.AbsoluteSpacing, 2)
+        p.setFont(fl)
+        p.setPen(band_color(ap, "loc_color") or QColor(125, 138, 153))
+        p.drawText(QRectF(10, 122, 100, 14), Qt.AlignVCenter, "IN98QR")
+        m.setPixelSize(24)
+        p.setFont(m)
+        p.setPen(fs)
+        p.drawText(QRectF(110, 104, 210, 28), Qt.AlignVCenter, "3.733.000")
+        f.setPixelSize(10)
+        f.setBold(False)
+        p.setFont(f)
+        p.setPen(QColor(125, 138, 153))
+        p.drawText(QRectF(10, 145, 300, 20), Qt.AlignVCenter, "Aperçu - bandeau du direct")
+        p.end()

@@ -1,0 +1,477 @@
+# -*- coding: utf-8 -*-
+"""Coeur du programme : sources, postes, composition de l'image, son et diffusion."""
+import os
+import threading
+import time
+
+import cv2
+import numpy as np
+
+from .audio import AudioEngine
+from .cat import CatPoller, DemoPoller, RigState
+from .encoder import Encoder, detect_encoders, ffmpeg_version, find_ffmpeg
+from .overlay import OverlayRenderer
+from .sources import make_camera, make_screen
+from .weather import Weather
+from . import extras
+
+FOND = (28, 22, 18)   # BGR
+
+
+def fit(img, w, h, cover):
+    """Redimensionne img dans une boite w x h (cover = remplit en rognant, sinon bandes noires)."""
+    ih, iw = img.shape[:2]
+    scale = max(w / iw, h / ih) if cover else min(w / iw, h / ih)
+    nw, nh = max(1, int(iw * scale)), max(1, int(ih * scale))
+    interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+    res = cv2.resize(img, (nw, nh), interpolation=interp)
+    out = np.empty((h, w, 3), np.uint8)
+    out[:] = FOND
+    if cover:
+        x, y = (nw - w) // 2, (nh - h) // 2
+        out[:] = res[y:y + h, x:x + w]
+    else:
+        x, y = (w - nw) // 2, (h - nh) // 2
+        out[y:y + nh, x:x + nw] = res
+    return out
+
+
+def placeholder(w, h, text):
+    out = np.empty((h, w, 3), np.uint8)
+    out[:] = FOND
+    scale = max(0.5, h / 500)
+    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+    cv2.putText(out, text, ((w - tw) // 2, (h + th) // 2), cv2.FONT_HERSHEY_SIMPLEX,
+                scale, (153, 138, 125), 2, cv2.LINE_AA)
+    return out
+
+
+class Station:
+    def __init__(self, cfg, journal, debug=False):
+        self.cfg = cfg
+        self.journal = journal
+        self.debug = debug
+        self.stop_event = threading.Event()
+        self.rig_states = []
+        self.cameras = []
+        self.screen = None
+        self.audio = None
+        self.encoder = None
+        self.compositor = None
+        self.latest = None
+        self.ffmpeg = find_ffmpeg()
+        self.encoders = None
+        self.ffmpeg_major = ffmpeg_version(self.ffmpeg) if self.ffmpeg else None
+        if self.ffmpeg:
+            self.journal.write("FFmpeg trouvé (version %s) : %s" % (self.ffmpeg_major or "?", self.ffmpeg))
+        else:
+            self.journal.write("ATTENTION : FFmpeg introuvable - le direct ne pourra pas démarrer. "
+                               "Installez-le : winget install Gyan.FFmpeg")
+
+    # ------------------------------------------------------------------ sources
+    def start(self):
+        cfg = self.cfg
+        self.stop_event = threading.Event()
+        W, H = [int(v) for v in cfg["stream"]["resolution"].split("x")]
+        self.W, self.H, self.fps = W, H, int(cfg["stream"]["fps"])
+
+        self.rig_states = []
+        self.pollers = []
+        for i, rig in enumerate(cfg["rigs"]):
+            if not rig.get("enabled"):
+                continue
+            st = RigState(rig)
+            self.rig_states.append(st)
+            if cfg.get("demo_rigs"):
+                poller = DemoPoller(i, st, self.journal, self.stop_event)
+                poller.start()
+                self.pollers.append(poller)
+            else:
+                from . import cat, rigs
+                rigs.HamlibAutoPoller.rigctld_path = cfg.get("rigctld_path", "")
+                _, _, info = rigs.find_model(rig.get("brand"), rig.get("model"), rig.get("force_hamlib"))
+                if info["proto"] in rigs.SERIAL_PROTOS and cat.serial is None:
+                    self.journal.write("Module pyserial absent : pas de lecture CAT")
+                    continue
+                poller = rigs.make_poller(rig, st, self.journal, self.stop_event, cfg["poll_ms"], self.debug)
+                poller.start()
+                self.pollers.append(poller)
+
+        self.cameras = [make_camera(c, self.journal) for c in cfg["cameras"]]
+        for c in self.cameras:
+            if c:
+                c.start()
+        self.screen = make_screen(cfg["screen"], self.journal)
+        if self.screen:
+            self.screen.start()
+
+        self.audio = AudioEngine(cfg["audio"], self.journal, self._audio_sink,
+                                 test_tone=cfg.get("_test_tone", False))
+        self.audio.start()
+
+        self.weather = Weather(cfg, self.journal)
+        self.weather.start()
+
+        self.compositor = Compositor(self)
+        self.compositor.start()
+
+    def stop(self, wait=True):
+        """Arrete tout. Avec wait=True, attend que cameras, son et ports COM soient
+        reellement liberes : on peut alors les rouvrir sans risque (sinon plantage Windows)."""
+        self.end_live()
+        self.stop_event.set()
+        if getattr(self, "weather", None):
+            self.weather.stop()
+        threads = []
+        for c in self.cameras:
+            if c:
+                c.stop()
+                threads.append((c, 6))
+        if self.screen:
+            self.screen.stop()
+            threads.append((self.screen, 3))
+        if self.audio:
+            self.audio.stop()
+            threads.append((self.audio, 4))
+        if self.compositor:
+            self.compositor.stop_event.set()
+            threads.append((self.compositor, 2))
+        for p in getattr(self, "pollers", []):
+            threads.append((p, 3))
+        if not wait:
+            return
+        for t, timeout in threads:
+            if t.is_alive():
+                t.join(timeout)
+                if t.is_alive():
+                    self.journal.write("Attention : '%s' ne s'est pas arrêté à temps"
+                                       % getattr(t, "name", "?"))
+
+    def _audio_sink(self, data):
+        enc = self.encoder
+        if enc:
+            enc.push_audio(data)
+
+    # ------------------------------------------------------------------ etat des postes
+    def rig_state(self):
+        rigs = [s.snapshot() for s in self.rig_states]
+        active = None
+        tx = [i for i, r in enumerate(rigs) if r["tx"] and r["connected"]]
+        if tx:
+            active = tx[0]
+        else:
+            online = [i for i, r in enumerate(rigs) if r["connected"]]
+            if online:
+                active = max(online, key=lambda i: rigs[i]["last_change"])
+        return {"callsign": self.cfg["callsign"], "locator": self.cfg["locator"],
+                "active": active, "rigs": rigs}
+
+    def camera_frames(self):
+        """Images des cameras activees, dans l'ordre d'affichage (inverse si demande).
+        Une camera activee mais sans image donne None a sa place."""
+        frames = []
+        for idx in self.cfg.get("active_cameras", []):
+            if 0 <= idx < len(self.cameras) and self.cameras[idx]:
+                frames.append(self.cameras[idx].read())
+        if self.cfg.get("dual_swap") and len(frames) == 2:
+            frames.reverse()
+        return frames
+
+    def screen_frame(self):
+        return self.screen.read() if self.screen else None
+
+    # ------------------------------------------------------------------ diffusion
+    def available_encoders(self):
+        if self.encoders is None and self.ffmpeg:
+            self.encoders = detect_encoders(self.ffmpeg)
+        return self.encoders or []
+
+    def chosen_encoder(self):
+        want = self.cfg["stream"].get("encoder", "auto")
+        avail = self.available_encoders()
+        if want != "auto" and want in avail:
+            return want
+        return avail[0] if avail else "libx264"
+
+    def go_live(self, target=None):
+        if not self.ffmpeg:
+            self.ffmpeg = find_ffmpeg()      # il a peut-etre ete installe entre-temps
+            self.encoders = None
+            self.ffmpeg_major = ffmpeg_version(self.ffmpeg) if self.ffmpeg else None
+        if not self.ffmpeg:
+            raise RuntimeError("FFmpeg est introuvable.\n\n"
+                               "Solution 1 : dans un terminal, tapez  winget install Gyan.FFmpeg\n"
+                               "Solution 2 : copiez ffmpeg.exe à côté du programme "
+                               "(téléchargement : gyan.dev/ffmpeg/builds).\n\n"
+                               "Ensuite, cliquez à nouveau sur « Démarrer le direct ».")
+        st = self.cfg["stream"]
+        if target is None:
+            key = st.get("key", "").strip()
+            if not key:
+                raise RuntimeError("La clé de stream Twitch n'est pas renseignée (Réglages > Twitch).")
+            if st.get("bandwidth_test"):
+                key += "?bandwidthtest=true"
+            target = st["server"].rstrip("/") + "/" + key
+        enc = self.chosen_encoder()
+
+        # essai a blanc d'une seconde : une option refusee est detectee avant de contacter Twitch
+        self.journal.write("Essai de l'encodage (1 s)...")
+        pre = Encoder(self.ffmpeg, self.W, self.H, self.fps, "essai", enc, st, self.journal,
+                      self.ffmpeg_major)
+        pre.latest_frame = self.latest
+        self.encoder = pre                  # recoit images et son pendant l'essai
+        ok, lines = pre.preflight()
+        self.encoder = None
+        if not ok:
+            raise RuntimeError("L'essai de l'encodage a échoué, le direct n'a pas démarré.\n\n"
+                               "Message de FFmpeg :\n" + "\n".join(lines[-4:] or ["(aucun)"]) +
+                               "\n\nEnvoyez ce message à F4GOP.")
+        self.journal.write("Essai réussi")
+
+        self.encoder = Encoder(self.ffmpeg, self.W, self.H, self.fps, target, enc, st, self.journal,
+                               self.ffmpeg_major)
+        self.encoder.start()
+        self.journal.write("Diffusion lancee : %dx%d %d i/s, %d kbps, encodeur %s%s" % (
+            self.W, self.H, self.fps, int(st["bitrate"]), enc,
+            " (test de bande passante)" if st.get("bandwidth_test") and target.startswith("rtmp") else ""))
+
+    def end_live(self):
+        if self.encoder:
+            self.encoder.stop()
+            self.encoder = None
+            self.journal.write("Diffusion arretee")
+
+
+class Compositor(threading.Thread):
+    """Compose l'image finale a cadence fixe : scene + bandeau + ON AIR."""
+
+    def __init__(self, station):
+        super().__init__(daemon=True)
+        self.st = station
+        self.stop_event = station.stop_event
+        from .theme import band_color, freq_color
+        ap = station.cfg.get("appearance", {})
+        self.renderer = OverlayRenderer(station.W, station.H, freq_color(ap, "stream"),
+                                        band_color(ap, "call_color"), band_color(ap, "loc_color"))
+        self.patches = []
+        self.last_overlay = 0.0
+        self.last_key = None
+        # meteo, image fixe, diaporama, ecran de pause
+        self.extra_patches = []
+        self.extra_key = None
+        self.hit_boxes = {}
+        self.band_h = 0
+        self.slide_full = None
+        self.full_cache = {}           # image du diaporama deja mise a l'ecran (cle : fichier)
+        self.fade = (None, None, 0.0)  # (image precedente, fichier courant, debut du fondu)
+        self.slides = extras.Slideshow()
+        self.img_cache = {}
+        self.pause_cache = (None, None)
+
+    def run(self):
+        st = self.st
+        period = 1.0 / st.fps
+        nxt = time.perf_counter()
+        errors = 0
+        while not self.stop_event.is_set():
+            try:
+                frame = self.compose()
+            except Exception as e:      # une image ratee ne doit jamais arreter le direct
+                errors += 1
+                if errors in (1, 100, 1000):
+                    st.journal.write("Composition : erreur %s (%d fois)" % (e, errors))
+                frame = st.latest if st.latest is not None else placeholder(st.W, st.H, "...")
+            st.latest = frame
+            enc = st.encoder
+            if enc:
+                enc.push_video(frame)
+            nxt += period
+            delay = nxt - time.perf_counter()
+            if delay > 0:
+                time.sleep(delay)
+            elif delay < -1:
+                nxt = time.perf_counter()
+
+    def _overlay(self):
+        now = time.time()
+        if now - self.last_overlay < 0.1:
+            return
+        self.last_overlay = now
+        state = self.st.rig_state()
+        blink = int(now * 1.6) % 2 == 0
+        key = (str([(r["connected"], r["freq"], r["mode"], r["tx"], round(r["segments"]))
+                    for r in state["rigs"]]), state["active"], blink, state["callsign"], state["locator"])
+        if key != self.last_key:
+            self.last_key = key
+            self.patches = self.renderer.render(state, blink)
+        self._extras()
+
+    def _qimage(self, path):
+        """Image chargee une seule fois (rechargee si le fichier change)."""
+        try:
+            mt = os.path.getmtime(path)
+        except (OSError, TypeError):
+            return None
+        hit = self.img_cache.get(path)
+        if hit and hit[0] == mt:
+            return hit[1]
+        img = extras.load_qimage(path)
+        if len(self.img_cache) > 20:
+            self.img_cache.clear()
+        self.img_cache[path] = (mt, img)
+        return img
+
+    def _extras(self):
+        st, cfg = self.st, self.st.cfg
+        W, H, s = st.W, st.H, st.H / 1080.0
+        band = self.patches[0].src.shape[0] if self.patches else 0
+        wcfg, icfg = cfg.get("weather", {}), cfg.get("images", {})
+        logo, slide = icfg.get("logo", {}), icfg.get("slideshow", {})
+        slide_file = self.slides.current(slide.get("folder", ""), int(slide.get("interval", 10))) \
+            if slide.get("enabled") and slide.get("folder") else None
+        # aucune camera activee (scene camera, ou ecran indisponible) : le diaporama prend tout l'ecran
+        self.slide_full = slide_file if (not cfg.get("active_cameras") and
+                                         (cfg.get("scene", "camera") == "camera" or st.screen_frame() is None)) \
+            else None
+        if self.slide_full:
+            slide_file = None                 # pas de petit encadre en double
+        wx = getattr(st, "weather", None)
+        key = (self.slide_full is not None, band, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
+               str(wcfg.get("pos")), wcfg.get("scale"), str(logo), slide_file, str(slide))
+        if key == self.extra_key:
+            return
+        self.extra_key = key
+        out = []
+        self.weather_p = None
+        if wcfg.get("enabled") and wx and wx.data:
+            self.weather_p = extras.weather_patch(wx.data, wcfg.get("show", {}), wcfg.get("corner", "haut-gauche"),
+                                                  W, H, band, s, wcfg.get("pos"),
+                                                  int(wcfg.get("scale", 100)) / 100.0)
+        hits = {}
+        if self.weather_p:
+            hits["weather"] = self.weather_p
+        if logo.get("enabled") and logo.get("path"):
+            lp = extras.image_patch(self._qimage(logo["path"]), logo.get("corner", "bas-droite"),
+                                    int(logo.get("size", 15)), int(logo.get("opacity", 100)), W, H, band, s,
+                                    frame=False, pos=logo.get("pos"))
+            out.append(lp)
+            if lp:
+                hits["logo"] = lp
+        if slide_file:
+            sp = extras.image_patch(self._qimage(slide_file), slide.get("corner", "bas-gauche"),
+                                    int(slide.get("size", 25)), 100, W, H, band, s, frame=True, pos=slide.get("pos"))
+            out.append(sp)
+            if sp:
+                hits["slideshow"] = sp
+        out.append(self.weather_p)            # la meteo par-dessus les images
+        self.extra_patches = [p for p in out if p is not None]
+        # zones (x, y, largeur, hauteur) pour les deplacer a la souris dans l'apercu
+        self.hit_boxes = {k: (p.x, p.y, p.src.shape[1], p.src.shape[0]) for k, p in hits.items()}
+        self.band_h = band
+
+    def _full_slide(self):
+        """Image du diaporama en plein ecran (entiere, fond sombre), avec un fondu de 0,5 s."""
+        path = self.slide_full
+        W, H = self.st.W, self.st.H
+        cur = self.full_cache.get(path)
+        if cur is None:
+            img = self._qimage(path)
+            if img is None:
+                return None
+            # l'image entiere au-dessus du bandeau des postes (rien de cache)
+            band = self.patches[0].src.shape[0] if self.patches else 0
+            cur = np.empty((H, W, 3), np.uint8)
+            cur[:] = FOND
+            cur[:H - band] = fit(extras.qimage_to_bgr(img), W, H - band, cover=False)
+            if len(self.full_cache) > 6:
+                self.full_cache.clear()
+            self.full_cache[path] = cur
+        prev, prev_path, t0 = self.fade
+        if prev_path != path:
+            last = getattr(self, "last_full", None)
+            self.fade = (last, path, time.time())
+            prev, t0 = last, time.time()
+        a = (time.time() - t0) / 0.5
+        out = cur.copy() if (prev is None or a >= 1) else cv2.addWeighted(prev, 1 - a, cur, a, 0)
+        self.last_full = cur
+        return out
+
+    def _pause(self):
+        """Image plein ecran de la pause (calculee une fois)."""
+        pz = self.st.cfg.get("images", {}).get("pause", {})
+        from .theme import band_color
+        call_col = band_color(self.st.cfg.get("appearance", {}), "call_color")
+        key = (pz.get("path"), self.st.cfg.get("callsign"), self.st.W, self.st.H,
+               call_col.name() if call_col else None)
+        if self.pause_cache[0] != key:
+            self.pause_cache = (key, extras.pause_frame(pz.get("path"), self.st.cfg.get("callsign", ""),
+                                                        self.st.W, self.st.H, call_col))
+        return self.pause_cache[1].copy()
+
+    def compose(self):
+        st, W, H = self.st, self.st.W, self.st.H
+        self._overlay()
+        band = self.patches[0].src.shape[0] if self.patches else 0
+        scene = st.cfg.get("scene", "camera")
+        cams = st.camera_frames()
+        scr = st.screen_frame()
+        top_h = H - band          # zone au-dessus du bandeau pour les scenes avec l'ecran
+        no_cam = "Camera desactivee" if not cams else "Camera non disponible"
+
+        if st.cfg.get("images", {}).get("pause", {}).get("active"):
+            out = self._pause()
+            if getattr(self, "weather_p", None):
+                self.weather_p.blend(out)          # la meteo reste visible pendant la pause
+            for p in self.patches:
+                p.blend(out)
+            return out
+
+        def cam_box(img, w, h, cover):
+            return fit(img, w, h, cover) if img is not None else placeholder(w, h, "Camera non disponible")
+
+        if scene == "camera" or scr is None:
+            if not cams:
+                # aucune camera activee : diaporama plein ecran, sinon ecran « Je reviens »
+                out = self._full_slide() if self.slide_full else None
+                if out is None:
+                    out = self._pause()
+            elif all(c is None for c in cams):
+                out = placeholder(W, H, no_cam)
+            elif len(cams) == 1:
+                out = fit(cams[0], W, H, cover=True)
+            elif st.cfg.get("dual_layout") == "pip":
+                # B : grande camera + petite camera en bas a droite, au-dessus du bandeau
+                out = cam_box(cams[0], W, H, True)
+                pw = int(W * 0.30)
+                ph = int(pw * 9 / 16)
+                m = int(H * 0.035)
+                b = max(2, H // 360)
+                x0, y0 = W - pw - m, max(m, top_h - ph - m)
+                out[y0 - b:y0 + ph + b, x0 - b:x0 + pw + b] = (151, 220, 61)
+                out[y0:y0 + ph, x0:x0 + pw] = cam_box(cams[1], pw, ph, True)
+            else:
+                # A : cote a cote 50/50, chaque image remplit sa moitie
+                out = np.empty((H, W, 3), np.uint8)
+                out[:, :W // 2] = cam_box(cams[0], W // 2, H, True)
+                out[:, W // 2:] = cam_box(cams[1], W - W // 2, H, True)
+                out[:, W // 2 - 1:W // 2 + 1] = (24, 18, 14)
+        else:
+            # ecran a gauche ; a droite 0, 1 ou 2 cameras (C : l'une au-dessus de l'autre)
+            out = np.empty((H, W, 3), np.uint8)
+            out[:] = FOND
+            if not cams:
+                out[:top_h] = fit(scr, W, top_h, cover=False)
+            else:
+                sw = int(W * 0.64)
+                out[:top_h, :sw] = fit(scr, sw, top_h, cover=False)
+                if len(cams) == 1:
+                    out[:top_h, sw:] = cam_box(cams[0], W - sw, top_h, False)
+                else:
+                    hh = top_h // 2
+                    out[:hh, sw:] = cam_box(cams[0], W - sw, hh, True)
+                    out[hh:top_h, sw:] = cam_box(cams[1], W - sw, top_h - hh, True)
+                    out[hh - 1:hh + 1, sw:] = FOND
+
+        for p in self.extra_patches + self.patches:   # bandeau et ON AIR toujours au-dessus
+            p.blend(out)
+        return out

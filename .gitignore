@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+build/
+dist/
+hamlib_bin/
+*.spec.bak

@@ -1,0 +1,268 @@
+# -*- coding: utf-8 -*-
+"""Elements ajoutes a la video : encadre meteo, image fixe (logo), diaporama, ecran de pause."""
+import math
+import os
+import time
+
+import numpy as np
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+
+from .overlay import Patch
+
+IMG_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
+CORNERS = [("haut-gauche", "En haut à gauche"), ("haut-droite", "En haut à droite"),
+           ("bas-gauche", "En bas à gauche"), ("bas-droite", "En bas à droite"), ("centre", "Au centre"),
+           ("libre", "Libre (placé à la souris)")]
+DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche"}
+
+
+def _font(px, bold=False):
+    f = QFont("Segoe UI")
+    f.setPixelSize(max(6, int(px)))
+    f.setBold(bold)
+    return f
+
+
+def place(corner, w, h, W, H, band, s, pos=None):
+    """Position (x, y) d'un element w x h : dans un coin, ou la ou il a ete pose a la souris
+    (pos = [x, y] en fraction de l'image). Jamais sur le bandeau ni hors de l'image."""
+    if corner == "libre":
+        if pos:
+            x = int(float(pos[0]) * W)
+            y = int(float(pos[1]) * H)
+            return max(0, min(x, W - w)), max(0, min(y, H - band - h))
+        corner = "haut-gauche"
+    m = int(36 * s)
+    bottom = H - band - m
+    top = m + (int(90 * s) if corner == "haut-droite" else 0)     # sous le badge ON AIR
+    if corner == "haut-gauche":
+        return m, m
+    if corner == "haut-droite":
+        return W - w - m, top
+    if corner == "bas-gauche":
+        return m, max(m, bottom - h)
+    if corner == "bas-droite":
+        return W - w - m, max(m, bottom - h)
+    return (W - w) // 2, max(m, (H - band - h) // 2)
+
+
+def load_qimage(path):
+    if not path or not os.path.isfile(path):
+        return None
+    img = QImage(path)
+    return None if img.isNull() else img
+
+
+def image_patch(img, corner, size_pct, opacity, W, H, band, s, frame=True, pos=None):
+    """Image (logo, carte QSL...) mise a l'echelle : size_pct = largeur en % de la video."""
+    if img is None:
+        return None
+    tw = max(16, int(W * max(3, min(90, size_pct)) / 100))
+    sc = img.scaledToWidth(tw, Qt.SmoothTransformation)
+    max_h = int((H - band) * 0.8)
+    if sc.height() > max_h:
+        sc = img.scaledToHeight(max_h, Qt.SmoothTransformation)
+    b = max(2, int(3 * s)) if frame else 0
+    out = QImage(sc.width() + 2 * b, sc.height() + 2 * b, QImage.Format_ARGB32_Premultiplied)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setOpacity(max(0.1, min(1.0, opacity / 100.0)))
+    if frame:
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(10, 16, 24, 210))
+        p.drawRoundedRect(QRectF(0, 0, out.width(), out.height()), 6 * s, 6 * s)
+    p.drawImage(b, b, sc)
+    p.end()
+    x, y = place(corner, out.width(), out.height(), W, H, band, s, pos)
+    return Patch(int(x), int(y), out)
+
+
+# ------------------------------------------------------------------ icones meteo
+def _sun(p, c, r):
+    p.setPen(QPen(QColor(255, 200, 40), max(1.5, r * 0.12)))
+    for k in range(8):
+        a = k * math.pi / 4
+        p.drawLine(QPointF(c.x() + math.cos(a) * r * 1.25, c.y() + math.sin(a) * r * 1.25),
+                   QPointF(c.x() + math.cos(a) * r * 1.6, c.y() + math.sin(a) * r * 1.6))
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(255, 200, 40))
+    p.drawEllipse(c, r, r)
+
+
+def _moon(p, c, r):
+    path = QPainterPath()
+    path.addEllipse(c, r, r)
+    cut = QPainterPath()
+    cut.addEllipse(QPointF(c.x() + r * 0.55, c.y() - r * 0.35), r, r)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(235, 230, 190))
+    p.drawPath(path.subtracted(cut))
+
+
+def _cloud(p, c, r, col=QColor(220, 228, 238)):
+    p.setPen(Qt.NoPen)
+    p.setBrush(col)
+    p.drawEllipse(QPointF(c.x() - r * 0.55, c.y() + r * 0.15), r * 0.55, r * 0.55)
+    p.drawEllipse(QPointF(c.x() + r * 0.05, c.y() - r * 0.2), r * 0.75, r * 0.75)
+    p.drawEllipse(QPointF(c.x() + r * 0.7, c.y() + r * 0.2), r * 0.5, r * 0.5)
+    p.drawRoundedRect(QRectF(c.x() - r * 1.1, c.y() + r * 0.1, r * 2.3, r * 0.6), r * 0.3, r * 0.3)
+
+
+def draw_icon(p, kind, c, r):
+    if kind == "soleil":
+        _sun(p, c, r * 0.6)
+    elif kind == "lune":
+        _moon(p, c, r * 0.75)
+    elif kind in ("soleil_nuage", "lune_nuage"):
+        (_sun if kind == "soleil_nuage" else _moon)(p, QPointF(c.x() - r * 0.35, c.y() - r * 0.35), r * 0.45)
+        _cloud(p, QPointF(c.x() + r * 0.15, c.y() + r * 0.2), r * 0.75)
+    elif kind == "brouillard":
+        p.setPen(QPen(QColor(200, 205, 215), max(2.0, r * 0.16)))
+        for k in range(4):
+            y = c.y() - r * 0.6 + k * r * 0.4
+            p.drawLine(QPointF(c.x() - r * 0.9, y), QPointF(c.x() + r * 0.9, y))
+    else:
+        _cloud(p, QPointF(c.x(), c.y() - r * 0.2), r * 0.85,
+               QColor(150, 158, 172) if kind in ("pluie", "orage") else QColor(220, 228, 238))
+        if kind == "pluie":
+            p.setPen(QPen(QColor(90, 170, 255), max(1.5, r * 0.12)))
+            for k in range(3):
+                x = c.x() - r * 0.5 + k * r * 0.5
+                p.drawLine(QPointF(x, c.y() + r * 0.55), QPointF(x - r * 0.15, c.y() + r * 0.95))
+        elif kind == "neige":
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255))
+            for k in range(3):
+                p.drawEllipse(QPointF(c.x() - r * 0.5 + k * r * 0.5, c.y() + r * 0.75), r * 0.11, r * 0.11)
+        elif kind == "orage":
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 210, 40))
+            bolt = QPainterPath(QPointF(c.x() + r * 0.1, c.y() + r * 0.3))
+            for dx, dy in ((-0.3, 0.75), (0.0, 0.75), (-0.2, 1.15), (0.3, 0.6), (0.02, 0.6), (0.2, 0.3)):
+                bolt.lineTo(QPointF(c.x() + r * dx, c.y() + r * dy))
+            p.drawPath(bolt)
+
+
+def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0):
+    """Encadre meteo : icone a gauche ; a droite le lieu, la temperature en grand, les details."""
+    if not data:
+        return None
+    s_pos = s
+    s = s * max(0.4, min(3.0, scale))
+    from PySide6.QtGui import QFontMetricsF
+    from .weather import wind_dir
+    f_place, f_temp, f_info = _font(19 * s, True), _font(46 * s, True), _font(17 * s)
+    temp = "%d °C" % round(data["temp"]) if show.get("temp", True) and data.get("temp") is not None else ""
+    parts = []
+    if show.get("sky", True) and data.get("text"):
+        parts.append(data["text"])
+    if show.get("wind", True) and data.get("wind") is not None:
+        parts.append("Vent %s %d km/h" % (wind_dir(data.get("wind_dir") or 0), round(data["wind"])))
+    if show.get("pressure", True) and data.get("pressure") is not None:
+        parts.append("%d hPa" % round(data["pressure"]))
+    if show.get("humidity", False) and data.get("humidity") is not None:
+        parts.append("Humidité %d %%" % round(data["humidity"]))
+    line = "  ·  ".join(parts)
+    place_txt = data.get("place", "")
+    pad = 16 * s
+    h_place, h_temp, h_info = 26 * s, (52 * s if temp else 0), (28 * s if line else 0)
+    icon_w = 84 * s if show.get("sky", True) else 0
+    text_w = max(QFontMetricsF(f_place).horizontalAdvance(place_txt),
+                 QFontMetricsF(f_temp).horizontalAdvance(temp) if temp else 0,
+                 QFontMetricsF(f_info).horizontalAdvance(line) if line else 0)
+    bw = int(pad + icon_w + text_w + pad + 4)
+    bh = int(pad * 0.7 + h_place + h_temp + h_info + pad * 0.7)
+    img = QImage(bw, bh, QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(10, 16, 24, 228))
+    p.drawRoundedRect(QRectF(0, 0, bw, bh), 10 * s, 10 * s)
+    if show.get("sky", True):
+        draw_icon(p, data.get("icon", "nuage"), QPointF(pad + 36 * s, bh / 2), 32 * s)
+    x = pad + icon_w
+    y = pad * 0.7
+    p.setFont(f_place)
+    p.setPen(QColor(170, 205, 235))
+    p.drawText(QRectF(x, y, text_w + 4, h_place), Qt.AlignLeft | Qt.AlignVCenter, place_txt)
+    y += h_place
+    if temp:
+        p.setFont(f_temp)
+        p.setPen(QColor(255, 255, 255))
+        p.drawText(QRectF(x, y, text_w + 4, h_temp), Qt.AlignLeft | Qt.AlignVCenter, temp)
+        y += h_temp
+    if line:
+        p.setFont(f_info)
+        p.setPen(QColor(200, 210, 222))
+        p.drawText(QRectF(x, y, text_w + 4, h_info), Qt.AlignLeft | Qt.AlignVCenter, line)
+    p.end()
+    px, py = place(corner, bw, bh, W, H, band, s_pos, pos)
+    return Patch(int(px), int(py), img)
+
+
+class Slideshow:
+    """Fait defiler les images d'un dossier."""
+
+    def __init__(self):
+        self.folder = None
+        self.files = []
+        self.scan_time = 0
+        self.index = 0
+        self.changed = 0
+
+    def current(self, folder, interval):
+        now = time.time()
+        if folder != self.folder or now - self.scan_time > 30:     # nouveau dossier, ou rescan
+            if folder != self.folder:
+                self.index, self.changed = 0, now
+            self.folder, self.scan_time = folder, now
+            try:
+                self.files = sorted(os.path.join(folder, f) for f in os.listdir(folder)
+                                    if f.lower().endswith(IMG_EXT))
+            except OSError:
+                self.files = []
+        if not self.files:
+            return None
+        if now - self.changed >= max(2, interval):
+            self.index = (self.index + 1) % len(self.files)
+            self.changed = now
+        return self.files[self.index % len(self.files)]
+
+
+def qimage_to_bgr(img):
+    """QImage -> tableau BGR (accepte les chemins avec accents, contrairement a cv2.imread)."""
+    img = img.convertToFormat(QImage.Format_RGB888)
+    w, h = img.width(), img.height()
+    arr = np.frombuffer(img.constBits(), np.uint8).reshape(h, img.bytesPerLine())[:, :w * 3].reshape(h, w, 3)
+    return np.ascontiguousarray(arr[:, :, ::-1])
+
+
+def pause_frame(path, callsign, W, H, call_color=None):
+    """Ecran de pause : l'image choisie en plein ecran, ou un ecran simple 'Je reviens'."""
+    out = QImage(W, H, QImage.Format_RGB888)
+    out.fill(QColor(14, 20, 30))
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    img = load_qimage(path)
+    if img is not None:
+        sc = img.scaled(W, H, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        p.drawImage((W - sc.width()) // 2, (H - sc.height()) // 2, sc)
+    else:
+        s = H / 1080
+        p.setPen(call_color or QColor(61, 220, 151))
+        p.setFont(_font(110 * s, True))
+        p.drawText(QRectF(0, H * 0.22, W, H * 0.2), Qt.AlignCenter, callsign)
+        p.setPen(QColor(232, 238, 245))
+        p.setFont(_font(64 * s, True))
+        p.drawText(QRectF(0, H * 0.42, W, H * 0.12), Qt.AlignCenter, "Je reviens dans quelques minutes")
+        p.setPen(QColor(150, 160, 175))
+        p.setFont(_font(36 * s))
+        p.drawText(QRectF(0, H * 0.55, W, H * 0.08), Qt.AlignCenter, "73 et merci de votre patience")
+    p.end()
+    arr = np.frombuffer(out.constBits(), np.uint8).reshape(H, out.bytesPerLine())[:, :W * 3].reshape(H, W, 3)
+    return np.ascontiguousarray(arr[:, :, ::-1])      # RGB -> BGR

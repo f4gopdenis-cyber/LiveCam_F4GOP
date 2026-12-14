@@ -1,0 +1,112 @@
+# Station Live F4GOP
+
+Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un seul programme :
+
+- caméras de tous types : webcam USB, carte de capture, caméra IP/Wi-Fi (RTSP ou HTTP), caméra virtuelle
+- capture de l'écran du PC, en entier ou une zone (cascade de WSJT-X ou d'un SDR…)
+- bandeau des deux postes lus par CAT (fréquence, mode, S-mètre, **ON AIR**) : **Kenwood, Elecraft, FlexRadio, Yaesu (récents et FT-817/857/897), Icom, Xiegu**, et tous les autres via **Hamlib (rigctld)** ou **flrig**
+- son des postes (carte son USB) et micro, avec vumètre, volume et coupure
+- encodage automatique : NVENC, AMF, QuickSync, ou x264 sur le processeur
+- reconnexion automatique si la connexion est coupée
+
+![Fenêtre](docs/fenetre.png)
+
+Auteur : Denis F4GOP — f4gop.denis@gmail.com — Licence MIT
+
+---
+
+## 1. Avant tout : le pilote de la carte graphique
+
+Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de périphériques, le pilote graphique n'est pas installé. L'encodage se fait alors uniquement sur le processeur. Installe le pilote (Windows Update → Mises à jour facultatives, ou le site d'Intel, AMD ou NVIDIA). Le programme détecte ensuite tout seul l'encodeur de la carte.
+
+## 2. Installation et mises à jour
+
+1. Télécharge **StationLive_F4GOP.exe** dans les [Releases](https://github.com/f4gopdenis-cyber/StationLive_F4GOP/releases/latest). Il n'y a qu'un seul fichier, et Hamlib est intégré.
+2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
+3. **Mises à jour automatiques** : au démarrage, Station Live propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, remplace et relance). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
+
+Depuis les sources : `pip install -r requirements.txt`, puis `python station_live.py`. Pour fabriquer l'exe soi-même : `build_exe.bat`.
+
+## 3. Premier essai sans radio
+
+**Réglages → Station** : coche « Postes simulés ».
+**Réglages → Caméras** : mets `test` comme source. Une mire s'affiche dans l'aperçu.
+
+## 4. Réglages
+
+| Onglet | Quoi faire |
+|---|---|
+| **Postes** | **Marque** et **Modèle** du poste (la vitesse, l'adresse CI-V Icom/Xiegu et l'échelle du S-mètre se remplissent toutes seules), port COM et vitesse : les ports présents sont en tête de liste (✓ avec leur description), puis COM1 à COM99. Décoche un poste inutilisé. |
+| **Caméras** | 2 caméras. Choisis la source dans la liste, ou tape l'adresse `rtsp://…` d'une caméra IP. Dans la fenêtre principale, un bouton **ACTIVÉE / désactivée** par caméra. Les deux peuvent être activées : choisis alors **Côte à côte** ou **Incrustation**, et **Inverser** pour les échanger. |
+| **Écran** | L'écran à capturer, et une zone si tu ne veux qu'une fenêtre. |
+| **Son** | Le son de chaque poste (« USB Audio CODEC ») et le micro. **Retard du son** : à augmenter si les lèvres bougent après la voix (100 ms par défaut). |
+| **Apparence** | Thème du programme (Système, Sombre, Clair, Bleu Kenwood, Néon style TxPix, Personnalisé) couleur de la fréquence (dans la fenêtre et/ou dans le direct), et couleurs de l'indicatif et du locator (bandeau et écran de pause). Les textes sont toujours ajustés pour rester lisibles sur le fond. Aperçu immédiat. |
+| **Twitch** | La **clé de stream** (Tableau de bord créateur → Paramètres → Stream), la résolution, le débit et l'encodeur. |
+
+**Valeurs conseillées sans carte graphique reconnue** : 1280×720, 30 i/s, 4500 kbps, préréglage veryfast.
+**Avec NVENC, AMF ou QuickSync** : 1920×1080, 6000 kbps.
+
+### Postes : toutes les marques (liste Hamlib 4.7.2, comme TxPix)
+
+Dans **Réglages → Postes**, choisis la **Marque** puis le **Modèle** parmi les **308 postes** de Hamlib 4.7.2 (71 fabricants). Le programme choisit tout seul la méthode :
+
+- **Méthode directe** (intégrée et testée) : Kenwood TS-990S, TS-890S, TS-590S/SG, TS-2000, TS-480, TS-870S · Elecraft K3/K3S/K4/KX2/KX3 · FlexRadio 6xxx · Yaesu FTDX-101, FTDX-10, FT-710, FT-991, FT-891, FTDX-3000/5000, FT-817/818/857/897 · Icom IC-7300, IC-7610, IC-705, IC-905, IC-9700, IC-7850/7851 et 12 autres · Xiegu G90, X6100, X5105.
+- **Hamlib** pour tous les autres : Station Live **lance lui-même rigctld** avec le bon numéro de modèle, le port COM et la vitesse, puis le ferme en quittant. La case « Passer par Hamlib » force cette méthode pour n'importe quel poste.
+- **Autres (serveur déjà lancé)** : si tu utilises déjà ton propre rigctld ou flrig.
+
+`build_exe.bat` installe `rigctld.exe` (Hamlib 4.7.2) dans le dossier `hamlib` du programme : il le copie d'une installation Hamlib existante, sinon le télécharge depuis le GitHub officiel de Hamlib. Tu peux aussi indiquer son chemin en bas de l'onglet Postes.
+
+Le S-mètre de chaque marque a sa propre échelle : les valeurs « brute S9 » et « brute max » sont pré-remplies, à ajuster si l'aiguille ne correspond pas au S-mètre du poste (voir l'option `--debug`).
+
+## 5. Le direct
+
+1. Coche **« Test de bande passante »** pour un premier essai : Twitch reçoit le flux mais ne le diffuse pas.
+2. Clique sur **DÉMARRER LE DIRECT**.
+3. Surveille la ligne d'état : **vitesse 1.00x** veut dire que tout va bien. En dessous de 1 pendant plusieurs secondes, le PC n'arrive pas à encoder assez vite ou la connexion ne suit pas : baisse la résolution, le débit ou le préréglage.
+
+## 6. Scènes
+
+- **Caméra plein écran**
+- **Écran et caméra côte à côte**
+
+Avec les deux caméras activées : côte à côte ou incrustation en « Caméra plein écran », et les deux caméras l'une au-dessus de l'autre à droite de l'écran en « Écran et caméra côte à côte ».
+
+Tu peux changer de scène pendant le direct.
+
+## 7. Météo et images
+
+**Réglages → Météo et images** :
+- **Météo** (Open-Meteo, gratuit, sans inscription) : ta ville (bouton *Rechercher*) ou ton locator, l'emplacement, et les informations à afficher (temps, température, vent, pression, humidité). Mise à jour toutes les 15 minutes.
+- **Image fixe** : logo, carte QSL, photo… (PNG transparent possible), emplacement, taille et opacité.
+- **Diaporama** : fait défiler les images d'un dossier (par exemple tes cartes QSL), toutes les X secondes. **Quand aucune caméra n'est activée**, le diaporama passe en plein écran (images entières, avec un fondu) ; sans diaporama, c'est l'écran « Je reviens dans quelques minutes ».
+- **Écran de pause** : ton image en plein écran, ou l'écran « Je reviens dans quelques minutes ».
+
+Dans la fenêtre principale, les boutons **Météo**, **Image**, **Diapo** et **Pause** affichent ou retirent chaque élément, même pendant le direct.
+
+**Placer à la souris** : dans l'aperçu, fais glisser la météo, l'image ou le diaporama où tu veux. La **molette** au-dessus d'un élément change sa taille ; un **double-clic** le remet à son coin d'origine.
+
+## 8. Prochaines étapes
+
+- **Étape 2** : caméra automatique pendant l'émission, son qui suit le poste actif, Twitch et YouTube en même temps, enregistrement sur le disque.
+- **Étape 3** : dernier QSO du log, direction de l'antenne (rotor GS-232A).
+
+## 9. Organisation du code
+
+| Fichier | Rôle |
+|---|---|
+| `station_live.py` | lancement |
+| `stationlive/cat.py` | lecture CAT Kenwood (reprise de Station Overlay v1) |
+| `stationlive/rigs.py` | toutes les marques : méthodes directes, Hamlib (rigctld) automatique, flrig |
+| `stationlive/riglist.py` | liste des postes Hamlib 4.7.2 (la même que TxPix) |
+| `stationlive/sources.py` | caméras, écran, mire |
+| `stationlive/overlay.py` | bandeau et ON AIR |
+| `stationlive/audio.py` | capture et mixage du son |
+| `stationlive/core.py` | composition des scènes |
+| `stationlive/weather.py` | météo Open-Meteo |
+| `stationlive/extras.py` | encadré météo, image fixe, diaporama, écran de pause |
+| `stationlive/encoder.py` | FFmpeg, envoi vers Twitch, reconnexion |
+| `stationlive/ui.py` | fenêtres |
+
+## 10. En cas de problème
+
+Si le programme se ferme tout seul, la cause est écrite dans **`crash.log`**, dans le dossier des réglages (`%APPDATA%\StationLiveF4GOP\`). Envoie ce fichier à F4GOP.

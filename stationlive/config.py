@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+"""Reglages de Station Live F4GOP (fichier JSON dans %APPDATA%)."""
+import copy
+import json
+import os
+import sys
+
+APP_NAME = "Station Live F4GOP"
+VERSION = "0.2.0"
+
+DEFAULT_CONFIG = {
+    "callsign": "F4GOP",
+    "locator": "IN98QR",
+    "demo_rigs": False,
+    "check_updates": True,       # mise a jour automatique depuis GitHub
+    "skip_version": "",
+    "poll_ms": 200,
+    "rigctld_path": "",          # vide = recherche automatique de rigctld.exe (Hamlib)
+    "rigs": [
+        {"enabled": True, "label": "TS-990S", "brand": "Kenwood", "model": "TS-990S", "civ": "",
+         "host": "", "tcp": 0, "port": "COM3",
+         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
+        {"enabled": True, "label": "TS-890", "brand": "Kenwood", "model": "TS-890S", "civ": "",
+         "host": "", "tcp": 0, "port": "COM5",
+         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
+    ],
+    # source : numero de webcam ("0", "1"...), adresse rtsp:// ou http://, ou "test"
+    "cameras": [
+        {"name": "Caméra 1", "source": "0", "width": 1280, "height": 720, "fps": 30, "mirror": False},
+        {"name": "Caméra 2", "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
+    ],
+    "active_cameras": [0],       # cameras activees (0, 1 ou les 2)
+    "dual_layout": "side",       # 2 cameras : "side" = cote a cote, "pip" = incrustation
+    "dual_swap": False,          # True = camera 2 en grand / a gauche
+    # monitor : numero d'ecran (1 = principal) ou "test" ; crop = [x, y, largeur, hauteur], 0 = tout
+    "screen": {"enabled": True, "monitor": 1, "crop": [0, 0, 0, 0], "fps": 15},
+    "scene": "camera",          # camera | side
+    "audio": {
+        "channels": [
+            # peripheriques de la station F4GOP (ignores s'ils n'existent pas sur le PC)
+            {"label": "Poste 1", "device": "TS-890 (2- USB AUDIO  CODEC)", "gain": 1.0, "muted": False},
+            {"label": "Poste 2", "device": "TS-990 (USB Audio CODEC )", "gain": 1.0, "muted": False},
+            {"label": "Micro", "device": "Microphone (NewEye 62)", "gain": 1.0, "muted": False},
+        ]
+    },
+    "appearance": {
+        "theme": "Système (Windows)",
+        "custom": {"bg": "#202020", "text": "#E6E6E6", "accent": "#3DDC97", "auto_text": True},
+        "freq_color": "",              # vide = couleur normale du texte
+        "freq_in_window": True,
+        "freq_in_stream": True,
+        "call_color": "",              # vide = blanc d'origine
+        "loc_color": "",               # vide = gris d'origine
+    },
+    # meteo Open-Meteo ; lat/lon vides = calcul depuis le locator
+    "weather": {
+        "enabled": True, "place": "Flers", "lat": 48.7489, "lon": -0.5694,
+        "corner": "haut-gauche", "pos": None, "scale": 100, "refresh_min": 15,
+        "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
+    },
+    "images": {
+        "logo": {"enabled": False, "path": "", "corner": "bas-droite", "pos": None, "size": 15, "opacity": 100},
+        "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
+                      "size": 25},
+        "pause": {"active": False, "path": ""},
+    },
+    "stream": {
+        "server": "rtmp://live.twitch.tv/app",
+        "key": "",
+        "bandwidth_test": False,
+        "resolution": "1280x720",
+        "fps": 30,
+        "bitrate": 4500,
+        "audio_bitrate": 160,
+        "audio_delay_ms": 100,   # retard du son pour compenser la latence de la camera
+        "encoder": "auto",       # auto | libx264 | h264_nvenc | h264_amf | h264_qsv
+        "x264_preset": "veryfast",
+    },
+}
+
+SCENES = [
+    ("camera", "Caméra plein écran"),
+    ("side", "Écran et caméra côte à côte"),
+]
+
+
+def config_path():
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    folder = os.path.join(base, "StationLiveF4GOP")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, "config.json")
+
+
+def _merge(base, saved):
+    """Fusionne les reglages enregistres dans les reglages par defaut."""
+    if isinstance(base, dict) and isinstance(saved, dict):
+        for k, v in saved.items():
+            base[k] = _merge(base[k], v) if k in base else v
+        return base
+    if isinstance(base, list) and isinstance(saved, list) and base and isinstance(base[0], dict):
+        for i, item in enumerate(saved[:len(base)]):
+            base[i] = _merge(base[i], item)
+        return base
+    return saved
+
+
+def load_config():
+    cfg = copy.deepcopy(DEFAULT_CONFIG)
+    saved = {}
+    try:
+        with open(config_path(), encoding="utf-8") as f:
+            saved = json.load(f)
+        cfg = _merge(cfg, saved)
+    except (OSError, ValueError):
+        pass
+    # ancien reglage (une seule camera) -> liste de cameras
+    if "active_cameras" not in saved and "active_camera" in saved:
+        old = int(saved.get("active_camera", 0))
+        cfg["active_cameras"] = [old] if old >= 0 else []
+    cfg.pop("active_camera", None)
+    cfg["active_cameras"] = sorted({int(i) for i in cfg.get("active_cameras", [])
+                                    if 0 <= int(i) < len(cfg["cameras"])})
+    if cfg.get("dual_layout") not in ("side", "pip"):
+        cfg["dual_layout"] = "side"
+    if cfg.get("scene") not in [k for k, _ in SCENES]:     # ancienne scene retiree
+        cfg["scene"] = "camera"
+    return cfg
+
+
+def save_config(cfg):
+    with open(config_path(), "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+
+
+def app_dir():
+    """Dossier du programme (a cote du .exe, ou des sources)."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def crash_log_path():
+    return os.path.join(os.path.dirname(config_path()), "crash.log")
+
+
+def log_exception(text):
+    """Ajoute une erreur dans crash.log (dossier des reglages)."""
+    import time
+    try:
+        with open(crash_log_path(), "a", encoding="utf-8") as f:
+            f.write("\n===== %s  v%s\n%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), VERSION, text))
+    except OSError:
+        pass

@@ -1,0 +1,117 @@
+# Publication automatique (meme principe qu'HFImage) : a chaque envoi sur main, si le numero de
+# version de stationlive/config.py (VERSION = "x.y.z") n'a pas encore de release, GitHub fait
+# tourner les essais, fabrique StationLive_F4GOP.exe sous Windows (Hamlib 4.7.2 integre) et cree
+# la release vX.Y.Z avec les nouveautes tirees de CHANGELOG.md. Les Station Live ouverts
+# (0.2.0 et plus) proposent alors la mise a jour par le bandeau.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["stationlive/**", "station_live.py", "StationLive.spec", "CHANGELOG.md", ".github/**", "requirements.txt", "tests/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dépendances
+        run: python -m pip install pyserial
+      - name: Postes de toutes marques (faux postes)
+        run: python tests/test_toutes_marques.py | tee postes.log && grep -q "TOUS LES POSTES OK" postes.log
+      - name: Mise à jour automatique (faux GitHub)
+        run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
+
+  release:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Numéro de version
+        id: ver
+        shell: bash
+        run: |
+          v=$(grep -m1 -oP '^VERSION = "\K[0-9.]+' stationlive/config.py)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "exists=yes" >> "$GITHUB_OUTPUT"
+            echo "La release v$v existe déjà : rien à faire."
+          else
+            echo "exists=no" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.exists == 'no'
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        if: steps.ver.outputs.exists == 'no'
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Hamlib 4.7.2 (rigctld)
+        if: steps.ver.outputs.exists == 'no'
+        shell: pwsh
+        run: |
+          gh release download 4.7.2 -R Hamlib/Hamlib -p "hamlib-w64-*.zip" -D hl
+          Expand-Archive -Force (Get-ChildItem hl\*.zip | Select-Object -First 1).FullName hl\x
+          $b = Get-ChildItem hl\x -Recurse -Filter rigctld.exe | Select-Object -First 1
+          if (-not $b) { throw "rigctld.exe absent de l'archive Hamlib" }
+          New-Item -ItemType Directory -Force hamlib_bin | Out-Null
+          Copy-Item (Join-Path $b.DirectoryName '*') hamlib_bin -Recurse -Force
+          & hamlib_bin\rigctld.exe --version
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Fabrication de l'exe
+        if: steps.ver.outputs.exists == 'no'
+        run: pyinstaller --noconfirm StationLive.spec
+
+      - name: Autotest
+        if: steps.ver.outputs.exists == 'no'
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $p = Start-Process -FilePath dist\StationLive_F4GOP.exe -ArgumentList "--selftest", "$env:RUNNER_TEMP\selftest.txt" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "autotest trop long" }
+          Get-Content "$env:RUNNER_TEMP\selftest.txt"
+          if (-not (Select-String -Path "$env:RUNNER_TEMP\selftest.txt" -Pattern "RÉSULTAT : OK" -Quiet)) { throw "autotest en échec" }
+
+      - name: Nouveautés (CHANGELOG.md)
+        if: steps.ver.outputs.exists == 'no'
+        shell: bash
+        run: |
+          v="${{ steps.ver.outputs.version }}"
+          awk -v v="$v" '
+            $0 ~ "^## Version " v "( |$)" {on=1; title=$0; sub(/^## /, "", title); print title > "title.txt"; next}
+            on && /^## / {exit}
+            on {print}
+          ' CHANGELOG.md > notes.md
+          [ -s title.txt ] || echo "Version $v" > title.txt
+          [ -s notes.md ] || echo "Station Live F4GOP $v" > notes.md
+          cat title.txt notes.md
+
+      - name: Création de la release
+        if: steps.ver.outputs.exists == 'no'
+        shell: bash
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" dist/StationLive_F4GOP.exe \
+            --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
