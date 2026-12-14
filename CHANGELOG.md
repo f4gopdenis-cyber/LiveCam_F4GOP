@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.5.0 — vu-mètre au choix, caméra incrustée déplaçable, météo opaque, Windows 7 (F4GOP)
+
+- **Choix du poste du grand vu-mètre** : clic sur la ligne d'un poste dans le cadre « Postes » pour le mettre en grand (marque « FIXÉ ») ; double-clic pour revenir en automatique (« AUTO » : le poste en émission ou manipulé). Le choix est gardé.
+- **Caméra 2 incrustée déplaçable** : en mode Incrustation, glisser la petite image à la souris dans l'aperçu, molette pour la taille, double-clic pour la remettre en bas à droite. Position et taille gardées.
+- **Météo opaque** : réglage « Opacité du fond » (30 à 100 %) dans Réglages → Météo et images, 100 % par défaut.
+- **Version Windows 7 / 8 / 8.1 (64 bits)** : **LiveCam_F4GOP_Win7.zip**, avec Qt 5 et Python 3.8 (Qt 6 demande Windows 10), FFmpeg fourni dans le zip. Ajoutée à la page de la version quelques minutes après les autres ; la mise à jour automatique prend toujours le fichier qui correspond à votre Windows.
+
 ## Version 0.4.0 — version Linux, texte de l'écran pause (F4GOP)
 
 - **Version Linux** : **LiveCam_F4GOP_Linux.tar.gz** pour PC 64 bits (Ubuntu 22.04 et plus, Debian 12, Linux Mint 21 et plus), fabriquée et essayée par GitHub à chaque version, avec la mise à jour automatique. Caméras V4L2 proposées par leur nom, ports `/dev/ttyUSB…` et `/dev/ttyACM…`, script `installer_raccourci.sh` pour le menu et le bureau. Voir le README pour les paquets à installer.

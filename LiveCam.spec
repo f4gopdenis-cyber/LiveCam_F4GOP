@@ -2,10 +2,16 @@
 # LiveCam F4GOP : programme « en dossier », comme TxPix (demarrage rapide) :
 #   dist/LiveCam_F4GOP/LiveCam_F4GOP.exe + dist/LiveCam_F4GOP/_internal/
 # Publie dans LiveCam_F4GOP_Windows.zip. Hamlib (rigctld + DLL) integre s'il est dans hamlib_bin.
-import glob, os
+import glob, os, sys
 from PyInstaller.utils.hooks import collect_data_files
 
+# Windows 7 / 8 (Python 3.8, PyInstaller 5) : tout a plat a cote de l'exe, avec la CRT universelle
+# (absente de beaucoup de Windows 7) et FFmpeg (pas de winget sous Windows 7).
+LEGACY = sys.version_info < (3, 9)
 hamlib = [(f, "hamlib") for f in glob.glob(os.path.join("hamlib_bin", "*")) if os.path.isfile(f)]
+if LEGACY:
+    hamlib += [(f, ".") for f in glob.glob("ucrt/*.dll")]
+    hamlib += [(f, ".") for f in glob.glob("ffmpeg_bin/*.exe")]
 datas = collect_data_files("certifi") + [("CHANGELOG.md", "."), ("README.md", "."), ("THIRD_PARTY.md", "."),
                                          ("LICENSE", "."),
                                          ("stationlive/assets", "stationlive/assets")]

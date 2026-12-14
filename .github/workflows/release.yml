@@ -9,7 +9,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["stationlive/**", "station_live.py", "LiveCam.spec", "CHANGELOG.md", ".github/**", "requirements.txt", "tests/**"]
+    paths: ["stationlive/**", "station_live.py", "LiveCam.spec", "CHANGELOG.md", ".github/**", "requirements.txt", "requirements-win7.txt", "tests/**"]
   workflow_dispatch:
 
 permissions:
@@ -274,5 +274,139 @@ jobs:
         run: |
           gh release create "${{ steps.ver.outputs.tag }}" dist/LiveCam_F4GOP_Windows.zip dist/StationLive_F4GOP_Windows.zip dist/LiveCam_F4GOP_Linux.tar.gz \
             --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Windows 7 / 8 / 8.1 (64 bits) : Python 3.8 + Qt 5, ajoute a la release apres coup (comme TxPix).
+  # S'il echoue, les versions Windows 10/11 et Linux restent publiees.
+  win7:
+    needs: release
+    if: always() && needs.release.result == 'success'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Faut-il fabriquer la version Windows 7 ?
+        id: w7
+        shell: bash
+        run: |
+          v=$(grep -m1 -oP '^VERSION = "\K[0-9.]+' stationlive/config.py)
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if ! gh release view "v$v" >/dev/null 2>&1; then
+            echo "todo=no" >> "$GITHUB_OUTPUT"; echo "Pas de release v$v."
+          elif gh release view "v$v" --json assets --jq '.assets[].name' | grep -qx 'LiveCam_F4GOP_Win7.zip'; then
+            echo "todo=no" >> "$GITHUB_OUTPUT"; echo "LiveCam_F4GOP_Win7.zip déjà présent."
+          else
+            echo "todo=yes" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-python@v5
+        if: steps.w7.outputs.todo == 'yes'
+        with:
+          python-version: "3.8"
+          architecture: x64
+
+      - name: Dépendances (Python 3.8, Qt 5)
+        if: steps.w7.outputs.todo == 'yes'
+        run: python -m pip install -r requirements-win7.txt
+
+      - name: CRT universelle (absente de beaucoup de Windows 7)
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        run: |
+          $k = "${env:ProgramFiles(x86)}\Windows Kits\10\Redist"
+          $d = Get-ChildItem -Path $k -Recurse -Directory -Filter x64 -ErrorAction SilentlyContinue |
+               Where-Object { $_.FullName -match '\\ucrt\\DLLs\\x64$' } | Select-Object -First 1
+          if (-not $d) { throw "CRT universelle introuvable dans le SDK" }
+          New-Item -ItemType Directory -Force ucrt | Out-Null
+          Copy-Item "$($d.FullName)\*.dll" ucrt\
+          echo "CRT universelle : $((Get-ChildItem ucrt).Count) fichiers"
+
+      - name: Hamlib 4.7.2 et FFmpeg (version pour Windows 7)
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        run: |
+          gh release download 4.7.2 -R Hamlib/Hamlib -p "hamlib-w64-*.zip" -D hl
+          Expand-Archive -Force (Get-ChildItem hl\*.zip | Select-Object -First 1).FullName hl\x
+          $b = Get-ChildItem hl\x -Recurse -Filter rigctld.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force hamlib_bin | Out-Null
+          Copy-Item (Join-Path $b.DirectoryName '*') hamlib_bin -Recurse -Force
+          # FFmpeg de BtbN (compile pour Windows 7 et plus), branche stable la plus recente, avec libx264
+          gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-n*-latest-win64-gpl-[0-9]*.zip" -D ff
+          $z = Get-ChildItem ff\*.zip | Where-Object { $_.Name -notmatch "shared" } |
+               Sort-Object { [version](($_.Name -replace '^ffmpeg-n([0-9.]+)-.*$', '$1') + ".0") } -Descending |
+               Select-Object -First 1
+          if (-not $z) { throw "FFmpeg BtbN introuvable" }
+          echo "FFmpeg : $($z.Name)"
+          Expand-Archive -Force $z.FullName ff\x
+          New-Item -ItemType Directory -Force ffmpeg_bin | Out-Null
+          Copy-Item (Get-ChildItem ff\x -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg_bin\
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: "PortAudio sans WDM-KS"
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 --branch v19.7.0 https://github.com/PortAudio/portaudio.git pa_src
+          $opts = @("-A", "x64", "-DPA_USE_WDMKS=OFF", "-DPA_USE_ASIO=OFF", "-DPA_BUILD_STATIC=OFF",
+                    "-DPA_BUILD_SHARED=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5")
+          cmake -S pa_src -B pa_build @opts
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build pa_build --config Release
+          if ($LASTEXITCODE) { exit 1 }
+          $dll = Get-ChildItem pa_build -Recurse -Filter "portaudio*.dll" | Select-Object -First 1
+          $dst = python -c "import importlib.util as u, os; print(os.path.join(list(u.find_spec('_sounddevice_data').submodule_search_locations)[0], 'portaudio-binaries', 'libportaudio64bit.dll'))"
+          Copy-Item $dll.FullName $dst -Force
+
+      - name: Fabrication du programme Windows 7
+        if: steps.w7.outputs.todo == 'yes'
+        run: pyinstaller --noconfirm LiveCam.spec
+
+      - name: Contrôle des fonctions Windows 8+ (Python, Qt, FFmpeg, Hamlib)
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        run: |
+          $extra = @(Get-ChildItem ffmpeg_bin\*.exe, hamlib_bin\*.exe, hamlib_bin\*.dll | ForEach-Object { $_.FullName })
+          python .github\scripts\win7check.py build\LiveCam\Analysis-00.toc @extra
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Autotest et essai de mise à jour
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $exe = "dist\LiveCam_F4GOP\LiveCam_F4GOP.exe"
+          $f = "$env:RUNNER_TEMP\selftest.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest", $f -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "autotest trop long" }
+          Get-Content $f
+          if (-not (Select-String -Path $f -Pattern "RÉSULTAT : OK" -Quiet)) { throw "autotest en échec" }
+          if (-not (Select-String -Path $f -Pattern "PySide2" -Quiet)) { throw "ce n'est pas la version Qt 5" }
+          # mise a jour (dossier a plat) : copie et redemarrage
+          $app = Join-Path $env:RUNNER_TEMP "app (x86)\LiveCam_F4GOP"
+          New-Item -ItemType Directory -Force (Split-Path $app) | Out-Null
+          Copy-Item dist\LiveCam_F4GOP $app -Recurse
+          $d = Start-Process ping -ArgumentList "-n","4","127.0.0.1" -PassThru -WindowStyle Hidden
+          python -c "import sys; from stationlive import updater; updater.install(sys.argv[1], pid=int(sys.argv[2]), app=sys.argv[3])" "$PWD\dist\LiveCam_F4GOP" $d.Id $app
+          $log = Join-Path $env:APPDATA "LiveCamF4GOP\maj.log"
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep 2
+            if ((Test-Path $log) -and (Select-String -Path $log -Pattern "LiveCam redemarre" -Quiet)) { $ok = $true; break }
+          }
+          if (Test-Path $log) { Get-Content $log }
+          Get-Process LiveCam_F4GOP -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "LiveCam (Windows 7) n'a pas redemarre apres la mise a jour" }
+
+      - name: Ajout à la release
+        if: steps.w7.outputs.todo == 'yes'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\LiveCam_F4GOP -DestinationPath LiveCam_F4GOP_Win7.zip
+          gh release upload "${{ steps.w7.outputs.tag }}" LiveCam_F4GOP_Win7.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}

@@ -149,7 +149,7 @@ def draw_icon(p, kind, c, r):
             p.drawPath(bolt)
 
 
-def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0):
+def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0, opacity=100):
     """Encadre meteo : icone a gauche ; a droite le lieu, la temperature en grand, les details."""
     if not data:
         return None
@@ -184,7 +184,7 @@ def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0):
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.TextAntialiasing)
     p.setPen(Qt.NoPen)
-    p.setBrush(QColor(10, 16, 24, 228))
+    p.setBrush(QColor(10, 16, 24, int(255 * max(0.3, min(1.0, opacity / 100.0)))))
     p.drawRoundedRect(QRectF(0, 0, bw, bh), 10 * s, 10 * s)
     if show.get("sky", True):
         draw_icon(p, data.get("icon", "nuage"), QPointF(pad + 36 * s, bh / 2), 32 * s)

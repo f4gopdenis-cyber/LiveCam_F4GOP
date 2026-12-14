@@ -1,0 +1,12 @@
+# Version Windows 7 / 8 : Python 3.8 (le dernier qui démarre sous Windows 7) et Qt 5.15 (PySide2),
+# Qt 6 demandant Windows 10. Versions figées, essayées avec LiveCam.
+PySide2==5.15.2.1
+numpy==1.24.4
+opencv-python-headless==4.5.5.64
+mss==9.0.2
+sounddevice==0.5.1
+pyserial==3.5
+certifi==2024.8.30
+pyinstaller==5.13.2
+pyinstaller-hooks-contrib==2024.8
+pefile==2024.8.26

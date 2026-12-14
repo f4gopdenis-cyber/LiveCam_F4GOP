@@ -28,11 +28,13 @@ from . import netssl
 REPO = "f4gopdenis-cyber/LiveCam_F4GOP"
 LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or "https://api.github.com/repos/%s/releases/latest" % REPO
 PAGE_URL = "https://github.com/%s/releases/latest" % REPO
-LEGACY = False                              # pas de variante Windows 7 pour LiveCam
 WIN = sys.platform.startswith("win")
+# version Windows 7 / 8 : Python 3.8 + Qt 5 (fichiers a plat a cote de l'exe, PyInstaller 5)
+LEGACY = WIN and sys.version_info < (3, 9)
 TOP = "LiveCam_F4GOP"                         # dossier du programme dans l'archive
 EXE = TOP + (".exe" if WIN else "")
-ASSET_NAME = "LiveCam_F4GOP_Windows.zip" if WIN else "LiveCam_F4GOP_Linux.tar.gz"
+ASSET_NAME = ("LiveCam_F4GOP_Win7.zip" if LEGACY else "LiveCam_F4GOP_Windows.zip") if WIN \
+    else "LiveCam_F4GOP_Linux.tar.gz"
 ALLOWED = ("https://github.com/%s/releases/download/" % REPO,)
 UA = {"User-Agent": "LiveCam-F4GOP-updater", "Accept": "application/vnd.github+json"}
 RATE_LIMIT_MSG = "GitHub limite le nombre de vérifications : réessayez dans une heure."

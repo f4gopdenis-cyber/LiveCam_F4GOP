@@ -22,6 +22,10 @@ if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
     else:
         os.environ.pop("LD_LIBRARY_PATH", None)
 
+from stationlive import qtcompat
+
+QT_API = qtcompat.install()          # PySide6 (Windows 10/11, Linux) ou PySide2 (Windows 7/8)
+
 import argparse
 import faulthandler
 import sys
@@ -88,8 +92,8 @@ def selftest(path):
             {"label": "TS-990S", "connected": True, "freq": 14205000, "mode": "USB", "tx": True,
              "segments": 9, "s_text": "S9", "last_change": 0}]}
         n = len(overlay.OverlayRenderer(1280, 720).render(st))
-        w = extras.weather_patch(weather.parse_current({"current": {"temperature_2m": 7, "weather_code": 61}}) |
-                                 {"place": "Flers"}, {}, "haut-gauche", 1280, 720, 150, 0.67)
+        wd = dict(weather.parse_current({"current": {"temperature_2m": 7, "weather_code": 61}}), place="Flers")
+        w = extras.weather_patch(wd, {}, "haut-gauche", 1280, 720, 150, 0.67)
         if n != 2 or w is None:
             raise RuntimeError("bandeau ou meteo non dessines")
         return "(bandeau, ON AIR, meteo)"
@@ -112,7 +116,7 @@ def selftest(path):
             raise RuntimeError("image ou postes simules absents")
         return "(image %dx%d, %d postes simules)" % (img.shape[1], img.shape[0], len(state["rigs"]))
 
-    lines.append("LiveCam F4GOP %s - autotest" % config.VERSION)
+    lines.append("LiveCam F4GOP %s - autotest (Python %s, %s)" % (config.VERSION, sys.version.split()[0], QT_API))
     check("Liste des postes Hamlib %s" % rigs.HAMLIB_VERSION, lambda: "(%d postes)" % len(rigs.HAMLIB))
     check("Hamlib rigctld integre", t_rigctld)
     check("Bandeau et meteo", t_overlay)
@@ -126,6 +130,21 @@ def selftest(path):
         return "(logo %dx%d, ecran pause %dx%d)" % (img.width(), img.height(), frame.shape[1], frame.shape[0])
 
     check("Logo LiveCam et ecran pause", t_logo)
+
+    def t_ffmpeg():
+        import subprocess
+        from stationlive import encoder
+        exe = encoder.find_ffmpeg()
+        if not exe or os.path.dirname(os.path.abspath(exe)) != os.path.abspath(encoder.app_dir()):
+            raise RuntimeError("FFmpeg pas fourni avec le programme (%s)" % exe)
+        out = subprocess.run([exe, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=60,
+                             creationflags=0x08000000).stdout
+        if "libx264" not in out:
+            raise RuntimeError("FFmpeg sans libx264")
+        return "(%s, libx264)" % encoder.ffmpeg_version(exe)
+
+    if updater.LEGACY:                      # Windows 7 / 8 : FFmpeg fourni dans le zip
+        check("FFmpeg fourni (Windows 7)", t_ffmpeg)
     check("Composition video (postes et camera simules)", t_station)
     check("Mise a jour : numeros de version", lambda: updater.newer("v0.2.1", "0.2.0") or (_ for _ in ()).throw(
         RuntimeError("comparaison fausse")))

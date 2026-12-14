@@ -27,6 +27,10 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
 3. **Mises à jour automatiques** : au démarrage, LiveCam propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
+### Sous Windows 7, 8 ou 8.1 (64 bits)
+
+Télécharge **LiveCam_F4GOP_Win7.zip** (ajouté quelques minutes après les autres fichiers de la version) et fais comme ci-dessus. FFmpeg est fourni dans le zip : rien d'autre à installer. Sur un vieux PC, préfère un débit et une résolution modestes (720p, 2500 kb/s).
+
 ### Sous Linux (Ubuntu 22.04 et plus, Debian 12, Linux Mint 21 et plus — PC 64 bits)
 
 1. Installe une fois ce qu'il faut :

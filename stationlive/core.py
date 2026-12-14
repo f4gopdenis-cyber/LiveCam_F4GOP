@@ -337,7 +337,7 @@ class Compositor(threading.Thread):
             slide_file = None                 # pas de petit encadre en double
         wx = getattr(st, "weather", None)
         key = (self.slide_full is not None, band, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
-               str(wcfg.get("pos")), wcfg.get("scale"), str(logo), slide_file, str(slide))
+               str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), str(logo), slide_file, str(slide))
         if key == self.extra_key:
             return
         self.extra_key = key
@@ -346,7 +346,8 @@ class Compositor(threading.Thread):
         if wcfg.get("enabled") and wx and wx.data:
             self.weather_p = extras.weather_patch(wx.data, wcfg.get("show", {}), wcfg.get("corner", "haut-gauche"),
                                                   W, H, band, s, wcfg.get("pos"),
-                                                  int(wcfg.get("scale", 100)) / 100.0)
+                                                  int(wcfg.get("scale", 100)) / 100.0,
+                                                  int(wcfg.get("opacity", 100)))
         hits = {}
         if self.weather_p:
             hits["weather"] = self.weather_p
@@ -445,6 +446,8 @@ class Compositor(threading.Thread):
                 p.blend(out)
             return out
 
+        pip_box = None
+
         def cam_box(img, w, h, cover):
             return fit(img, w, h, cover) if img is not None else placeholder(w, h, "Camera non disponible")
 
@@ -459,13 +462,21 @@ class Compositor(threading.Thread):
             elif len(cams) == 1:
                 out = fit(cams[0], W, H, cover=True)
             elif st.cfg.get("dual_layout") == "pip":
-                # B : grande camera + petite camera en bas a droite, au-dessus du bandeau
+                # B : grande camera + petite camera, en bas a droite par defaut, deplacable a la souris
                 out = cam_box(cams[0], W, H, True)
-                pw = int(W * 0.30)
+                pc = st.cfg.get("pip") or {}
+                pw = int(W * max(10, min(60, int(pc.get("size", 30)))) / 100)
                 ph = int(pw * 9 / 16)
                 m = int(H * 0.035)
                 b = max(2, H // 360)
-                x0, y0 = W - pw - m, max(m, top_h - ph - m)
+                pos = pc.get("pos")
+                if pos:
+                    x0, y0 = int(pos[0] * W), int(pos[1] * H)
+                else:
+                    x0, y0 = W - pw - m, top_h - ph - m
+                x0 = max(b, min(W - pw - b, x0))
+                y0 = max(b, min(max(b, top_h - ph - b), y0))
+                pip_box = (x0, y0, pw, ph)
                 out[y0 - b:y0 + ph + b, x0 - b:x0 + pw + b] = (151, 220, 61)
                 out[y0:y0 + ph, x0:x0 + pw] = cam_box(cams[1], pw, ph, True)
             else:
@@ -493,4 +504,12 @@ class Compositor(threading.Thread):
 
         for p in self.extra_patches + self.patches:   # bandeau et ON AIR toujours au-dessus
             p.blend(out)
+        self.pip_box = pip_box
         return out
+
+    def boxes(self):
+        """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""
+        b = dict(self.hit_boxes)
+        if getattr(self, "pip_box", None):
+            b["pip"] = self.pip_box
+        return b

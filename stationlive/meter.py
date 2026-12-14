@@ -114,6 +114,8 @@ class RigPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.state = None
+        self.pinned = None          # poste choisi pour le grand vu-metre (None = automatique)
+        self.on_pin = None          # rappel quand l'utilisateur change de poste
         self.accent = GREEN
         self.freq_col = None
         self.red = RED
@@ -124,6 +126,8 @@ class RigPanel(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._animate)
         self.timer.start(30)
+        self.setToolTip("Clic sur un poste : il passe dans le grand vu-mètre\n"
+                        "Double-clic : retour en automatique (le poste en émission ou manipulé)")
 
     def set_colors(self, accent, freq_col, danger=None):
         self.accent, self.freq_col = accent, freq_col
@@ -134,11 +138,36 @@ class RigPanel(QWidget):
         self.setFixedHeight(METER_H + 44 + (30 if nb > 1 else 0))
 
     def _order(self):
-        """Indice du poste montre en grand : l'actif, sinon le premier."""
+        """Indice du poste montre en grand : celui choisi, sinon l'actif, sinon le premier."""
         st = self.state
         if not st or not st["rigs"]:
             return None
+        if self.pinned is not None and 0 <= self.pinned < len(st["rigs"]):
+            return self.pinned
         return st["active"] if st["active"] is not None else 0
+
+    def mousePressEvent(self, ev):
+        i = self._order()
+        if i is None or ev.button() != Qt.LeftButton:
+            return
+        y = ev.position().y() if hasattr(ev, "position") else ev.pos().y()
+        others = [j for j in range(len(self.state["rigs"])) if j != i]
+        if others and y >= METER_H + 40:          # clic sur la ligne de l'autre poste
+            self._set_pin(others[0])
+        elif self.pinned is None:                 # clic sur le grand : on le garde
+            self._set_pin(i)
+
+    def mouseDoubleClickEvent(self, ev):
+        self._set_pin(None)
+
+    def _set_pin(self, idx):
+        if idx == self.pinned:
+            return
+        self.pinned = idx
+        if self.state:
+            self.set_state(self.state)
+        if self.on_pin:
+            self.on_pin(idx)
 
     def set_state(self, state):
         self.state = state
@@ -172,6 +201,14 @@ class RigPanel(QWidget):
         tx = online and r["tx"]
         x0 = (self.width() - METER_W) / 2
         draw_multimeter(p, QRectF(x0, 2, METER_W, METER_H), self.needle, tx, online)
+        if len(rigs) > 1:      # poste choisi a la main : petite epingle ; sinon « AUTO »
+            tag = QRectF(x0 + 8, 8, 46, 16)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(40, 40, 40, 150) if self.pinned is None else QColor(200, 25, 25, 200))
+            p.drawRoundedRect(tag, 4, 4)
+            p.setPen(QColor(255, 255, 255))
+            p.setFont(_font(9, True))
+            p.drawText(tag, Qt.AlignCenter, "AUTO" if self.pinned is None else "FIXÉ")
 
         # ligne du poste actif
         y = METER_H + 10

@@ -6,7 +6,7 @@ import os
 import sys
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -31,7 +31,9 @@ DEFAULT_CONFIG = {
     ],
     "active_cameras": [0],       # cameras activees (0, 1 ou les 2)
     "dual_layout": "side",       # 2 cameras : "side" = cote a cote, "pip" = incrustation
-    "dual_swap": False,          # True = camera 2 en grand / a gauche
+    "dual_swap": False,
+    "pip": {"pos": None, "size": 30},          # camera incrustee : position (fraction) et largeur en %
+    "meter_rig": None,                         # poste du grand vu-metre (None = automatique)          # True = camera 2 en grand / a gauche
     # monitor : numero d'ecran (1 = principal) ou "test" ; crop = [x, y, largeur, hauteur], 0 = tout
     "screen": {"enabled": True, "monitor": 1, "crop": [0, 0, 0, 0], "fps": 15},
     "scene": "camera",          # camera | side
@@ -55,7 +57,7 @@ DEFAULT_CONFIG = {
     # meteo Open-Meteo ; lat/lon vides = calcul depuis le locator
     "weather": {
         "enabled": True, "place": "Flers", "lat": 48.7489, "lon": -0.5694,
-        "corner": "haut-gauche", "pos": None, "scale": 100, "refresh_min": 15,
+        "corner": "haut-gauche", "pos": None, "scale": 100, "opacity": 100, "refresh_min": 15,
         "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
     },
     "images": {

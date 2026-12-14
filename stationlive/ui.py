@@ -109,7 +109,7 @@ def mono(size=10, bold=False):
 class PreviewLabel(QLabel):
     """Apercu video. Glisser = deplacer la meteo / l'image ; molette = taille ;
     double-clic = retour au coin d'origine."""
-    ORDER = ("weather", "slideshow", "logo")      # du dessus vers le dessous
+    ORDER = ("weather", "slideshow", "logo", "pip")      # du dessus vers le dessous
 
     def __init__(self, win):
         super().__init__()
@@ -141,19 +141,21 @@ class PreviewLabel(QLabel):
         if not f or not comp:
             return None
         for key in self.ORDER:
-            box = comp.hit_boxes.get(key)
+            box = comp.boxes().get(key)
             if box and box[0] <= f[0] <= box[0] + box[2] and box[1] <= f[1] <= box[1] + box[3]:
                 return key
         return None
 
     def elem_cfg(self, key):
+        if key == "pip":
+            return self.win.cfg.setdefault("pip", {"pos": None, "size": 30})
         return self.win.cfg["weather"] if key == "weather" else self.win.cfg["images"][key]
 
     # --- souris
     def mousePressEvent(self, ev):
         key = self.element_at(ev.position())
         if ev.button() == Qt.LeftButton and key:
-            box = self.win.station.compositor.hit_boxes[key]
+            box = self.win.station.compositor.boxes()[key]
             self.drag = (key, self.to_frame(ev.position()), box[0], box[1])
             self.setCursor(Qt.ClosedHandCursor)
 
@@ -164,7 +166,8 @@ class PreviewLabel(QLabel):
             st = self.win.station
             if f:
                 c = self.elem_cfg(key)
-                c["corner"] = "libre"
+                if key != "pip":
+                    c["corner"] = "libre"
                 c["pos"] = [round((ex + f[0] - start[0]) / st.W, 4), round((ey + f[1] - start[1]) / st.H, 4)]
             return
         key = self.element_at(ev.position())
@@ -184,7 +187,8 @@ class PreviewLabel(QLabel):
         key = self.element_at(ev.position())
         if key:
             c = self.elem_cfg(key)
-            c["corner"] = DEFAULT_CORNER[key]
+            if key != "pip":
+                c["corner"] = DEFAULT_CORNER[key]
             c["pos"] = None
             save_config(self.win.cfg)
 
@@ -196,6 +200,8 @@ class PreviewLabel(QLabel):
         c = self.elem_cfg(key)
         if key == "weather":
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
+        elif key == "pip":
+            c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
         else:
             c["size"] = max(3, min(90, int(c.get("size", 15)) + step))
         save_config(self.win.cfg)
@@ -317,6 +323,8 @@ class MainWindow(QMainWindow):
         g = QGroupBox("Postes")
         v = QVBoxLayout(g)
         self.rig_panel = RigPanel()
+        self.rig_panel.pinned = self.cfg.get("meter_rig")
+        self.rig_panel.on_pin = self._pin_meter
         v.addWidget(self.rig_panel)
         right.addWidget(g)
 
@@ -554,6 +562,8 @@ class MainWindow(QMainWindow):
             if manual:
                 QMessageBox.warning(self, APP_NAME, "Vérification impossible :\n%s" % netssl_explain(data))
             return
+        if updater.frozen() and not data.get("url") and not manual:
+            return     # le fichier pour ce Windows n'est pas encore en ligne (Windows 7 : ajoute apres)
         if updater.newer(data["version"], VERSION) and (manual or data["version"] != self.cfg.get("skip_version")):
             self.upd_info = data
             self.upd_lbl.setText("LiveCam %s est disponible (vous avez la %s)" % (data["version"], VERSION))
@@ -690,7 +700,7 @@ class MainWindow(QMainWindow):
         pix = QPixmap.fromImage(img).scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         # cadre pointille autour de l'element survole ou deplace
         key = self.preview.drag[0] if self.preview.drag else self.preview.hover
-        box = self.station.compositor.hit_boxes.get(key) if key and self.station.compositor else None
+        box = self.station.compositor.boxes().get(key) if key and self.station.compositor else None
         if box:
             k = pix.width() / w
             p = QPainter(pix)
@@ -700,6 +710,11 @@ class MainWindow(QMainWindow):
             p.drawRect(QRectF(box[0] * k - 2, box[1] * k - 2, box[2] * k + 4, box[3] * k + 4))
             p.end()
         self.preview.setPixmap(pix)
+
+    def _pin_meter(self, idx):
+        """Poste choisi pour le grand vu-metre (None = automatique)."""
+        self.cfg["meter_rig"] = idx
+        save_config(self.cfg)
 
     def update_info(self):
         self.seen, lines = self.journal.since(self.seen)
@@ -1148,6 +1163,14 @@ class SettingsDialog(QDialog):
         lay.addLayout(col2, 1)
         wc, ic = self.cfg["weather"], self.cfg["images"]
 
+        def slider(value, lo, hi, suffix):
+            sp = QSpinBox()
+            sp.setRange(lo, hi)
+            sp.setValue(int(value))
+            sp.setSuffix(suffix)
+            return sp
+
+
         def corner_combo(value):
             cb = QComboBox()
             for k, lab in CORNERS:
@@ -1186,6 +1209,8 @@ class SettingsDialog(QDialog):
         f.addRow("", loc_btn)
         self.w_corner = corner_combo(wc.get("corner", "haut-gauche"))
         f.addRow("Emplacement", self.w_corner)
+        self.w_opacity = slider(wc.get("opacity", 100), 30, 100, " %")
+        f.addRow("Opacité du fond", self.w_opacity)
         show = wc.get("show", {})
         self.w_show = {}
         grid = QGridLayout()
@@ -1220,13 +1245,6 @@ class SettingsDialog(QDialog):
             r.addWidget(edit, 1)
             r.addWidget(b)
             return r
-
-        def slider(value, lo, hi, suffix):
-            sp = QSpinBox()
-            sp.setRange(lo, hi)
-            sp.setValue(int(value))
-            sp.setSuffix(suffix)
-            return sp
 
         g = QGroupBox("Image fixe (logo, carte QSL, photo...)")
         f = QFormLayout(g)
@@ -1526,7 +1544,7 @@ class SettingsDialog(QDialog):
         wc = cfg["weather"]
         wc.update({"enabled": self.w_enabled.isChecked(), "place": self.w_place.text().strip(),
                    "lat": self.w_lat.value(), "lon": self.w_lon.value(),
-                   "corner": self.w_corner.currentData(),
+                   "corner": self.w_corner.currentData(), "opacity": self.w_opacity.value(),
                    "show": {k: cb.isChecked() for k, cb in self.w_show.items()}})
         ic = cfg["images"]
         ic["logo"].update({"path": self.l_path.text().strip(), "corner": self.l_corner.currentData(),
