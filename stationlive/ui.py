@@ -25,6 +25,7 @@ from .meter import RigPanel
 from .extras import CORNERS, DEFAULT_CORNER
 from . import weather as weather_mod
 from . import updater
+from . import twitch
 from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
                     system_colors, theme_colors)
@@ -805,6 +806,170 @@ class MainWindow(QMainWindow):
 # =============================================================================
 # Reglages
 # =============================================================================
+class TwitchLoginDialog(QDialog):
+    """0.7.0 : connexion au compte Twitch. L'OM tape son identifiant et son mot de passe sur la page
+    officielle de Twitch (jamais dans LiveCam), avec le code affiché ici."""
+
+    def __init__(self, cid, parent=None):
+        super().__init__(parent)
+        self.cid, self.dev, self.result, self.error, self._stop = cid, None, None, None, False
+        self.setWindowTitle(tr("Se connecter à Twitch"))
+        lay = QVBoxLayout(self)
+        self.msg = QLabel(tr("Connexion à Twitch..."))
+        self.msg.setWordWrap(True)
+        lay.addWidget(self.msg)
+        self.code = QLabel("")
+        self.code.setAlignment(Qt.AlignCenter)
+        f = QFont()
+        f.setPointSize(26)
+        f.setBold(True)
+        self.code.setFont(f)
+        self.code.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.code)
+        self.open_btn = QPushButton(tr("Ouvrir la page de Twitch"))
+        self.open_btn.setEnabled(False)
+        self.open_btn.clicked.connect(self.open_page)
+        lay.addWidget(self.open_btn)
+        self.wait = QLabel("")
+        self.wait.setProperty("role", "hint")
+        self.wait.setWordWrap(True)
+        lay.addWidget(self.wait)
+        bb = QDialogButtonBox(QDialogButtonBox.Cancel)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.setMinimumWidth(460)
+        threading.Thread(target=self._work, daemon=True).start()
+        self._shown = False
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(200)
+
+    def _work(self):
+        try:
+            self.dev = twitch.start_device(self.cid)
+            tok = twitch.wait_login(self.cid, self.dev, stop=lambda: self._stop)
+            if tok is None:
+                if not self._stop:
+                    self.error = tr("le code a expiré : recommencez")
+                return
+            acc = twitch.account(self.cid, tok["access_token"])
+            acc["refresh"] = tok.get("refresh_token", "")
+            self.result = acc
+        except Exception as e:
+            self.error = getattr(e, "message", None) or _net_explain(e)
+
+    def open_page(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if self.dev:
+            QDesktopServices.openUrl(QUrl(self.dev.get("verification_uri") or "https://www.twitch.tv/activate"))
+
+    def _tick(self):
+        if self.error:
+            self.timer.stop()
+            QMessageBox.warning(self, APP_NAME, tr("Connexion à Twitch impossible : %s") % self.error)
+            self.reject()
+            return
+        if self.result:
+            self.timer.stop()
+            self.accept()
+            return
+        if self.dev and not self._shown:
+            self._shown = True
+            self.code.setText(self.dev.get("user_code", ""))
+            self.msg.setText(tr("La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre "
+                                "identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous "
+                                "est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre "
+                                "mot de passe : il demande seulement le droit de lire votre clé de stream."))
+            self.open_btn.setEnabled(True)
+            self.wait.setText(tr("En attente de votre accord sur la page de Twitch..."))
+            self.open_page()
+
+    def reject(self):
+        self._stop = True
+        self.timer.stop()
+        super().reject()
+
+
+class TwitchKeyDialog(QDialog):
+    """0.7.0 : « Se connecter à Twitch » sans application déclarée chez Twitch : la page de la clé de
+    stream s'ouvre dans le navigateur (Twitch y demande l'identifiant et le mot de passe si besoin) ;
+    l'OM clique sur « Copier » et LiveCam prend la clé dans le presse-papiers. Seul un texte qui a la
+    forme d'une clé Twitch (live_…) est pris, et seulement tant que cette fenêtre est ouverte."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.key = None
+        self.setWindowTitle(tr("Se connecter à Twitch"))
+        lay = QVBoxLayout(self)
+        msg = QLabel(tr("1. La page de Twitch s'ouvre dans votre navigateur. Si Twitch le demande, connectez-vous "
+                        "avec votre identifiant et votre mot de passe.\n"
+                        "2. Sur la page « Stream », à côté de « Clé de stream principale », cliquez sur « Copier ».\n"
+                        "3. LiveCam reçoit la clé tout seul : cette fenêtre se ferme."))
+        msg.setWordWrap(True)
+        lay.addWidget(msg)
+        self.state = QLabel(tr("En attente de la clé copiée sur Twitch..."))
+        f = QFont()
+        f.setBold(True)
+        self.state.setFont(f)
+        lay.addWidget(self.state)
+        again = QPushButton(tr("Rouvrir la page de Twitch"))
+        again.clicked.connect(self.open_page)
+        lay.addWidget(again)
+        note = QLabel(tr("LiveCam ne voit jamais votre mot de passe : il lit seulement la clé que vous copiez."))
+        note.setProperty("role", "hint")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        bb = QDialogButtonBox(QDialogButtonBox.Cancel)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.setMinimumWidth(500)
+        self.clip = QApplication.clipboard()
+        self.before = self.clip.text()                 # ce qui était déjà copié n'est pas pris
+        self.clip.dataChanged.connect(self.check)
+        self.timer = QTimer(self)                      # au cas où le signal du presse-papiers manque
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(500)
+        QTimer.singleShot(300, self.open_page)
+
+    def open_page(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(twitch.KEY_PAGE))
+
+    def poll(self):
+        t = self.clip.text()
+        if t != self.before:
+            self.check()
+
+    def check(self):
+        t = (self.clip.text() or "").strip()
+        self.before = t
+        if self.key or not t:
+            return
+        if twitch.looks_like_key(t):
+            self.key = t
+            self.timer.stop()
+            self.state.setText(tr("Clé Twitch reçue ✓"))
+            QTimer.singleShot(800, self.accept)
+        else:
+            self.state.setText(tr("Ce qui a été copié n'est pas une clé Twitch : cliquez sur « Copier » à côté "
+                                  "de la clé de stream."))
+
+    def done(self, r):
+        self.timer.stop()
+        try:
+            self.clip.dataChanged.disconnect(self.check)
+        except (RuntimeError, TypeError):
+            pass
+        super().done(r)
+
+
+def _net_explain(e):
+    from . import netssl
+    return netssl.explain(e)
+
+
 class SettingsDialog(QDialog):
     def __init__(self, cfg, station, parent=None):
         super().__init__(parent)
@@ -1172,6 +1337,17 @@ class SettingsDialog(QDialog):
         self.t_preset = QComboBox()
         self.t_preset.addItems(X264_PRESETS)
         self.t_preset.setCurrentText(st.get("x264_preset", "veryfast"))
+        # 0.7.0 : compte Twitch (la clé de stream est lue toute seule)
+        self.tw_acc = dict(st.get("twitch") or {})
+        self.tw_label = QLabel()
+        self.tw_btn = QPushButton()
+        self.tw_btn.clicked.connect(self.twitch_login_logout)
+        acc_row = QHBoxLayout()
+        acc_row.addWidget(self.tw_label, 1)
+        acc_row.addWidget(self.tw_btn)
+        self.show_twitch_account()
+        self.t_key.textChanged.connect(lambda _t: self.show_twitch_account())
+        f.addRow(tr("Compte Twitch"), acc_row)
         f.addRow(tr("Serveur"), self.t_server)
         f.addRow(tr("Clé de stream"), key_row)
         f.addRow(tr("Résolution"), self.t_res)
@@ -1179,12 +1355,52 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Débit vidéo"), self.t_rate)
         f.addRow(tr("Encodeur"), self.t_enc)
         f.addRow(tr("Préréglage x264"), self.t_preset)
-        tip = QLabel(tr("Clé de stream : Twitch > Tableau de bord créateur > Paramètres > Stream.\n"
+        tip = QLabel(tr("Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), "
+                        "puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\n"
+                        "La clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\n"
                      "Sans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\n"
                      "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps."))
         tip.setProperty("role", "hint")
         f.addRow(tip)
         return w
+
+    def show_twitch_account(self):
+        name = self.tw_acc.get("name") or self.tw_acc.get("login")
+        if not twitch.client_id(self.cfg):
+            # 0.7.0 : sans application déclarée chez Twitch : page de Twitch + clé copiée (presse-papiers)
+            ok = twitch.looks_like_key(self.t_key.text())
+            self.tw_label.setText(tr("Clé de stream enregistrée ✓") if ok else
+                                  tr("Clé de stream à vérifier") if self.t_key.text().strip() else tr("Non connecté"))
+            self.tw_btn.setText(tr("Se connecter à Twitch"))
+        elif self.tw_acc.get("refresh") and name:
+            self.tw_label.setText(tr("Connecté : %s") % name)
+            self.tw_btn.setText(tr("Se déconnecter"))
+        else:
+            self.tw_label.setText(tr("Non connecté") + (tr(" (connexion expirée)") if name else ""))
+            self.tw_btn.setText(tr("Se connecter à Twitch"))
+
+    def twitch_login_logout(self):
+        if self.tw_acc.get("refresh"):
+            if QMessageBox.question(self, APP_NAME, tr("Se déconnecter du compte Twitch ? La clé de stream "
+                                    "reste enregistrée.")) != QMessageBox.Yes:
+                return
+            self.tw_acc.update({"refresh": "", "login": "", "name": "", "user_id": ""})
+            self.show_twitch_account()
+            return
+        if not twitch.client_id(self.cfg):
+            dlg = TwitchKeyDialog(self)
+            if dlg.exec() == QDialog.Accepted and dlg.key:
+                self.t_server.setText(self.t_server.text().strip() or "rtmp://live.twitch.tv/app")
+                self.t_key.setText(dlg.key)
+                self.show_twitch_account()
+            return
+        dlg = TwitchLoginDialog(twitch.client_id(self.cfg), self)
+        if dlg.exec() == QDialog.Accepted and dlg.result:
+            acc = dlg.result
+            self.tw_acc.update({k: acc[k] for k in ("refresh", "login", "name", "user_id")})
+            self.t_server.setText(self.t_server.text().strip() or "rtmp://live.twitch.tv/app")
+            self.t_key.setText(acc["key"])
+            self.show_twitch_account()
 
     def tab_extras(self):
         w = QWidget()
@@ -1572,6 +1788,7 @@ class SettingsDialog(QDialog):
         st["audio_delay_ms"] = self.a_delay.value()
         st["server"] = self.t_server.text().strip()
         st["key"] = self.t_key.text().strip()
+        st["twitch"] = dict(st.get("twitch") or {}, **self.tw_acc)
         st["resolution"] = self.t_res.currentText()
         st["fps"] = int(self.t_fps.currentText())
         st["bitrate"] = self.t_rate.value()

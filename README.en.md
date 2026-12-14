@@ -37,7 +37,7 @@ Download from the [latest release](https://github.com/f4gopdenis-cyber/LiveCam_F
 
 ## Twitch settings
 
-Stream key: Twitch → Creator Dashboard → Settings → Stream, then Settings → Twitch in LiveCam. Without a recognised graphics card: 1280×720, 30 fps, 4500 kbps, veryfast. With NVENC / AMF / QuickSync: 1920×1080 is possible at 6000 kbps.
+Stream key: in Settings → Twitch, click **Log in to Twitch** (the Twitch page opens: log in if asked, click "Copy" next to the key, and LiveCam fills it in by itself), or copy it by hand from Twitch → Creator Dashboard → Settings → Stream. Without a recognised graphics card: 1280×720, 30 fps, 4500 kbps, veryfast. With NVENC / AMF / QuickSync: 1920×1080 is possible at 6000 kbps.
 
 ## Translations
 

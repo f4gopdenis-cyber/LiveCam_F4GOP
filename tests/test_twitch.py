@@ -1,0 +1,170 @@
+"""0.7.0 : connexion au compte Twitch (Device Code Flow) avec un faux serveur Twitch local.
+L'OM « accepte » au 3e essai ; jetons de renouvellement à usage unique, comme chez Twitch."""
+import json
+import os
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["APPDATA"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_essai_twitch")
+from stationlive import twitch  # noqa: E402
+
+CID = "clientidessai"
+STATE = {"polls": 0, "refresh": {"R1"}, "key": "live_123_ABC"}
+
+
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_POST(self):
+        q = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode()).items()}
+        if q.get("client_id") != CID:
+            return self.send(400, {"status": 400, "message": "invalid client"})
+        if self.path == "/oauth2/device":
+            assert q["scopes"] == "channel:read:stream_key"
+            return self.send(200, {"device_code": "DEV", "user_code": "ABCD-EFGH", "interval": 1,
+                                   "expires_in": 1800, "verification_uri": "https://www.twitch.tv/activate"})
+        if self.path == "/oauth2/token" and q.get("grant_type", "").endswith("device_code"):
+            STATE["polls"] += 1
+            if STATE["polls"] < 3:
+                return self.send(400, {"status": 400, "message": "authorization_pending"})
+            return self.send(200, {"access_token": "A1", "refresh_token": "R1", "expires_in": 14400})
+        if self.path == "/oauth2/token" and q.get("grant_type") == "refresh_token":
+            r = q.get("refresh_token")
+            if r not in STATE["refresh"]:
+                return self.send(400, {"status": 400, "message": "Invalid refresh token"})
+            STATE["refresh"].discard(r)                       # usage unique
+            new = "R%d" % (int(r[1:]) + 1)
+            STATE["refresh"].add(new)
+            return self.send(200, {"access_token": "A" + new[1:], "refresh_token": new})
+        self.send(404, {"message": "?"})
+
+    def do_GET(self):
+        if self.headers.get("Client-Id") != CID or not self.headers.get("Authorization", "").startswith("Bearer A"):
+            return self.send(401, {"status": 401, "message": "Invalid OAuth token"})
+        u = urlparse(self.path)
+        if u.path == "/helix/users":
+            return self.send(200, {"data": [{"id": "4242", "login": "f4gop", "display_name": "F4GOP"}]})
+        if u.path == "/helix/streams/key":
+            assert parse_qs(u.query)["broadcaster_id"] == ["4242"]
+            return self.send(200, {"data": [{"stream_key": STATE["key"]}]})
+        self.send(404, {"message": "?"})
+
+
+def main():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % srv.server_address[1]
+    twitch.ID_URL, twitch.API_URL = base + "/oauth2", base + "/helix"
+
+    # 1. pas de Client ID : pas de connexion, pas d'erreur
+    cfg = {"stream": {"key": "ancienne", "twitch": {"refresh": "R1"}}}
+    assert twitch.client_id(cfg) == "" and twitch.refresh_key(cfg) == (False, None)
+    print("1. sans Client ID : rien n'est tenté")
+
+    # 2. connexion : le code, l'attente (2 « authorization_pending »), le compte et la clé
+    dev = twitch.start_device(CID)
+    assert dev["user_code"] == "ABCD-EFGH"
+    t0 = time.time()
+    tok = twitch.wait_login(CID, dev)
+    acc = twitch.account(CID, tok["access_token"])
+    assert STATE["polls"] == 3 and acc == {"user_id": "4242", "login": "f4gop", "name": "F4GOP",
+                                           "key": "live_123_ABC"}, acc
+    print("2. connexion : code %s, accord après %d essais (%.1f s), compte %s, clé lue"
+          % (dev["user_code"], STATE["polls"], time.time() - t0, acc["name"]))
+
+    # 3. annulation pendant l'attente
+    STATE["polls"] = -100
+    assert twitch.wait_login(CID, dev, stop=lambda: True) is None
+    print("3. annulation : l'attente s'arrête")
+
+    # 4. avant le direct : clé relue (changée sur Twitch), jeton renouvelé (usage unique)
+    cfg = {"stream": {"key": "ancienne", "twitch": {"client_id": CID, "refresh": "R1", "name": "F4GOP"}}}
+    STATE["key"] = "live_123_NOUVELLE"
+    assert twitch.refresh_key(cfg) == (True, "F4GOP")
+    assert cfg["stream"]["key"] == "live_123_NOUVELLE" and cfg["stream"]["twitch"]["refresh"] == "R2"
+    assert twitch.refresh_key(cfg)[0] and cfg["stream"]["twitch"]["refresh"] == "R3"
+    print("4. avant le direct : nouvelle clé relue, jeton renouvelé R1 -> R2 -> R3")
+
+    # 5. jeton expiré : effacé (reconnexion demandée), la clé enregistrée reste
+    cfg["stream"]["twitch"]["refresh"] = "R1"
+    try:
+        twitch.refresh_key(cfg)
+        raise AssertionError("aurait dû échouer")
+    except twitch.TwitchError as e:
+        assert e.message == "Invalid refresh token"
+    assert cfg["stream"]["twitch"]["refresh"] == "" and cfg["stream"]["key"] == "live_123_NOUVELLE"
+    print("5. jeton expiré : reconnexion demandée, la clé enregistrée sert toujours")
+
+    # 6. Station._twitch_key : messages du journal, réglages enregistrés, jamais d'exception
+    from stationlive.core import Station
+
+    class J:
+        lines = []
+
+        def write(self, t):
+            self.lines.append(t)
+    fake = type("S", (), {})()
+    fake.cfg = {"stream": {"key": "k", "twitch": {"client_id": CID, "refresh": "R3", "name": "F4GOP"}}}
+    fake.journal = J()
+    Station._twitch_key(fake)
+    fake.cfg["stream"]["twitch"]["refresh"] = "R1"
+    Station._twitch_key(fake)
+    assert "relue" in J.lines[0] and "expirée" in J.lines[1], J.lines
+    print("6. journal :", " / ".join(J.lines))
+
+    # 7. fenêtre de connexion (sans écran) : code affiché, accord, compte rendu
+    from PySide6.QtWidgets import QApplication
+    from stationlive.ui import TwitchLoginDialog
+    app = QApplication.instance() or QApplication([])
+    STATE["polls"] = 0
+    dlg = TwitchLoginDialog(CID)
+    dlg.open_page = lambda: None                        # pas de navigateur pendant l'essai
+    shown = []
+    from PySide6.QtCore import QTimer
+    QTimer.singleShot(1500, lambda: shown.append(dlg.code.text()))
+    QTimer.singleShot(15000, dlg.reject)
+    ok = dlg.exec()
+    assert ok and dlg.result["key"] == "live_123_NOUVELLE" and shown == ["ABCD-EFGH"], (ok, dlg.result, shown)
+    print("7. fenêtre : code %s affiché, connecté à %s" % (shown[0], dlg.result["name"]))
+    # 8. sans application chez Twitch : page de Twitch + clé copiée (presse-papiers)
+    assert twitch.looks_like_key("live_123456789_AbCdEfGhIjKlMnOpQrStUvWx")
+    assert not twitch.looks_like_key("https://dashboard.twitch.tv") and not twitch.looks_like_key("live_abc")
+    from stationlive.ui import TwitchKeyDialog
+    clip = app.clipboard()
+    clip.setText("live_999_ANCIENNECLEDEJACOPIEE")              # déjà copiée avant : pas prise
+    opened = []
+    TwitchKeyDialog.open_page = lambda self: opened.append(1)
+    dlg = TwitchKeyDialog()
+    seen = []
+    QTimer.singleShot(1200, lambda: clip.setText("bonjour"))
+    QTimer.singleShot(2000, lambda: seen.append(dlg.state.text()))
+    QTimer.singleShot(2500, lambda: clip.setText("live_123456789_AbCdEfGhIjKlMnOpQrStUvWx"))
+    QTimer.singleShot(15000, dlg.reject)
+    ok = dlg.exec()
+    assert ok and dlg.key == "live_123456789_AbCdEfGhIjKlMnOpQrStUvWx" and opened, (ok, dlg.key, opened)
+    assert "pas une clé" in seen[0], seen
+    print("8. sans application : page ouverte, texte quelconque refusé, clé copiée reçue")
+
+    srv.shutdown()
+    import shutil
+    shutil.rmtree(os.environ["APPDATA"], ignore_errors=True)
+    print("TWITCH OK")
+
+
+if __name__ == "__main__":
+    main()
+    os._exit(0)

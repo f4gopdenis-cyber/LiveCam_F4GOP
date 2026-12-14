@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -80,6 +80,8 @@ DEFAULT_CONFIG = {
         "audio_delay_ms": 100,   # retard du son pour compenser la latence de la camera
         "encoder": "auto",       # auto | libx264 | h264_nvenc | h264_amf | h264_qsv
         "x264_preset": "veryfast",
+        # 0.7.0 : compte Twitch connecté (la clé de stream est relue avant chaque direct)
+        "twitch": {"login": "", "name": "", "user_id": "", "refresh": "", "client_id": ""},
     },
 }
 

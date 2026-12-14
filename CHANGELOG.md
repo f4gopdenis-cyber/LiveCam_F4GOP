@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.7.0 — « Se connecter à Twitch » (F4GOP)
+
+- **Bouton « Se connecter à Twitch »** dans Réglages → Twitch : la page de la clé de stream de Twitch s'ouvre dans le navigateur (Twitch y demande l'identifiant et le mot de passe si besoin). On clique sur « Copier » à côté de la clé : **LiveCam la reçoit tout seul** et remplit la case (« Clé Twitch reçue ✓ »). Seul un texte qui a la forme d'une clé Twitch (`live_…`) est pris, et seulement pendant que la fenêtre est ouverte ; LiveCam ne voit jamais le mot de passe.
+- La ligne « Compte Twitch » dit si une clé est enregistrée (« Clé de stream enregistrée ✓ ») ou si celle tapée à la main est à vérifier.
+- La clé peut toujours être collée à la main, comme avant.
+- Prêt pour plus tard : la connexion complète au compte (clé relue avant chaque direct) est déjà dans LiveCam ; elle s'activera quand l'application LiveCam sera déclarée chez Twitch.
+
+*English: new "Log in to Twitch" button (Settings → Twitch): the Twitch stream-key page opens in your browser (log in there if asked), click "Copy" next to the key and LiveCam fills it in by itself.*
+
 ## Version 0.6.0 — plusieurs langues (F4GOP)
 
 - **LiveCam parle français, anglais, allemand, espagnol et italien** : fenêtre, réglages, messages, journal, et ce qui passe dans le direct (météo, textes de l'écran pause). Par défaut, la langue du système ; à changer dans Réglages → Station → Langue (LiveCam propose de redémarrer). Les boutons standard (OK, Annuler…) suivent aussi la langue.

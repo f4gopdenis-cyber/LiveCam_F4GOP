@@ -7,6 +7,7 @@ import time
 import cv2
 import numpy as np
 
+from . import netssl
 from .audio import AudioEngine
 from .cat import CatPoller, DemoPoller, RigState
 from .encoder import Encoder, detect_encoders, ffmpeg_version, find_ffmpeg
@@ -207,6 +208,7 @@ class Station:
                                "Ensuite, cliquez à nouveau sur « Démarrer le direct »."))
         st = self.cfg["stream"]
         if target is None:
+            self._twitch_key()
             key = st.get("key", "").strip()
             if not key:
                 raise RuntimeError(tr("La clé de stream Twitch n'est pas renseignée (Réglages > Twitch)."))
@@ -235,6 +237,28 @@ class Station:
         self.journal.write(tr("Diffusion lancee : %dx%d %d i/s, %d kbps, encodeur %s%s") % (
             self.W, self.H, self.fps, int(st["bitrate"]), enc,
             tr(" (test de bande passante)") if st.get("bandwidth_test") and target.startswith("rtmp") else ""))
+
+    def _twitch_key(self):
+        """0.7.0 : compte Twitch connecté : la clé de stream est relue (elle a pu être changée sur
+        Twitch). En cas d'échec, la clé enregistrée sert quand même."""
+        from . import twitch
+        try:
+            ok, name = twitch.refresh_key(self.cfg)
+        except Exception as e:
+            msg = getattr(e, "message", None) or str(e)
+            if not (self.cfg["stream"].get("twitch") or {}).get("refresh"):
+                self.journal.write(tr("Twitch : connexion au compte expirée (%s) - reconnectez-vous dans "
+                                      "Réglages > Twitch ; la clé enregistrée est utilisée") % msg)
+            else:
+                self.journal.write(tr("Twitch : clé de stream non relue (%s) - la clé enregistrée est utilisée")
+                                   % netssl.explain(e))
+            from .config import save_config
+            save_config(self.cfg)
+            return
+        if ok:
+            from .config import save_config
+            save_config(self.cfg)
+            self.journal.write(tr("Twitch : clé de stream relue sur le compte %s") % name)
 
     def end_live(self):
         if self.encoder:

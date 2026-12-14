@@ -35,6 +35,8 @@ jobs:
         run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
       - name: Langues (tous les textes traduits)
         run: python tests/test_langues.py
+      - name: Connexion au compte Twitch (faux serveur Twitch)
+        run: python tests/test_twitch.py | tee twitch.log && grep -q "TWITCH OK" twitch.log
 
   linux:
     needs: tests

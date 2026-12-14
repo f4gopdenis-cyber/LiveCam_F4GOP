@@ -60,7 +60,7 @@ Depuis les sources : `pip install -r requirements.txt`, puis `python station_liv
 | **Écran** | L'écran à capturer, et une zone si tu ne veux qu'une fenêtre. |
 | **Son** | Le son de chaque poste (« USB Audio CODEC ») et le micro. **Retard du son** : à augmenter si les lèvres bougent après la voix (100 ms par défaut). |
 | **Apparence** | Thème du programme (Système, Sombre, Clair, Bleu Kenwood, Néon style TxPix, Personnalisé) couleur de la fréquence (dans la fenêtre et/ou dans le direct), et couleurs de l'indicatif et du locator (bandeau et écran de pause). Les textes sont toujours ajustés pour rester lisibles sur le fond. Aperçu immédiat. |
-| **Twitch** | La **clé de stream** (Tableau de bord créateur → Paramètres → Stream), la résolution, le débit et l'encodeur. |
+| **Twitch** | **Se connecter à Twitch** (la page de Twitch s'ouvre : identifiant et mot de passe si besoin, puis « Copier » à côté de la clé, LiveCam la remplit tout seul), ou la **clé de stream** collée à la main (Tableau de bord créateur → Paramètres → Stream) ; la résolution, le débit et l'encodeur. |
 
 **Valeurs conseillées sans carte graphique reconnue** : 1280×720, 30 i/s, 4500 kbps, préréglage veryfast.
 **Avec NVENC, AMF ou QuickSync** : 1920×1080, 6000 kbps.
