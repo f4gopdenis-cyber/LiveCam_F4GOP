@@ -8,7 +8,7 @@ import urllib.request
 
 API = "https://api.open-meteo.com/v1/forecast"
 GEO = "https://geocoding-api.open-meteo.com/v1/search"
-UA = {"User-Agent": "StationLive-F4GOP"}
+UA = {"User-Agent": "LiveCam-F4GOP"}
 
 # codes meteo WMO -> (texte, icone)
 WMO = {0: ("Ciel clair", "soleil"), 1: ("Peu nuageux", "soleil_nuage"), 2: ("Éclaircies", "soleil_nuage"),

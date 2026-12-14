@@ -1,13 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Station Live F4GOP : programme « en dossier », comme TxPix (demarrage rapide) :
-#   dist/StationLive_F4GOP/StationLive_F4GOP.exe + dist/StationLive_F4GOP/_internal/
-# Publie dans StationLive_F4GOP_Windows.zip. Hamlib (rigctld + DLL) integre s'il est dans hamlib_bin.
+# LiveCam F4GOP : programme « en dossier », comme TxPix (demarrage rapide) :
+#   dist/LiveCam_F4GOP/LiveCam_F4GOP.exe + dist/LiveCam_F4GOP/_internal/
+# Publie dans LiveCam_F4GOP_Windows.zip. Hamlib (rigctld + DLL) integre s'il est dans hamlib_bin.
 import glob, os
 from PyInstaller.utils.hooks import collect_data_files
 
 hamlib = [(f, "hamlib") for f in glob.glob(os.path.join("hamlib_bin", "*")) if os.path.isfile(f)]
 datas = collect_data_files("certifi") + [("CHANGELOG.md", "."), ("README.md", "."), ("THIRD_PARTY.md", "."),
-                                         ("LICENSE", ".")]
+                                         ("LICENSE", "."),
+                                         ("stationlive/assets", "stationlive/assets")]
 
 a = Analysis(["station_live.py"], pathex=["."], binaries=hamlib, datas=datas,
              hiddenimports=["certifi", "serial.tools.list_ports"],
@@ -24,6 +25,6 @@ def _keep(entry):
 a.binaries = [b for b in a.binaries if _keep(b)]
 a.datas = [d for d in a.datas if _keep(d)]
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="StationLive_F4GOP",
-          console=bool(os.environ.get("STATIONLIVE_CONSOLE")), strip=False, upx=False)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="StationLive_F4GOP")
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="LiveCam_F4GOP",
+          console=bool(os.environ.get("STATIONLIVE_CONSOLE")), icon="stationlive/assets/livecam.ico", strip=False, upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="LiveCam_F4GOP")

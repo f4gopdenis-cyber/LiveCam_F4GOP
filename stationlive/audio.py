@@ -9,7 +9,7 @@ import numpy as np
 
 def _import_sounddevice():
     """Comme TxPix : sous Windows, sounddevice prendrait d'abord un « portaudio.dll » laisse dans le PATH
-    par un autre programme radio. On l'en empeche : il utilise le PortAudio fourni avec Station Live
+    par un autre programme radio. On l'en empeche : il utilise le PortAudio fourni avec LiveCam
     (fabrique sans WDM-KS, cause de plantages avec certains pilotes, ex. FlexRadio DAX)."""
     import ctypes.util as cu
     import sys

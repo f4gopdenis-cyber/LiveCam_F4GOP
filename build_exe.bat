@@ -1,5 +1,5 @@
 @echo off
-REM Fabrication locale de StationLive_F4GOP.exe (la version publiee est fabriquee par GitHub)
+REM Fabrication locale de LiveCam_F4GOP.exe (la version publiee est fabriquee par GitHub)
 python -m pip install --upgrade -r requirements.txt pyinstaller
 
 REM ---- Hamlib (rigctld) integre dans l'exe : meme version que la liste des postes (comme TxPix)
@@ -22,8 +22,8 @@ echo ATTENTION : Hamlib non integre (seuls les postes en methode Hamlib en ont b
 :hamlib_ok
 if not exist hamlib_bin mkdir hamlib_bin
 
-python -m PyInstaller --noconfirm StationLive.spec
+python -m PyInstaller --noconfirm LiveCam.spec
 echo.
-echo Termine : dist\StationLive_F4GOP\StationLive_F4GOP.exe (dossier a garder en entier)
+echo Termine : dist\LiveCam_F4GOP\LiveCam_F4GOP.exe (dossier a garder en entier)
 echo (FFmpeg n'est pas integre : installez-le avec  winget install Gyan.FFmpeg)
 pause

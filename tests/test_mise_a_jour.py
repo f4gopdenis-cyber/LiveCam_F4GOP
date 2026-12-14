@@ -10,8 +10,8 @@ def make_zip(files):
     return b.getvalue()
 
 prog = "#!/bin/sh\necho NOUVELLE > \"$(dirname \"$0\")/lance.txt\"\n"
-good = make_zip({"StationLive_F4GOP/StationLive_F4GOP": prog, "StationLive_F4GOP/_internal/version.txt": "0.2.1"})
-evil = make_zip({"StationLive_F4GOP/StationLive_F4GOP": prog, "../../piege.txt": "x"})
+good = make_zip({"LiveCam_F4GOP/LiveCam_F4GOP": prog, "LiveCam_F4GOP/_internal/version.txt": "0.2.1"})
+evil = make_zip({"LiveCam_F4GOP/LiveCam_F4GOP": prog, "../../piege.txt": "x"})
 state = {"zip": good, "digest": hashlib.sha256(good).hexdigest()}
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -19,7 +19,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/latest":
             body = json.dumps({"tag_name": "v0.2.1", "body": "essai", "html_url": "http://x",
-                               "assets": [{"name": "StationLive_F4GOP_Windows.zip", "size": len(state["zip"]),
+                               "assets": [{"name": "LiveCam_F4GOP_Windows.zip", "size": len(state["zip"]),
                                            "digest": "sha256:" + state["digest"],
                                            "browser_download_url": "http://127.0.0.1:%d/z.zip" % srv.server_address[1]}]}).encode()
         else:
@@ -31,7 +31,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 os.environ["STATIONLIVE_UPDATE_URL"] = "http://127.0.0.1:%d/latest" % srv.server_address[1]
 from stationlive import updater
 updater.LATEST_URL = os.environ["STATIONLIVE_UPDATE_URL"]
-updater.ASSET_NAME = "StationLive_F4GOP_Windows.zip"      # le zip publie pour Windows
+updater.ASSET_NAME = "LiveCam_F4GOP_Windows.zip"      # le zip publie pour Windows
 ok = True
 info = updater.check()
 print("1. version en ligne :", info["version"], "| plus recente que 0.2.0 :", updater.newer(info["version"], "0.2.0"))
@@ -51,7 +51,7 @@ folder = updater.download(updater.check())
 print("4. telecharge, verifie, decompresse :", os.path.basename(folder))
 app = tempfile.mkdtemp()
 os.makedirs(os.path.join(app, "_internal")); open(os.path.join(app, "_internal", "version.txt"), "w").write("0.2.0")
-os.chmod(os.path.join(folder, "StationLive_F4GOP"), 0o755)
+os.chmod(os.path.join(folder, "LiveCam_F4GOP"), 0o755)
 import subprocess
 dummy = subprocess.Popen(["sleep", "1"])        # le programme « ouvert » que le script attend
 threading.Thread(target=dummy.wait, daemon=True).start()   # il se ferme vraiment (pas de processus zombie)

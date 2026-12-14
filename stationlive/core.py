@@ -350,8 +350,8 @@ class Compositor(threading.Thread):
         hits = {}
         if self.weather_p:
             hits["weather"] = self.weather_p
-        if logo.get("enabled") and logo.get("path"):
-            lp = extras.image_patch(self._qimage(logo["path"]), logo.get("corner", "bas-droite"),
+        if logo.get("enabled"):
+            lp = extras.image_patch(self._qimage(extras.logo_path(logo.get("path"))), logo.get("corner", "bas-droite"),
                                     int(logo.get("size", 15)), int(logo.get("opacity", 100)), W, H, band, s,
                                     frame=False, pos=logo.get("pos"))
             out.append(lp)

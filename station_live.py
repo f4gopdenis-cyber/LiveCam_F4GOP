@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Station Live F4GOP - diffusion en direct de la station radio vers Twitch,
+LiveCam F4GOP - diffusion en direct de la station radio vers Twitch,
 sans OBS : cameras, ecran, bandeau des postes Kenwood (CAT), son, encodage.
 
 Auteur  : Denis F4GOP - f4gop.denis@gmail.com
@@ -12,6 +12,7 @@ Licence : MIT
 """
 import argparse
 import faulthandler
+import os
 import sys
 import threading
 import time
@@ -100,10 +101,19 @@ def selftest(path):
             raise RuntimeError("image ou postes simules absents")
         return "(image %dx%d, %d postes simules)" % (img.shape[1], img.shape[0], len(state["rigs"]))
 
-    lines.append("Station Live F4GOP %s - autotest" % config.VERSION)
+    lines.append("LiveCam F4GOP %s - autotest" % config.VERSION)
     check("Liste des postes Hamlib %s" % rigs.HAMLIB_VERSION, lambda: "(%d postes)" % len(rigs.HAMLIB))
     check("Hamlib rigctld integre", t_rigctld)
     check("Bandeau et meteo", t_overlay)
+    def t_logo():
+        from stationlive import extras
+        img = extras.load_qimage(extras.LOGO_PATH)
+        if img is None or not os.path.isfile(extras.ICON_PATH):
+            raise RuntimeError("logo ou icone absents")
+        frame = extras.pause_frame("", "F4GOP", 1280, 720)
+        return "(logo %dx%d, ecran pause %dx%d)" % (img.width(), img.height(), frame.shape[1], frame.shape[0])
+
+    check("Logo LiveCam et ecran pause", t_logo)
     check("Composition video (postes et camera simules)", t_station)
     check("Mise a jour : numeros de version", lambda: updater.newer("v0.2.1", "0.2.0") or (_ for _ in ()).throw(
         RuntimeError("comparaison fausse")))
@@ -124,6 +134,9 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    from PySide6.QtGui import QIcon
+    from stationlive.extras import ICON_PATH
+    app.setWindowIcon(QIcon(ICON_PATH))
     cfg = load_config()
     journal = Journal()
     journal.write("%s v%s - reglages : %s" % (APP_NAME, VERSION, config_path()))

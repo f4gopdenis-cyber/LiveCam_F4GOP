@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QRadialGradient
 
 from .overlay import Patch
 
@@ -45,6 +45,15 @@ def place(corner, w, h, W, H, band, s, pos=None):
     if corner == "bas-droite":
         return W - w - m, max(m, bottom - h)
     return (W - w) // 2, max(m, (H - band - h) // 2)
+
+
+LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo_livecam.png")
+ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "livecam.ico")
+
+
+def logo_path(path):
+    """Image fixe choisie, ou le logo LiveCam F4GOP fourni avec le programme."""
+    return path if path and os.path.isfile(path) else LOGO_PATH
 
 
 def load_qimage(path):
@@ -253,16 +262,36 @@ def pause_frame(path, callsign, W, H, call_color=None):
         sc = img.scaled(W, H, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         p.drawImage((W - sc.width()) // 2, (H - sc.height()) // 2, sc)
     else:
-        s = H / 1080
-        p.setPen(call_color or QColor(61, 220, 151))
-        p.setFont(_font(110 * s, True))
-        p.drawText(QRectF(0, H * 0.22, W, H * 0.2), Qt.AlignCenter, callsign)
-        p.setPen(QColor(232, 238, 245))
-        p.setFont(_font(64 * s, True))
-        p.drawText(QRectF(0, H * 0.42, W, H * 0.12), Qt.AlignCenter, "Je reviens dans quelques minutes")
-        p.setPen(QColor(150, 160, 175))
-        p.setFont(_font(36 * s))
-        p.drawText(QRectF(0, H * 0.55, W, H * 0.08), Qt.AlignCenter, "73 et merci de votre patience")
+        # ecran LiveCam : le logo en grand sur fond bleu, avec un halo
+        g = QRadialGradient(QPointF(W / 2, H * 0.42), W * 0.65)
+        g.setColorAt(0, QColor(20, 60, 140))
+        g.setColorAt(0.55, QColor(8, 22, 58))
+        g.setColorAt(1, QColor(3, 8, 22))
+        p.fillRect(0, 0, W, H, g)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        logo = load_qimage(LOGO_PATH)
+        cx, cy, d = W / 2, H * 0.36, int(H * 0.6)
+        p.setPen(Qt.NoPen)
+        for r, a in ((d * 0.62, 40), (d * 0.57, 70)):
+            gl = QRadialGradient(QPointF(cx, cy), r)
+            gl.setColorAt(0.8, QColor(60, 150, 255, a))
+            gl.setColorAt(1, QColor(60, 150, 255, 0))
+            p.setBrush(gl)
+            p.drawEllipse(QPointF(cx, cy), r, r)
+        if logo is not None:
+            sc = logo.scaled(d, d, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            p.drawImage(int(cx - sc.width() / 2), int(cy - sc.height() / 2), sc)
+        else:
+            p.setPen(call_color or QColor(61, 220, 151))
+            p.setFont(_font(110 * H / 1080, True))
+            p.drawText(QRectF(0, H * 0.22, W, H * 0.2), Qt.AlignCenter, callsign)
+        s = H / 720
+        p.setPen(QColor(255, 255, 255))
+        p.setFont(_font(46 * s, True))
+        p.drawText(QRectF(0, H * 0.72, W, H * 0.09), Qt.AlignCenter, "Je reviens dans quelques minutes")
+        p.setPen(QColor(255, 205, 60))
+        p.setFont(_font(28 * s))
+        p.drawText(QRectF(0, H * 0.82, W, H * 0.06), Qt.AlignCenter, "73 et merci de votre patience")
     p.end()
     arr = np.frombuffer(out.constBits(), np.uint8).reshape(H, out.bytesPerLine())[:, :W * 3].reshape(H, W, 3)
     return np.ascontiguousarray(arr[:, :, ::-1])      # RGB -> BGR

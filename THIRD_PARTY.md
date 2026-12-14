@@ -1,4 +1,4 @@
-# Logiciels tiers utilisés par Station Live F4GOP
+# Logiciels tiers utilisés par LiveCam F4GOP
 
 | Logiciel | Licence | Rôle |
 |---|---|---|
@@ -12,5 +12,5 @@
 | [certifi](https://github.com/certifi/python-certifi) | MPL 2.0 | certificats HTTPS (mise à jour, météo) |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 (données) | météo |
 
-**FFmpeg n'est pas fourni** avec Station Live (licence GPL) : installez-le avec `winget install Gyan.FFmpeg`.
+**FFmpeg n'est pas fourni** avec LiveCam (licence GPL) : installez-le avec `winget install Gyan.FFmpeg`.
 Le code source de Hamlib est disponible sur https://github.com/Hamlib/Hamlib.

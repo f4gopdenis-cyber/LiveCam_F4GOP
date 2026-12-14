@@ -18,7 +18,7 @@ from . import cat
 
 ELECRAFT_MODES = dict(cat.KENWOOD_MODES, **{"6": "DATA", "9": "DATA-R"})
 
-# Methode directe (protocole ecrit et teste dans Station Live), par (marque, modele Hamlib).
+# Methode directe (protocole ecrit et teste dans LiveCam), par (marque, modele Hamlib).
 # Tous les autres postes de la liste Hamlib passent par rigctld, lance automatiquement.
 _KW = lambda sm, s9, mx, baud, **k: dict(proto="kenwood", sm_cmd=sm, s9=s9, max=mx, baud=baud, **k)
 _YA = lambda baud=38400: dict(proto="yaesu", s9=130, max=255, baud=baud)

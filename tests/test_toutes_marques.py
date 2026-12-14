@@ -92,7 +92,7 @@ x.register_function(lambda: "USB-D", "rig.get_mode"); x.register_function(lambda
 threading.Thread(target=x.serve_forever, daemon=True).start()
 res["flrig"] = run("flrig", {"brand": "Autres (Hamlib / flrig)", "model": "flrig", "host": "127.0.0.1", "tcp": x.server_address[1], "s9": 50, "max": 100})
 
-# Hamlib automatique : Station Live lance lui-meme rigctld (ici le faux, qui renvoie 21.074.000 + n° de modele)
+# Hamlib automatique : LiveCam lance lui-meme rigctld (ici le faux, qui renvoie 21.074.000 + n° de modele)
 rigs.HamlibAutoPoller.rigctld_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "faux_rigctld.py")
 res["tentec"] = run("Ten-Tec TT-599 (auto)", {"brand": "Ten-Tec", "model": "TT-599 Eagle", "port": "COM9", "baud": 38400, "s9": 54, "max": 114})
 res["ts990h"] = run("TS-990S force Hamlib", {"brand": "Kenwood", "model": "TS-990S", "force_hamlib": True, "port": "COM3", "baud": 115200, "s9": 54, "max": 114})

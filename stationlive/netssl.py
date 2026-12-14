@@ -33,5 +33,5 @@ def explain(e):
     t = str(e)
     if "CERTIFICATE_VERIFY_FAILED" in t:
         return ("certificat de sécurité du site refusé : vérifiez la date et l'heure du PC ; un antivirus "
-                "qui analyse les connexions HTTPS peut aussi en être la cause (autorisez Station Live)")
+                "qui analyse les connexions HTTPS peut aussi en être la cause (autorisez LiveCam)")
     return t

@@ -1,4 +1,6 @@
-# Station Live F4GOP
+<p align="center"><img src="docs/logo.png" width="260" alt="LiveCam F4GOP"></p>
+
+# LiveCam F4GOP
 
 Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un seul programme :
 
@@ -21,9 +23,9 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 
 ## 2. Installation et mises à jour
 
-1. Télécharge **StationLive_F4GOP_Windows.zip** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest), décompresse-le (par exemple dans Documents), puis lance **StationLive_F4GOP.exe** dans le dossier StationLive_F4GOP. Hamlib est intégré. Garde le dossier en entier, avec `_internal`.
+1. Télécharge **LiveCam_F4GOP_Windows.zip** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest), décompresse-le (par exemple dans Documents), puis lance **LiveCam_F4GOP.exe** dans le dossier LiveCam_F4GOP. Hamlib est intégré. Garde le dossier en entier, avec `_internal`.
 2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
-3. **Mises à jour automatiques** : au démarrage, Station Live propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
+3. **Mises à jour automatiques** : au démarrage, LiveCam propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
 Depuis les sources : `pip install -r requirements.txt`, puis `python station_live.py`. Pour fabriquer l'exe soi-même : `build_exe.bat`.
 
@@ -51,7 +53,7 @@ Depuis les sources : `pip install -r requirements.txt`, puis `python station_liv
 Dans **Réglages → Postes**, choisis la **Marque** puis le **Modèle** parmi les **308 postes** de Hamlib 4.7.2 (71 fabricants). Le programme choisit tout seul la méthode :
 
 - **Méthode directe** (intégrée et testée) : Kenwood TS-990S, TS-890S, TS-590S/SG, TS-2000, TS-480, TS-870S · Elecraft K3/K3S/K4/KX2/KX3 · FlexRadio 6xxx · Yaesu FTDX-101, FTDX-10, FT-710, FT-991, FT-891, FTDX-3000/5000, FT-817/818/857/897 · Icom IC-7300, IC-7610, IC-705, IC-905, IC-9700, IC-7850/7851 et 12 autres · Xiegu G90, X6100, X5105.
-- **Hamlib** pour tous les autres : Station Live **lance lui-même rigctld** avec le bon numéro de modèle, le port COM et la vitesse, puis le ferme en quittant. La case « Passer par Hamlib » force cette méthode pour n'importe quel poste.
+- **Hamlib** pour tous les autres : LiveCam **lance lui-même rigctld** avec le bon numéro de modèle, le port COM et la vitesse, puis le ferme en quittant. La case « Passer par Hamlib » force cette méthode pour n'importe quel poste.
 - **Autres (serveur déjà lancé)** : si tu utilises déjà ton propre rigctld ou flrig.
 
 `build_exe.bat` installe `rigctld.exe` (Hamlib 4.7.2) dans le dossier `hamlib` du programme : il le copie d'une installation Hamlib existante, sinon le télécharge depuis le GitHub officiel de Hamlib. Tu peux aussi indiquer son chemin en bas de l'onglet Postes.
@@ -109,4 +111,4 @@ Dans la fenêtre principale, les boutons **Météo**, **Image**, **Diapo** et **
 
 ## 10. En cas de problème
 
-Si le programme se ferme tout seul, la cause est écrite dans **`crash.log`**, dans le dossier des réglages (`%APPDATA%\StationLiveF4GOP\`). Envoie ce fichier à F4GOP.
+Si le programme se ferme tout seul, la cause est écrite dans **`crash.log`**, dans le dossier des réglages (`%APPDATA%\LiveCamF4GOP\`). Envoie ce fichier à F4GOP.

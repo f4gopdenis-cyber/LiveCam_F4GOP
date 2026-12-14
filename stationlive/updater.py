@@ -1,12 +1,12 @@
-"""Station Live F4GOP - mise à jour automatique depuis les « Releases » GitHub (repris de Station Live F4GOP).
+"""LiveCam F4GOP - mise à jour automatique depuis les « Releases » GitHub (repris de LiveCam F4GOP).
 
 - check()     : dernière version publiée (numéro, nouveautés, lien de l'archive, taille, empreinte)
 - download()  : télécharge l'archive (zip Windows, tar.gz Linux), vérifie taille et SHA-256, la
                 décompresse dans un dossier temporaire -> dossier de la nouvelle version
-- install()   : lance un petit script qui attend la fermeture de Station Live, recopie la nouvelle
-                version par-dessus l'ancienne (dossier _internal remplacé en entier) et relance Station Live
+- install()   : lance un petit script qui attend la fermeture de LiveCam, recopie la nouvelle
+                version par-dessus l'ancienne (dossier _internal remplacé en entier) et relance LiveCam
 
-Station Live est un programme « en dossier » (Station Live_F4GOP.exe + _internal ; version Windows 7 : tous les
+LiveCam est un programme « en dossier » (LiveCam_F4GOP.exe + _internal ; version Windows 7 : tous les
 fichiers à côté de l'exe) : Windows ne permet pas de
 remplacer les fichiers d'un programme ouvert, d'où le script lancé après la fermeture.
 Seuls les fichiers publiés sur github.com/f4gopdenis-cyber/LiveCam_F4GOP sont acceptés.
@@ -28,13 +28,13 @@ from . import netssl
 REPO = "f4gopdenis-cyber/LiveCam_F4GOP"
 LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or "https://api.github.com/repos/%s/releases/latest" % REPO
 PAGE_URL = "https://github.com/%s/releases/latest" % REPO
-LEGACY = False                              # pas de variante Windows 7 pour Station Live
+LEGACY = False                              # pas de variante Windows 7 pour LiveCam
 WIN = sys.platform.startswith("win")
-TOP = "StationLive_F4GOP"                         # dossier du programme dans l'archive
+TOP = "LiveCam_F4GOP"                         # dossier du programme dans l'archive
 EXE = TOP + (".exe" if WIN else "")
-ASSET_NAME = "StationLive_F4GOP_Windows.zip" if WIN else "StationLive_F4GOP_Linux.tar.gz"
+ASSET_NAME = "LiveCam_F4GOP_Windows.zip" if WIN else "LiveCam_F4GOP_Linux.tar.gz"
 ALLOWED = ("https://github.com/%s/releases/download/" % REPO,)
-UA = {"User-Agent": "StationLive-F4GOP-updater", "Accept": "application/vnd.github+json"}
+UA = {"User-Agent": "LiveCam-F4GOP-updater", "Accept": "application/vnd.github+json"}
 RATE_LIMIT_MSG = "GitHub limite le nombre de vérifications : réessayez dans une heure."
 RETRY_WAITS = (5, 15)
 
@@ -182,13 +182,13 @@ def can_write_app():
 
 
 def work_dir():
-    d = os.path.join(tempfile.gettempdir(), "StationLive_F4GOP_update")
+    d = os.path.join(tempfile.gettempdir(), "LiveCam_F4GOP_update")
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def download(info, progress=lambda f: None):
-    """Télécharge et décompresse la nouvelle version. -> dossier « Station Live_F4GOP » décompressé."""
+    """Télécharge et décompresse la nouvelle version. -> dossier « LiveCam_F4GOP » décompressé."""
     archive = _retry(lambda: _download_once(info, progress))
     out = os.path.join(work_dir(), "new_" + info["version"])
     shutil.rmtree(out, ignore_errors=True)
@@ -244,7 +244,7 @@ def _safe_name(name):
 
 
 def extract(archive, out):
-    """Décompresse en refusant tout fichier hors du dossier Station Live_F4GOP."""
+    """Décompresse en refusant tout fichier hors du dossier LiveCam_F4GOP."""
     if archive.endswith(".zip"):
         import zipfile
         with zipfile.ZipFile(archive) as z:
@@ -268,11 +268,13 @@ def extract(archive, out):
 
 
 WIN_SCRIPT = r"""@echo off
-rem Station Live F4GOP : mise a jour (attend la fermeture de Station Live, recopie, relance)
+rem LiveCam F4GOP : mise a jour (attend la fermeture de LiveCam, recopie, relance)
 set "PID=%~1"
 set "NEW=%~2"
 set "APP=%~3"
 set "WORK=%~4"
+set "RUN=%~5"
+if "%RUN%"=="" set "RUN=LiveCam_F4GOP.exe"
 :wait
 tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
 if not errorlevel 1 (
@@ -296,12 +298,14 @@ goto run
 :fail
 echo echec> "%WORK%\update_failed.txt"
 :run
+rem ancien nom (Station Live F4GOP 0.2.0) : son exe reste a jour pour les raccourcis existants
+if /I not "%RUN%"=="LiveCam_F4GOP.exe" if exist "%APP%\LiveCam_F4GOP.exe" copy /Y "%APP%\LiveCam_F4GOP.exe" "%APP%\%RUN%" >nul
 set PYINSTALLER_RESET_ENVIRONMENT=1
-start "" "%APP%\StationLive_F4GOP.exe"
+start "" "%APP%\%RUN%"
 """
 
 LINUX_SCRIPT = r"""#!/bin/sh
-# Station Live F4GOP : mise a jour (attend la fermeture de Station Live, recopie, relance)
+# LiveCam F4GOP : mise a jour (attend la fermeture de LiveCam, recopie, relance)
 PID="$1"; NEW="$2"; APP="$3"; WORK="$4"
 while kill -0 "$PID" 2>/dev/null; do sleep 0.5; done
 ok=1
@@ -311,14 +315,14 @@ cp -a "$NEW/_internal" "$APP/_internal.new" && rm -rf "$APP/_internal" \
 for f in "$NEW"/*; do
   [ -f "$f" ] && { cp -f "$f" "$APP/" || ok=0; }
 done
-chmod 755 "$APP/StationLive_F4GOP" 2>/dev/null
+chmod 755 "$APP/LiveCam_F4GOP" 2>/dev/null
 if [ "$ok" = 1 ]; then echo ok > "$WORK/update_ok.txt"; else echo echec > "$WORK/update_failed.txt"; fi
-PYINSTALLER_RESET_ENVIRONMENT=1 nohup "$APP/StationLive_F4GOP" >/dev/null 2>&1 &
+PYINSTALLER_RESET_ENVIRONMENT=1 nohup "$APP/LiveCam_F4GOP" >/dev/null 2>&1 &
 """
 
 
 def install(new_folder, pid=None, app=None):
-    """Lance le script de remplacement (il attend la fermeture de Station Live). L'appelant doit se fermer."""
+    """Lance le script de remplacement (il attend la fermeture de LiveCam). L'appelant doit se fermer."""
     work = work_dir()
     pid = str(pid or os.getpid())
     app = app or app_dir()
@@ -329,14 +333,15 @@ def install(new_folder, pid=None, app=None):
             pass
     env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
     if WIN:
-        script = os.path.join(work, "maj_stationlive.bat")
+        script = os.path.join(work, "maj_livecam.bat")
         with open(script, "w", encoding="ascii", newline="\r\n") as f:
             f.write(WIN_SCRIPT)
         flags = 0x08000000 | 0x00000200                    # sans fenêtre | nouveau groupe
-        subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work], env=env,
+        run = os.path.basename(sys.executable) if frozen() else EXE
+        subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work, run], env=env,
                          cwd=work, close_fds=True, creationflags=flags)
     else:
-        script = os.path.join(work, "maj_stationlive.sh")
+        script = os.path.join(work, "maj_livecam.sh")
         with open(script, "w", encoding="ascii") as f:
             f.write(LINUX_SCRIPT)
         os.chmod(script, 0o755)
@@ -348,12 +353,14 @@ def install(new_folder, pid=None, app=None):
 def cleanup():
     """Au démarrage : efface les fichiers de la dernière mise à jour.
     -> « ok », « echec » ou None (pas de mise à jour récente)."""
-    work = os.path.join(tempfile.gettempdir(), "StationLive_F4GOP_update")
-    if not os.path.isdir(work):
-        return None
     res = None
-    for f, r in (("update_ok.txt", "ok"), ("update_failed.txt", "echec")):
-        if os.path.exists(os.path.join(work, f)):
-            res = r
-    shutil.rmtree(work, ignore_errors=True)
+    # StationLive_F4GOP_update : mise a jour faite par Station Live F4GOP 0.2.0 (ancien nom)
+    for name in ("LiveCam_F4GOP_update", "StationLive_F4GOP_update"):
+        work = os.path.join(tempfile.gettempdir(), name)
+        if not os.path.isdir(work):
+            continue
+        for f, r in (("update_ok.txt", "ok"), ("update_failed.txt", "echec")):
+            if os.path.exists(os.path.join(work, f)):
+                res = r
+        shutil.rmtree(work, ignore_errors=True)
     return res

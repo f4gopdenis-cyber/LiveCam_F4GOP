@@ -1,5 +1,5 @@
 # Ménage des anciennes versions (comme TxPix et HFImage) : on garde les 5 dernières releases,
-# les autres sont supprimées avec leur étiquette (tag). La mise à jour automatique de Station Live ne lit
+# les autres sont supprimées avec leur étiquette (tag). La mise à jour automatique de LiveCam ne lit
 # que « releases/latest » : elle n'en a pas besoin. Se lance seulement à la main
 # (Actions → Ménage des versions → Run workflow).
 name: Ménage des versions

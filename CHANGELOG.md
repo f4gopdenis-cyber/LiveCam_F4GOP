@@ -1,4 +1,12 @@
-# Historique des versions — Station Live F4GOP
+# Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
+
+## Version 0.3.0 — LiveCam F4GOP : nouveau nom et logo (F4GOP)
+
+- **Nouveau nom : LiveCam F4GOP.** Le programme s'appelle maintenant LiveCam_F4GOP.exe, dans le dossier LiveCam_F4GOP, publié dans **LiveCam_F4GOP_Windows.zip**.
+- **Logo F4GOP** : icône de l'exe et de la fenêtre, et image fixe par défaut dans le direct (en haut à droite, déplaçable à la souris, molette pour la taille, bouton « Image » pour l'afficher ou le cacher). Une autre image peut toujours être choisie dans Réglages → Météo et images.
+- **Nouvel écran Pause** : le logo en grand sur fond bleu, « Je reviens dans quelques minutes » et « 73 et merci de votre patience ».
+- **Vos réglages sont repris** automatiquement depuis Station Live F4GOP (postes, caméras, son, couleurs, Twitch).
+- Passage depuis la 0.2.0 : la mise à jour se fait par le bandeau comme d'habitude. Le dossier et le raccourci existants continuent de fonctionner.
 
 ## Version 0.2.0 — première version publique, mise à jour automatique (F4GOP)
 

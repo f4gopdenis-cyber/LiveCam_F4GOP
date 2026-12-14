@@ -350,7 +350,7 @@ class MainWindow(QMainWindow):
         try:
             res = updater.cleanup()          # resultat de la derniere mise a jour (comme TxPix)
             if res == "ok":
-                self.journal.write("Mise à jour installée : Station Live %s" % VERSION)
+                self.journal.write("Mise à jour installée : LiveCam %s" % VERSION)
             elif res == "echec":
                 QTimer.singleShot(1500, lambda: QMessageBox.warning(
                     self, APP_NAME, "La dernière mise à jour n'a pas pu remplacer tous les fichiers.\n"
@@ -442,9 +442,6 @@ class MainWindow(QMainWindow):
 
     def toggle_extra(self, key, on):
         c = self._extra_cfg(key)
-        if on and key == "logo" and not c.get("path"):
-            QMessageBox.information(self, APP_NAME, "Choisissez d'abord l'image dans Réglages > Météo et images.")
-            on = False
         if on and key == "slideshow" and not c.get("folder"):
             QMessageBox.information(self, APP_NAME, "Choisissez d'abord le dossier dans Réglages > Météo et images.")
             on = False
@@ -551,11 +548,11 @@ class MainWindow(QMainWindow):
             return
         if updater.newer(data["version"], VERSION) and (manual or data["version"] != self.cfg.get("skip_version")):
             self.upd_info = data
-            self.upd_lbl.setText("Station Live %s est disponible (vous avez la %s)" % (data["version"], VERSION))
+            self.upd_lbl.setText("LiveCam %s est disponible (vous avez la %s)" % (data["version"], VERSION))
             self.upd_bar.show()
             self.journal.write("Mise à jour : version %s disponible" % data["version"])
         elif manual:
-            QMessageBox.information(self, APP_NAME, "Station Live %s est à jour." % VERSION)
+            QMessageBox.information(self, APP_NAME, "LiveCam %s est à jour." % VERSION)
 
     def show_update_notes(self):
         info = self.upd_info or {}
@@ -588,11 +585,11 @@ class MainWindow(QMainWindow):
         if not updater.can_write_app():
             QMessageBox.warning(self, APP_NAME, "Le dossier du programme est protégé en écriture "
                                 "(par exemple dans Program Files) : la mise à jour ne peut pas s'y installer.\n\n"
-                                "Placez le dossier StationLive_F4GOP dans Documents, ou téléchargez la "
+                                "Placez le dossier LiveCam_F4GOP dans Documents, ou téléchargez la "
                                 "nouvelle version sur :\n%s" % (info.get("page") or updater.PAGE_URL))
             return
         from PySide6.QtWidgets import QProgressDialog
-        dlg = QProgressDialog("Téléchargement de Station Live %s..." % info["version"], None, 0, 100, self)
+        dlg = QProgressDialog("Téléchargement de LiveCam %s..." % info["version"], None, 0, 100, self)
         dlg.setWindowTitle(APP_NAME)
         dlg.setMinimumDuration(0)
         stop = threading.Event()
@@ -900,7 +897,7 @@ class SettingsDialog(QDialog):
         row.addWidget(pick)
         v.addLayout(row)
         tip = QLabel("Liste des postes : Hamlib %s (%d postes, comme TxPix). Méthode directe pour les postes "
-                     "intégrés, sinon Station Live lance rigctld tout seul." % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
+                     "intégrés, sinon LiveCam lance rigctld tout seul." % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)
         v.addWidget(tip)
@@ -942,7 +939,7 @@ class SettingsDialog(QDialog):
         elif proto in ("hamlib", "flrig"):
             d["method"].setText("Méthode : serveur %s déjà lancé sur ce PC ou le réseau" % proto)
         else:
-            d["method"].setText("Méthode : directe (intégrée à Station Live)")
+            d["method"].setText("Méthode : directe (intégrée à LiveCam)")
         d["method"].setProperty("role", "hint")
         d["method"].style().unpolish(d["method"])
         d["method"].style().polish(d["method"])
@@ -958,7 +955,7 @@ class SettingsDialog(QDialog):
             d["net_hint"].setText("Lancez rigctld (Hamlib) avec votre poste, par exemple :\n"
                                   "rigctld -m <numéro du modèle> -r COM5 -s 38400")
         elif proto == "flrig":
-            d["net_hint"].setText("Lancez flrig et réglez-y votre poste ; Station Live lit flrig.")
+            d["net_hint"].setText("Lancez flrig et réglez-y votre poste ; LiveCam lit flrig.")
         if apply_defaults:
             if serial_:
                 d["baud"].setCurrentText(str(info.get("baud", 38400)))
@@ -1227,6 +1224,7 @@ class SettingsDialog(QDialog):
         f = QFormLayout(g)
         lg = ic["logo"]
         self.l_path = QLineEdit(lg.get("path", ""))
+        self.l_path.setPlaceholderText("vide = logo LiveCam F4GOP")
         f.addRow("Image", file_row(self.l_path))
         self.l_corner = corner_combo(lg.get("corner", "bas-droite"))
         f.addRow("Emplacement", self.l_corner)

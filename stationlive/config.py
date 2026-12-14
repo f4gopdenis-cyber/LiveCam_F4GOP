@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Reglages de Station Live F4GOP (fichier JSON dans %APPDATA%)."""
+"""Reglages de LiveCam F4GOP (fichier JSON dans %APPDATA%)."""
 import copy
 import json
 import os
 import sys
 
-APP_NAME = "Station Live F4GOP"
-VERSION = "0.2.0"
+APP_NAME = "LiveCam F4GOP"
+VERSION = "0.3.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -59,7 +59,7 @@ DEFAULT_CONFIG = {
         "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
     },
     "images": {
-        "logo": {"enabled": False, "path": "", "corner": "bas-droite", "pos": None, "size": 15, "opacity": 100},
+        "logo": {"enabled": True, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": ""},
@@ -84,11 +84,32 @@ SCENES = [
 ]
 
 
+OLD_FOLDER = "StationLiveF4GOP"      # nom des reglages avant LiveCam F4GOP (0.2.0)
+
+
 def config_path():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "StationLiveF4GOP")
+    folder = os.path.join(base, "LiveCamF4GOP")
     os.makedirs(folder, exist_ok=True)
     return os.path.join(folder, "config.json")
+
+
+def _migrate_old_name():
+    """Premier lancement de LiveCam F4GOP : reprend les reglages de Station Live F4GOP.
+    -> True si les reglages ont ete repris."""
+    new = config_path()
+    old = os.path.join(os.path.dirname(os.path.dirname(new)), OLD_FOLDER, "config.json")
+    if os.path.exists(new) or not os.path.isfile(old):
+        return False
+    try:
+        with open(old, encoding="utf-8") as f:
+            data = f.read()
+        json.loads(data)
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(data)
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def _merge(base, saved):
@@ -105,6 +126,7 @@ def _merge(base, saved):
 
 
 def load_config():
+    migrated = _migrate_old_name()
     cfg = copy.deepcopy(DEFAULT_CONFIG)
     saved = {}
     try:
@@ -124,6 +146,9 @@ def load_config():
         cfg["dual_layout"] = "side"
     if cfg.get("scene") not in [k for k, _ in SCENES]:     # ancienne scene retiree
         cfg["scene"] = "camera"
+    lg = cfg["images"]["logo"]
+    if migrated and not lg.get("path"):     # passage a LiveCam : le nouveau logo s'affiche dans le direct
+        lg.update(enabled=True, corner="haut-droite", pos=None, size=16)
     return cfg
 
 
