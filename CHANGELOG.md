@@ -4,6 +4,7 @@
 
 - **Version Linux** : **LiveCam_F4GOP_Linux.tar.gz** pour PC 64 bits (Ubuntu 22.04 et plus, Debian 12, Linux Mint 21 et plus), fabriquée et essayée par GitHub à chaque version, avec la mise à jour automatique. Caméras V4L2 proposées par leur nom, ports `/dev/ttyUSB…` et `/dev/ttyACM…`, script `installer_raccourci.sh` pour le menu et le bureau. Voir le README pour les paquets à installer.
 - **Écran pause : le texte s'affiche aussi avec un logo ou une image.** Les deux lignes (« Je reviens dans quelques minutes », « 73 et merci de votre patience ») se modifient dans Réglages → Météo et images ; une ligne vide n'est pas affichée.
+- Redémarrage après mise à jour : correction d'un cas où la vérification du redémarrage s'arrêtait en route (le script était effacé pendant qu'il tournait).
 - Réglages de l'écran pause simplifiés : une seule case « Logo ou image » (l'ancienne « image entière » y est reprise).
 
 ## Version 0.3.1 — écran pause de la station, redémarrage après mise à jour (F4GOP)

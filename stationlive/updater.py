@@ -350,12 +350,15 @@ echo.
 echo   LiveCam n'a pas pu redemarrer tout seul.
 echo   Lancez-le vous-meme : %APP%\%RUN%
 pause
-exit /b
+goto bye
 :started
 echo %time% LiveCam redemarre>> "%LOG%"
 echo   LiveCam a redemarre. Cette fenetre va se fermer.
 ping -n 3 127.0.0.1 >nul
-exit /b
+:bye
+rem le script s'efface lui-meme (il n'est pas dans WORK : LiveCam efface WORK en redemarrant,
+rem et Windows lit le script au fur et a mesure : il s'arreterait au milieu)
+(goto) 2>nul & del "%~f0"
 """
 
 LINUX_SCRIPT = r"""#!/bin/sh
@@ -387,7 +390,9 @@ def install(new_folder, pid=None, app=None):
             pass
     env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
     if WIN:
-        script = os.path.join(work, "maj_livecam.bat")
+        sdir = os.path.join(tempfile.gettempdir(), "LiveCam_F4GOP_maj")      # hors de WORK (voir le script)
+        os.makedirs(sdir, exist_ok=True)
+        script = os.path.join(sdir, "maj_livecam.bat")
         with open(script, "w", encoding="ascii", newline="\r\n") as f:
             f.write(WIN_SCRIPT)
         flags = 0x00000010 | 0x00000200                    # petite fenêtre visible | nouveau groupe
@@ -398,7 +403,7 @@ def install(new_folder, pid=None, app=None):
         except Exception:
             log = os.path.join(work, "maj.log")
         subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work, run, log], env=env,
-                         cwd=work, close_fds=True, creationflags=flags)
+                         cwd=sdir, close_fds=True, creationflags=flags)
     else:
         script = os.path.join(work, "maj_livecam.sh")
         with open(script, "w", encoding="ascii") as f:

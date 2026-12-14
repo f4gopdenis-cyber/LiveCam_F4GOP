@@ -217,7 +217,7 @@ jobs:
             $work = Join-Path $env:TEMP "LiveCam_F4GOP_update"
             Get-ChildItem $work -ErrorAction SilentlyContinue | Format-Table Name, Length
             Get-Process cmd, LiveCam_F4GOP -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, Path
-            $bat = Join-Path $work "maj_livecam.bat"
+            $bat = Join-Path $env:TEMP "LiveCam_F4GOP_maj\maj_livecam.bat"
             if (Test-Path $bat) {
               echo "--- script lance a la main (pid termine) ---"
               cmd /c "`"$bat`" 1 `"$PWD\dist\LiveCam_F4GOP`" `"$app`" `"$work`" LiveCam_F4GOP.exe `"$work\maj2.log`"" 2>&1 | Select-Object -First 40
