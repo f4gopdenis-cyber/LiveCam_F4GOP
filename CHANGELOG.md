@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.7.1 — guide d'installation en PDF
+
+- **Guide d'installation** en PDF (français et anglais), livré à côté de `LiveCam_F4GOP.exe` : téléchargement, installation sous Windows 10/11, 7/8 et Linux, FFmpeg, réglages onglet par onglet avec captures, premier direct, mises à jour, en cas de problème.
+- Bouton **Guide (PDF)** à côté de *Réglages…* dans la fenêtre principale, et **Guide d'installation (PDF)** dans Réglages → Station : il ouvre le guide dans la langue de LiveCam (français, sinon anglais).
+- Page GitHub : présentation en images.
+
+*English: installation guide (PDF, English and French) shipped next to the program, opened by the new **Guide (PDF)** button; screenshots on the GitHub page.*
+
 ## Version 0.7.0 — « Se connecter à Twitch » (F4GOP)
 
 - **Bouton « Se connecter à Twitch »** dans Réglages → Twitch : la page de la clé de stream de Twitch s'ouvre dans le navigateur (Twitch y demande l'identifiant et le mot de passe si besoin). On clique sur « Copier » à côté de la clé : **LiveCam la reçoit tout seul** et remplit la case (« Clé Twitch reçue ✓ »). Seul un texte qui a la forme d'une clé Twitch (`live_…`) est pris, et seulement pendant que la fenêtre est ouverte ; LiveCam ne voit jamais le mot de passe.

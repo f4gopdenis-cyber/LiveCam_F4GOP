@@ -70,6 +70,7 @@ jobs:
           pyinstaller --noconfirm LiveCam.spec
           cp linux/installer_raccourci.sh dist/LiveCam_F4GOP/
           chmod 755 dist/LiveCam_F4GOP/LiveCam_F4GOP dist/LiveCam_F4GOP/installer_raccourci.sh
+          test -f dist/LiveCam_F4GOP/LiveCam_F4GOP_Installation_FR.pdf && test -f dist/LiveCam_F4GOP/LiveCam_F4GOP_Installation_EN.pdf
 
       - name: Autotest
         if: steps.ver.outputs.exists == 'no'

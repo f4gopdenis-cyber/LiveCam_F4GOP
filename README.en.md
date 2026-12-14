@@ -17,6 +17,30 @@ Live streaming of your radio station to **Twitch**, **without OBS**, in a single
 
 Author: Denis F4GOP — f4gop.denis@gmail.com — MIT licence
 
+📘 **[Installation guide (PDF)](docs/LiveCam_F4GOP_Installation_EN.pdf)** — also shipped with the program (**Guide (PDF)** button).
+
+## Screenshots
+
+**Full-screen camera, second camera as picture-in-picture, QSL image, weather and the banner with both radios read by CAT:**
+
+![LiveCam: full-screen camera with picture-in-picture](docs/images/principal_incrustation.jpg)
+
+**PC screen and cameras side by side** (for example HFImage, TxPix or WSJT-X):
+
+![LiveCam: screen and cameras side by side](docs/images/principal_cote_a_cote.jpg)
+
+**Both cameras side by side:**
+
+![LiveCam: two cameras side by side](docs/images/principal_deux_cameras.jpg)
+
+**Settings** — radios of every brand (Hamlib list), and Twitch login in one click:
+
+| Radios | Twitch |
+|---|---|
+| ![Radio settings](docs/images/en_reglages_postes.png) | ![Twitch settings](docs/images/en_reglages_twitch.png) |
+
+![Log in to Twitch](docs/images/en_twitch_cle.png)
+
 ## Installation
 
 Download from the [latest release](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest):

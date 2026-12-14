@@ -35,3 +35,8 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="LiveCam_F4GOP",
           console=bool(os.environ.get("STATIONLIVE_CONSOLE")), icon="stationlive/assets/livecam.ico", strip=False, upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="LiveCam_F4GOP")
+
+# 0.7.1 : le guide d'installation (PDF) bien visible, à côté de LiveCam_F4GOP.exe
+import shutil  # noqa: E402
+for _pdf in glob.glob(os.path.join("docs", "LiveCam_F4GOP_Installation_*.pdf")):
+    shutil.copy(_pdf, os.path.join(DISTPATH, "LiveCam_F4GOP"))

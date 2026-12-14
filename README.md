@@ -14,7 +14,29 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 - reconnexion automatique si la connexion est coupée
 - **langues : français, English, Deutsch, Español, Italiano** (Réglages → Station → Langue ; par défaut, celle du système)
 
-![Fenêtre](docs/fenetre.png)
+📘 **[Guide d'installation en PDF](docs/LiveCam_F4GOP_Installation_FR.pdf)** — aussi livré avec le programme (bouton **Guide (PDF)**).
+
+## Présentation en images
+
+**Caméra plein écran, deuxième caméra en incrustation, image QSL, météo et bandeau des deux postes lus par CAT :**
+
+![LiveCam : caméra plein écran avec incrustation](docs/images/principal_incrustation.jpg)
+
+**Écran du PC et caméras côte à côte** (par exemple la fenêtre de HFImage, TxPix ou WSJT-X) :
+
+![LiveCam : écran et caméras côte à côte](docs/images/principal_cote_a_cote.jpg)
+
+**Les deux caméras côte à côte :**
+
+![LiveCam : deux caméras côte à côte](docs/images/principal_deux_cameras.jpg)
+
+**Les réglages** — postes de toutes marques (liste Hamlib), et connexion à Twitch en un clic :
+
+| Postes | Twitch |
+|---|---|
+| ![Réglages des postes](docs/images/fr_reglages_postes.png) | ![Réglages Twitch](docs/images/fr_reglages_twitch.png) |
+
+![Se connecter à Twitch](docs/images/fr_twitch_cle.png)
 
 Auteur : Denis F4GOP — f4gop.denis@gmail.com — Licence MIT
 

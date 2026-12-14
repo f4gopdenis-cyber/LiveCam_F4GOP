@@ -26,6 +26,7 @@ from .extras import CORNERS, DEFAULT_CORNER
 from . import weather as weather_mod
 from . import updater
 from . import twitch
+from . import i18n
 from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
                     system_colors, theme_colors)
@@ -348,7 +349,13 @@ class MainWindow(QMainWindow):
         v.addWidget(self.live_btn)
         self.settings_btn = QPushButton(tr("Réglages..."))
         self.settings_btn.clicked.connect(self.open_settings)
-        v.addWidget(self.settings_btn)
+        self.guide_btn = QPushButton(tr("Guide (PDF)"))            # 0.7.1 : guide d'installation
+        self.guide_btn.setToolTip(tr("Guide d'installation et de réglage de LiveCam (PDF)"))
+        self.guide_btn.clicked.connect(lambda: open_guide(self))
+        row = QHBoxLayout()
+        row.addWidget(self.settings_btn, 2)
+        row.addWidget(self.guide_btn, 1)
+        v.addLayout(row)
         right.addWidget(g)
         right.addStretch(1)
 
@@ -965,6 +972,33 @@ class TwitchKeyDialog(QDialog):
         super().done(r)
 
 
+GUIDE = "LiveCam_F4GOP_Installation_%s.pdf"
+
+
+def guide_path():
+    """0.7.1 : le guide PDF dans la langue de LiveCam (français, sinon anglais), à côté du programme."""
+    from .config import app_dir
+    names = [GUIDE % ("FR" if i18n.current == "fr" else "EN"), GUIDE % "EN", GUIDE % "FR"]
+    for base in (app_dir(), getattr(sys, "_MEIPASS", ""), os.path.join(app_dir(), "docs")):
+        for n in names:
+            p = os.path.join(base, n)
+            if base and os.path.isfile(p):
+                return p
+    return None
+
+
+def open_guide(parent=None):
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    p = guide_path()
+    if p and QDesktopServices.openUrl(QUrl.fromLocalFile(p)):
+        return True
+    url = "https://github.com/%s/blob/main/docs/%s" % (updater.REPO, GUIDE % ("FR" if i18n.current == "fr" else "EN"))
+    if not QDesktopServices.openUrl(QUrl(url)):
+        QMessageBox.information(parent, APP_NAME, tr("Guide d'installation : %s") % url)
+    return False
+
+
 def _net_explain(e):
     from . import netssl
     return netssl.explain(e)
@@ -1018,6 +1052,9 @@ class SettingsDialog(QDialog):
         b = QPushButton(tr("Vérifier maintenant"))
         b.clicked.connect(lambda: self.parent().check_updates(manual=True) if self.parent() else None)
         f.addRow("", b)
+        g = QPushButton(tr("Guide d'installation (PDF)"))
+        g.clicked.connect(lambda: open_guide(self))
+        f.addRow("", g)
         lab = QLabel(tr("Version %s  ·  github.com/%s") % (VERSION, updater.REPO))
         lab.setProperty("role", "hint")
         f.addRow("", lab)
