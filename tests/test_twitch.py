@@ -176,4 +176,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()                                  # os._exit ne vide pas la sortie (essais de GitHub)
     os._exit(0)
