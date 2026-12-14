@@ -1,43 +1,46 @@
-"""Mise à jour automatique depuis les « Releases » GitHub du projet.
+"""Station Live F4GOP - mise à jour automatique depuis les « Releases » GitHub (repris de Station Live F4GOP).
 
-- check()     : dernière version publiée (numéro, nouveautés, lien de l'exe, taille, empreinte)
-- download()  : télécharge l'exe à côté de l'actuel, vérifie taille et SHA-256
-- install()   : remplace l'exe en cours (renommé en .old, ce que Windows permet même
-                pendant qu'il tourne), relance la nouvelle version ; l'ancien est effacé
-                au démarrage suivant (cleanup()).
+- check()     : dernière version publiée (numéro, nouveautés, lien de l'archive, taille, empreinte)
+- download()  : télécharge l'archive (zip Windows, tar.gz Linux), vérifie taille et SHA-256, la
+                décompresse dans un dossier temporaire -> dossier de la nouvelle version
+- install()   : lance un petit script qui attend la fermeture de Station Live, recopie la nouvelle
+                version par-dessus l'ancienne (dossier _internal remplacé en entier) et relance Station Live
 
+Station Live est un programme « en dossier » (Station Live_F4GOP.exe + _internal ; version Windows 7 : tous les
+fichiers à côté de l'exe) : Windows ne permet pas de
+remplacer les fichiers d'un programme ouvert, d'où le script lancé après la fermeture.
 Seuls les fichiers publiés sur github.com/f4gopdenis-cyber/LiveCam_F4GOP sont acceptés.
-
-Repris d'HFImage F4GOP (meme systeme de mise a jour pour tous les programmes F4GOP).
 """
-from . import netssl
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
-import tempfile
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import netssl
+
 REPO = "f4gopdenis-cyber/LiveCam_F4GOP"
-LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or f"https://api.github.com/repos/{REPO}/releases/latest"
-PAGE_URL = f"https://github.com/{REPO}/releases/latest"
-LEGACY = False                                    # pas de variante Windows 7 pour Station Live
+LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or "https://api.github.com/repos/%s/releases/latest" % REPO
+PAGE_URL = "https://github.com/%s/releases/latest" % REPO
+LEGACY = False                              # pas de variante Windows 7 pour Station Live
 WIN = sys.platform.startswith("win")
-LINUX_BIN = "StationLive_F4GOP_Linux"                 # Linux : un seul fichier exécutable…
-LINUX_ASSET = LINUX_BIN + ".tar.gz"               # …publié dans une archive (garde le droit d'exécution)
-ASSET_NAME = "StationLive_F4GOP.exe" if WIN else LINUX_ASSET
-ALLOWED = (f"https://github.com/{REPO}/releases/download/",)
-DOWNLOAD_BASE = ALLOWED[0]
+TOP = "StationLive_F4GOP"                         # dossier du programme dans l'archive
+EXE = TOP + (".exe" if WIN else "")
+ASSET_NAME = "StationLive_F4GOP_Windows.zip" if WIN else "StationLive_F4GOP_Linux.tar.gz"
+ALLOWED = ("https://github.com/%s/releases/download/" % REPO,)
 UA = {"User-Agent": "StationLive-F4GOP-updater", "Accept": "application/vnd.github+json"}
+RATE_LIMIT_MSG = "GitHub limite le nombre de vérifications : réessayez dans une heure."
+RETRY_WAITS = (5, 15)
 
 
 def parse_version(s):
-    """« v0.19 » / « 0.19.1 » -> (0, 19, 1) ; None si illisible."""
+    """« v0.33 » / « 0.33.1 » -> (0, 33, 1) ; None si illisible."""
     m = re.search(r"(\d+(?:\.\d+)+)", s or "")
     return tuple(int(x) for x in m.group(1).split(".")) if m else None
 
@@ -50,14 +53,7 @@ def newer(remote, local):
     return r + (0,) * (n - len(r)) > l + (0,) * (n - len(l))
 
 
-RATE_LIMIT_MSG = "GitHub limite le nombre de vérifications : réessayez dans une heure."
-
-
-RETRY_WAITS = (5, 15)          # 2.26 : GitHub en panne passagère (504…) -> 2 nouveaux essais, espacés
-
-
 def _transient(e):
-    """Panne passagère du serveur ou du réseau (à réessayer), et non une vraie erreur."""
     import socket
     if isinstance(e, urllib.error.HTTPError):
         return e.code in (408, 425, 429, 500, 502, 503, 504)
@@ -66,42 +62,33 @@ def _transient(e):
     return isinstance(e, ValueError) and "incomplet" in str(e)
 
 
-def _retry(fn, stop=None, sleep=None, waits=None):
-    """Appelle fn() ; panne passagère -> nouvel essai après 5 s puis 15 s (annulable par stop)."""
+def _retry(fn, waits=None):
     import time
-    sleep = sleep or time.sleep
     waits = RETRY_WAITS if waits is None else waits
     for i in range(len(waits) + 1):
         try:
             return fn()
         except Exception as e:
-            if i == len(waits) or not _transient(e) or (stop is not None and stop.is_set()):
+            if i == len(waits) or not _transient(e):
                 raise
-            w = waits[i]
-            if stop is not None:
-                if stop.wait(w):
-                    raise
-            else:
-                sleep(w)
+            time.sleep(waits[i])
 
 
 def check(timeout=10):
-    """-> dict(version, notes, url, size, sha256, page) de la dernière version publiée
-    (2.26 : réessayé tout seul si GitHub a une panne passagère)."""
+    """-> dict(version, notes, url, size, sha256, page) de la dernière version publiée."""
     return _retry(lambda: _check_once(timeout))
 
 
-def _check_once(timeout=10):
-    """-> dict(version, notes, url, size, sha256, page) de la dernière version publiée.
-    L'API GitHub n'accepte que 60 questions par heure pour une même connexion Internet (sans
-    compte) : si elle refuse, on lit la page « dernière version » du site, qui n'a pas cette limite."""
+def _check_once(timeout):
     try:
         return _check_api(timeout)
     except urllib.error.HTTPError as e:
-        if os.environ.get("STATIONLIVE_UPDATE_URL"):              # essais : pas de secours
+        if e.code == 404 and not os.environ.get("STATIONLIVE_UPDATE_URL"):
+            raise RuntimeError("aucune version publiée pour l'instant") from e
+        if os.environ.get("STATIONLIVE_UPDATE_URL"):
             raise
         try:
-            return check_page(timeout)
+            return check_page(timeout)          # API limitée à 60 questions par heure : page du site
         except Exception:
             if e.code in (403, 429):
                 raise RuntimeError(RATE_LIMIT_MSG) from e
@@ -113,13 +100,10 @@ def _check_api(timeout):
     with netssl.urlopen(req, timeout) as r:
         d = json.loads(r.read().decode("utf-8"))
     asset = next((a for a in d.get("assets", []) if a.get("name") == ASSET_NAME), None)
-    if asset is None and not LEGACY and WIN:   # la version Windows 7 ne prend jamais l'exe normal
-        asset = next((a for a in d.get("assets", []) if a.get("name", "").lower().endswith(".exe")
-                      and "win7" not in a.get("name", "").lower()), None)
-    info = {"version": (parse_version(d.get("tag_name")) and ".".join(map(str, parse_version(d["tag_name"]))))
-            or d.get("tag_name", "?"),
+    v = parse_version(d.get("tag_name"))
+    info = {"version": ".".join(map(str, v)) if v else d.get("tag_name", "?"),
             "notes": (d.get("body") or "").strip(), "page": d.get("html_url") or PAGE_URL,
-            "url": None, "size": None, "sha256": None, "pending": asset is None and LEGACY}
+            "url": None, "size": None, "sha256": None}
     if asset:
         info["url"] = asset.get("browser_download_url")
         info["size"] = asset.get("size")
@@ -129,12 +113,27 @@ def _check_api(timeout):
     return info
 
 
-def check_page(timeout=10, page=None, opener=None):
-    """Secours sans l'API : github.com/…/releases/latest renvoie vers …/releases/tag/vX.YY ; le
-    fichier est alors à l'adresse standard …/releases/download/vX.YY/<nom>. Sa taille est lue
-    sans le télécharger (premier octet seulement). Pas de nouveautés ni d'empreinte SHA-256."""
-    op = opener or urllib.request.build_opener()
-    req = urllib.request.Request(page or PAGE_URL, headers={"User-Agent": UA["User-Agent"]})
+def fetch_changelog(version, timeout=8):
+    """0.48.8 : CHANGELOG.md de la version annoncée (texte), pour montrer les nouveautés AVANT la
+    mise à jour. Lu sur GitHub (étiquette vX.Y de la version, sinon la branche principale)."""
+    from . import netssl
+    for ref in ("v" + version, "main"):
+        url = "https://raw.githubusercontent.com/%s/%s/CHANGELOG.md" % (REPO, urllib.parse.quote(ref))
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=timeout, context=netssl.context()) as r:
+                txt = r.read(2_000_000).decode("utf-8", "replace")
+            if "## Version" in txt:
+                return txt
+        except Exception:
+            continue
+    return None
+
+
+def check_page(timeout=10):
+    """Secours sans l'API : …/releases/latest renvoie vers …/releases/tag/vX.YY."""
+    op = urllib.request.build_opener()
+    req = urllib.request.Request(PAGE_URL, headers={"User-Agent": UA["User-Agent"]})
     with op.open(req, timeout=timeout) as r:
         final = r.geturl()
     m = re.search(r"/releases/tag/([^/?#]+)", final)
@@ -143,20 +142,18 @@ def check_page(timeout=10, page=None, opener=None):
     tag = urllib.parse.unquote(m.group(1))
     v = parse_version(tag)
     info = {"version": ".".join(map(str, v)) if v else tag, "notes": "", "page": final,
-            "url": None, "size": None, "sha256": None, "pending": False}
-    url = f"{DOWNLOAD_BASE}{urllib.parse.quote(tag)}/{ASSET_NAME}"
+            "url": None, "size": None, "sha256": None}
+    url = "%s%s/%s" % (ALLOWED[0], urllib.parse.quote(tag), ASSET_NAME)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"], "Range": "bytes=0-0"})
         with op.open(req, timeout=timeout) as r:
             cr = r.headers.get("Content-Range") or ""
-            size = int(cr.rsplit("/", 1)[1]) if "/" in cr and cr.rsplit("/", 1)[1].isdigit() else (
-                int(r.headers.get("Content-Length") or 0) if r.status == 200 else 0)
+            size = int(cr.rsplit("/", 1)[1]) if "/" in cr and cr.rsplit("/", 1)[1].isdigit() else 0
         info["url"] = url
         info["size"] = size or None
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
-        info["pending"] = LEGACY                # exe Windows 7 fabriqué quelques minutes après
     return info
 
 
@@ -165,36 +162,55 @@ def frozen():
     return bool(getattr(sys, "frozen", False))
 
 
-class InstallError(RuntimeError):
-    """2.58 : la nouvelle version est téléchargée et vérifiée, mais n'a pas pu remplacer le programme
-    (dossier en lecture seule, disque réseau…) : `path` dit où elle est, pour la mettre en place à la main."""
+def app_dir():
+    return os.path.dirname(os.path.abspath(sys.executable))
 
-    def __init__(self, msg, path):
-        super().__init__(msg)
-        self.path = path
+
+def can_write_app():
+    """Le dossier du programme accepte-t-il l'écriture (pas « Program Files » sans droits) ?"""
+    for d in (app_dir(), os.path.join(app_dir(), "_internal")):
+        if not os.path.isdir(d):
+            continue
+        t = os.path.join(d, ".stationlive_test_%d" % os.getpid())
+        try:
+            with open(t, "w") as f:
+                f.write("ok")
+            os.remove(t)
+        except OSError:
+            return False
+    return True
 
 
 def work_dir():
-    """2.58 (Keith Woodley, programme sur un disque réseau) : la mise à jour est téléchargée, vérifiée et
-    décompressée dans un dossier de l'ordinateur ; elle n'est copiée à côté du programme qu'à la fin."""
     d = os.path.join(tempfile.gettempdir(), "StationLive_F4GOP_update")
     os.makedirs(d, exist_ok=True)
     return d
 
 
-def download(info, progress=lambda f: None, stop=None):
-    """Télécharge le nouvel exe (dossier de travail local). -> chemin du fichier téléchargé.
-    2.26 : GitHub en panne passagère (504…) -> deux nouveaux essais avant d'abandonner."""
-    return _retry(lambda: _download_once(info, progress, stop), stop=stop)
+def download(info, progress=lambda f: None):
+    """Télécharge et décompresse la nouvelle version. -> dossier « Station Live_F4GOP » décompressé."""
+    archive = _retry(lambda: _download_once(info, progress))
+    out = os.path.join(work_dir(), "new_" + info["version"])
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    try:
+        extract(archive, out)
+    finally:
+        try:
+            os.remove(archive)
+        except OSError:
+            pass
+    folder = os.path.join(out, TOP)
+    if not os.path.isfile(os.path.join(folder, EXE)):
+        raise ValueError("archive sans le programme %s" % EXE)
+    return folder
 
 
-def _download_once(info, progress=lambda f: None, stop=None):
+def _download_once(info, progress):
     url = info.get("url") or ""
-    test = bool(os.environ.get("STATIONLIVE_UPDATE_URL"))      # essais : serveur local autorisé
-    if not test and not url.startswith(ALLOWED):
-        raise ValueError(f"adresse de téléchargement refusée : {url}")
-    folder = work_dir()
-    dest = os.path.join(folder, f"StationLive_F4GOP_{info['version']}" + (".exe" if WIN else ".tar.gz"))
+    if not os.environ.get("STATIONLIVE_UPDATE_URL") and not url.startswith(ALLOWED):
+        raise ValueError("adresse de téléchargement refusée : %s" % url)
+    dest = os.path.join(work_dir(), ASSET_NAME)
     part = dest + ".part"
     h = hashlib.sha256()
     got = 0
@@ -202,8 +218,6 @@ def _download_once(info, progress=lambda f: None, stop=None):
     with netssl.urlopen(req, 30) as r, open(part, "wb") as f:
         total = info.get("size") or int(r.headers.get("Content-Length") or 0)
         while True:
-            if stop is not None and stop.is_set():
-                raise RuntimeError("téléchargement annulé")
             b = r.read(256 * 1024)
             if not b:
                 break
@@ -214,147 +228,132 @@ def _download_once(info, progress=lambda f: None, stop=None):
                 progress(min(1.0, got / total))
     if info.get("size") and got != info["size"]:
         os.remove(part)
-        raise ValueError(f"fichier incomplet ({got} octets au lieu de {info['size']})")
+        raise ValueError("fichier incomplet (%d octets au lieu de %d)" % (got, info["size"]))
     if info.get("sha256") and h.hexdigest() != info["sha256"]:
         os.remove(part)
         raise ValueError("empreinte SHA-256 différente : fichier abîmé, mise à jour refusée")
     os.replace(part, dest)
-    if not WIN:
-        dest = _extract_linux(dest)
     return dest
 
 
-def _extract_linux(archive):
-    """Linux : sort l'exécutable de l'archive téléchargée (un seul fichier attendu, rien d'autre)."""
-    import tarfile
-    out = archive[:-len(".tar.gz")] + "_Linux"
-    with tarfile.open(archive, "r:gz") as t:
-        m = next((m for m in t.getmembers() if m.isfile() and os.path.basename(m.name) == LINUX_BIN), None)
-        if m is None:
-            raise ValueError("archive Linux sans le programme")
-        with t.extractfile(m) as src, open(out + ".part", "wb") as dst:
-            while True:
-                b = src.read(256 * 1024)
-                if not b:
-                    break
-                dst.write(b)
-    os.chmod(out + ".part", 0o755)
-    os.replace(out + ".part", out)
-    try:
-        os.remove(archive)
-    except OSError:
-        pass
-    return out
+def _safe_name(name):
+    n = name.replace("\\", "/")
+    parts = [p for p in n.split("/") if p not in ("", ".")]
+    return (parts and parts[0] == TOP and ".." not in parts and not n.startswith("/")
+            and not re.match(r"^[A-Za-z]:", n))
 
 
-def install(new_exe):
-    """Remplace l'exe en cours par new_exe et lance la nouvelle version.
-    -> True si la nouvelle version a été lancée (l'appelant doit alors se fermer)."""
-    if not frozen():
-        return False
-    exe = os.path.abspath(sys.executable)
-    old = exe + ".old"
-    try:
-        if os.path.exists(old):
-            os.remove(old)
-    except OSError:
-        old = exe + f".{os.getpid()}.old"
-    try:
-        os.replace(exe, old)                 # Windows (et Linux) permettent de renommer l'exe en cours
-    except OSError as e:
-        raise InstallError(str(e), new_exe) from e
-    try:
-        shutil.copyfile(new_exe, exe)        # 2.58 : copie (et non renommage) : marche d'un disque à l'autre
-        if not WIN:
-            os.chmod(exe, 0o755)
-    except OSError as e:
+def extract(archive, out):
+    """Décompresse en refusant tout fichier hors du dossier Station Live_F4GOP."""
+    if archive.endswith(".zip"):
+        import zipfile
+        with zipfile.ZipFile(archive) as z:
+            for m in z.infolist():
+                if not _safe_name(m.filename):
+                    raise ValueError("archive refusée (%s)" % m.filename)
+            z.extractall(out)
+    else:
+        import tarfile
+        with tarfile.open(archive, "r:gz") as t:
+            for m in t.getmembers():
+                if not _safe_name(m.name) or not (m.isfile() or m.isdir() or m.issym()):
+                    raise ValueError("archive refusée (%s)" % m.name)
+            try:
+                t.extractall(out, filter="data")      # liens vers l'extérieur refusés
+            except TypeError:                         # Python trop ancien : liens vérifiés ci-dessus
+                for m in t.getmembers():
+                    if m.issym() and (m.linkname.startswith("/") or ".." in m.linkname.split("/")):
+                        raise ValueError("archive refusée (%s)" % m.name)
+                t.extractall(out)
+
+
+WIN_SCRIPT = r"""@echo off
+rem Station Live F4GOP : mise a jour (attend la fermeture de Station Live, recopie, relance)
+set "PID=%~1"
+set "NEW=%~2"
+set "APP=%~3"
+set "WORK=%~4"
+:wait
+tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
+if not errorlevel 1 (
+  ping -n 2 127.0.0.1 >nul
+  goto wait
+)
+ping -n 2 127.0.0.1 >nul
+if not exist "%NEW%\_internal\" goto flat
+robocopy "%NEW%\_internal" "%APP%\_internal" /MIR /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 goto fail
+robocopy "%NEW%" "%APP%" /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 goto fail
+goto done
+:flat
+rem version Windows 7 (PyInstaller 5) : tous les fichiers a cote de l'exe
+robocopy "%NEW%" "%APP%" /E /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 goto fail
+:done
+echo ok> "%WORK%\update_ok.txt"
+goto run
+:fail
+echo echec> "%WORK%\update_failed.txt"
+:run
+set PYINSTALLER_RESET_ENVIRONMENT=1
+start "" "%APP%\StationLive_F4GOP.exe"
+"""
+
+LINUX_SCRIPT = r"""#!/bin/sh
+# Station Live F4GOP : mise a jour (attend la fermeture de Station Live, recopie, relance)
+PID="$1"; NEW="$2"; APP="$3"; WORK="$4"
+while kill -0 "$PID" 2>/dev/null; do sleep 0.5; done
+ok=1
+rm -rf "$APP/_internal.new"
+cp -a "$NEW/_internal" "$APP/_internal.new" && rm -rf "$APP/_internal" \
+  && mv "$APP/_internal.new" "$APP/_internal" || ok=0
+for f in "$NEW"/*; do
+  [ -f "$f" ] && { cp -f "$f" "$APP/" || ok=0; }
+done
+chmod 755 "$APP/StationLive_F4GOP" 2>/dev/null
+if [ "$ok" = 1 ]; then echo ok > "$WORK/update_ok.txt"; else echo echec > "$WORK/update_failed.txt"; fi
+PYINSTALLER_RESET_ENVIRONMENT=1 nohup "$APP/StationLive_F4GOP" >/dev/null 2>&1 &
+"""
+
+
+def install(new_folder, pid=None, app=None):
+    """Lance le script de remplacement (il attend la fermeture de Station Live). L'appelant doit se fermer."""
+    work = work_dir()
+    pid = str(pid or os.getpid())
+    app = app or app_dir()
+    for f in ("update_ok.txt", "update_failed.txt"):
         try:
-            if os.path.exists(exe):
-                os.remove(exe)
-            os.replace(old, exe)             # on remet l'ancien en place
+            os.remove(os.path.join(work, f))
         except OSError:
             pass
-        raise InstallError(str(e), new_exe) from e
-    try:
-        os.remove(new_exe)
-    except OSError:
-        pass
-    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")   # nouvel exe : environnement neuf
-    flags = 0x00000008 | 0x00000200 if sys.platform.startswith("win") else 0   # DETACHED | NEW_GROUP
-    subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env, close_fds=True, creationflags=flags)
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+    if WIN:
+        script = os.path.join(work, "maj_stationlive.bat")
+        with open(script, "w", encoding="ascii", newline="\r\n") as f:
+            f.write(WIN_SCRIPT)
+        flags = 0x08000000 | 0x00000200                    # sans fenêtre | nouveau groupe
+        subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work], env=env,
+                         cwd=work, close_fds=True, creationflags=flags)
+    else:
+        script = os.path.join(work, "maj_stationlive.sh")
+        with open(script, "w", encoding="ascii") as f:
+            f.write(LINUX_SCRIPT)
+        os.chmod(script, 0o755)
+        subprocess.Popen(["/bin/sh", script, pid, new_folder, app, work], env=env, cwd=work,
+                         close_fds=True, start_new_session=True)
     return True
 
 
-def access_denied(err):
-    """L'échec vient-il d'un refus d'accès de Windows (dossier protégé : C:\\, Program Files…) ?"""
-    c = err.__cause__ if isinstance(err, InstallError) else err
-    return isinstance(c, PermissionError) or getattr(c, "winerror", None) == 5
-
-
-def elevated_script(exe, new_exe, pid, launch=True):
-    """Petit script lancé avec les droits administrateur : attend la fermeture de Station Live, copie la nouvelle
-    version à sa place, relance Station Live sans droits administrateur (par l'explorateur) et s'efface."""
-    return "\r\n".join([
-        "@echo off",
-        ":wait",
-        f'tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)',
-        "set n=0",
-        ":copy",
-        f'copy /Y "{new_exe}" "{exe}" >nul && goto ok',
-        "set /a n+=1",
-        "if %n% GEQ 20 goto end",
-        "ping -n 2 127.0.0.1 >nul",
-        "goto copy",
-        ":ok",
-        f'del "{new_exe}" >nul 2>&1',
-        f'start "" explorer.exe "{exe}"' if launch else "rem",
-        ":end",
-        '(goto) 2>nul & del "%~f0"',
-        ""])
-
-
-def install_elevated(new_exe):
-    """2.69 (dossier protégé, ex. Station Live dans C:\\) : remplacement fait par un script lancé avec les droits
-    administrateur (Windows demande « Voulez-vous autoriser… »). -> True si accepté : l'appelant se ferme."""
-    if not (WIN and frozen()):
-        return False
-    import ctypes
-    exe = os.path.abspath(sys.executable)
-    bat = os.path.join(work_dir(), "StationLive_update.cmd")
-    with open(bat, "w", encoding="mbcs", errors="replace") as f:
-        f.write(elevated_script(exe, os.path.abspath(new_exe), os.getpid()))
-    r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", f'/c "{bat}"', work_dir(), 0)
-    return int(r) > 32                       # <= 32 : refusé (Non) ou impossible
-
-
-def refresh_icon(path):
-    """Prévient l'explorateur Windows que le fichier a changé (nouvelle icône)."""
-    if not sys.platform.startswith("win"):
-        return
-    try:
-        import ctypes
-        SHCNE_UPDATEITEM, SHCNE_ASSOCCHANGED, SHCNF_PATHW, SHCNF_IDLIST = 0x2000, 0x08000000, 0x0005, 0
-        ctypes.windll.shell32.SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, ctypes.c_wchar_p(path), None)
-        ctypes.windll.shell32.SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None)
-    except Exception:
-        pass
-
-
 def cleanup():
-    """Au démarrage : efface l'ancien exe laissé par une mise à jour."""
-    if not frozen():
-        return
-    exe = os.path.abspath(sys.executable)
-    folder = os.path.dirname(exe)
-    try:
-        if os.path.exists(exe + ".old"):
-            os.remove(exe + ".old")
-            refresh_icon(exe)                 # l'explorateur affiche la nouvelle icône
-    except OSError:
-        pass
-    for n in os.listdir(folder):
-        if n.startswith("StationLive_F4GOP") and (n.endswith(".old") or n.endswith(".part")):
-            try:
-                os.remove(os.path.join(folder, n))
-            except OSError:
-                pass
+    """Au démarrage : efface les fichiers de la dernière mise à jour.
+    -> « ok », « echec » ou None (pas de mise à jour récente)."""
+    work = os.path.join(tempfile.gettempdir(), "StationLive_F4GOP_update")
+    if not os.path.isdir(work):
+        return None
+    res = None
+    for f, r in (("update_ok.txt", "ok"), ("update_failed.txt", "echec")):
+        if os.path.exists(os.path.join(work, f)):
+            res = r
+    shutil.rmtree(work, ignore_errors=True)
+    return res

@@ -21,9 +21,9 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 
 ## 2. Installation et mises à jour
 
-1. Télécharge **StationLive_F4GOP.exe** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest). Il n'y a qu'un seul fichier, et Hamlib est intégré.
+1. Télécharge **StationLive_F4GOP_Windows.zip** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest), décompresse-le (par exemple dans Documents), puis lance **StationLive_F4GOP.exe** dans le dossier StationLive_F4GOP. Hamlib est intégré. Garde le dossier en entier, avec `_internal`.
 2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
-3. **Mises à jour automatiques** : au démarrage, Station Live propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, remplace et relance). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
+3. **Mises à jour automatiques** : au démarrage, Station Live propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
 Depuis les sources : `pip install -r requirements.txt`, puis `python station_live.py`. Pour fabriquer l'exe soi-même : `build_exe.bat`.
 

@@ -7,10 +7,25 @@ import time
 
 import numpy as np
 
-try:
-    import sounddevice as sd
-except Exception:  # PortAudio absent : le programme tourne, en silence
-    sd = None
+def _import_sounddevice():
+    """Comme TxPix : sous Windows, sounddevice prendrait d'abord un « portaudio.dll » laisse dans le PATH
+    par un autre programme radio. On l'en empeche : il utilise le PortAudio fourni avec Station Live
+    (fabrique sans WDM-KS, cause de plantages avec certains pilotes, ex. FlexRadio DAX)."""
+    import ctypes.util as cu
+    import sys
+    fl = cu.find_library
+    if sys.platform == "win32":
+        cu.find_library = lambda name: None if "portaudio" in str(name).lower() else fl(name)
+    try:
+        import sounddevice
+        return sounddevice
+    except Exception:  # PortAudio absent : le programme tourne, en silence
+        return None
+    finally:
+        cu.find_library = fl
+
+
+sd = _import_sounddevice()
 
 # PortAudio ne supporte pas deux operations en meme temps (ouverture / fermeture / liste) :
 # toutes passent par ce verrou, une a la fois.

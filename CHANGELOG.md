@@ -2,9 +2,10 @@
 
 ## Version 0.2.0 — première version publique, mise à jour automatique (F4GOP)
 
-- **Publication sur GitHub** et **mise à jour automatique**, avec le même système qu'HFImage. Au démarrage, Station Live regarde s'il existe une nouvelle version, puis la propose dans un bandeau (Nouveautés, Mettre à jour, Ignorer cette version, Plus tard). La mise à jour se télécharge, son empreinte SHA-256 est vérifiée, puis elle remplace le programme et le relance. **Jamais pendant un direct** : la mise à jour attend la fin.
+- **Publication sur GitHub** et **mise à jour automatique**, avec le même système que TxPix. Au démarrage, Station Live regarde s'il existe une nouvelle version, puis la propose dans un bandeau (Nouveautés, Mettre à jour, Ignorer cette version, Plus tard). La mise à jour se télécharge, son empreinte SHA-256 est vérifiée, puis un petit script attend la fermeture de Station Live, remplace le dossier du programme et le relance. **Jamais pendant un direct** : la mise à jour attend la fin.
 - Réglages → Station : case « Vérifier les mises à jour au démarrage » et bouton « Vérifier maintenant ».
-- Un seul fichier **StationLive_F4GOP.exe**, avec **Hamlib 4.7.2** (rigctld) intégré.
+- **Programme Windows comme TxPix** : le dossier StationLive_F4GOP (StationLive_F4GOP.exe et _internal) est publié dans **StationLive_F4GOP_Windows.zip**. Il démarre vite, et **Hamlib 4.7.2** (rigctld) est intégré.
+- **PortAudio sans WDM-KS**, comme TxPix, pour éviter un plantage au démarrage avec certains pilotes audio (FlexRadio DAX). Un autre `portaudio.dll` laissé dans le PATH par un autre programme est ignoré.
 - Autotest et essais (postes de toutes marques, mise à jour) avant chaque publication.
 
 ## Version 0.1.17 — tous les postes Hamlib, comme TxPix

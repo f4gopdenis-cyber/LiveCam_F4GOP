@@ -1,12 +1,29 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Station Live F4GOP : un seul fichier StationLive_F4GOP.exe (comme HFImage).
-# Hamlib (rigctld + ses DLL) est integre s'il a ete place dans le dossier hamlib_bin
-# (fait automatiquement par build_exe.bat et par la fabrication sur GitHub).
+# Station Live F4GOP : programme « en dossier », comme TxPix (demarrage rapide) :
+#   dist/StationLive_F4GOP/StationLive_F4GOP.exe + dist/StationLive_F4GOP/_internal/
+# Publie dans StationLive_F4GOP_Windows.zip. Hamlib (rigctld + DLL) integre s'il est dans hamlib_bin.
 import glob, os
-hamlib = [(f, "hamlib") for f in glob.glob(os.path.join("hamlib_bin", "*")) if os.path.isfile(f)]
+from PyInstaller.utils.hooks import collect_data_files
 
-a = Analysis(["station_live.py"], pathex=["."], binaries=hamlib, datas=[],
-             hiddenimports=["certifi"], excludes=["tkinter"], noarchive=False)
+hamlib = [(f, "hamlib") for f in glob.glob(os.path.join("hamlib_bin", "*")) if os.path.isfile(f)]
+datas = collect_data_files("certifi") + [("CHANGELOG.md", "."), ("README.md", "."), ("THIRD_PARTY.md", "."),
+                                         ("LICENSE", ".")]
+
+a = Analysis(["station_live.py"], pathex=["."], binaries=hamlib, datas=datas,
+             hiddenimports=["certifi", "serial.tools.list_ports"],
+             excludes=["tkinter", "scipy", "matplotlib", "pandas", "IPython", "pytest"])
+
+
+def _keep(entry):
+    name = entry[0].replace("\\", "/")
+    if "portaudio-binaries" in name and not name.endswith("libportaudio64bit.dll"):
+        return False                      # ARM, 32 bits et ASIO inutiles (comme TxPix)
+    return True
+
+
+a.binaries = [b for b in a.binaries if _keep(b)]
+a.datas = [d for d in a.datas if _keep(d)]
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="StationLive_F4GOP", debug=False, strip=False,
-          upx=False, console=False, disable_windowed_traceback=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="StationLive_F4GOP",
+          console=bool(os.environ.get("STATIONLIVE_CONSOLE")), strip=False, upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="StationLive_F4GOP")

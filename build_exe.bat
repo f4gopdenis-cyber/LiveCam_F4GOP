@@ -24,6 +24,6 @@ if not exist hamlib_bin mkdir hamlib_bin
 
 python -m PyInstaller --noconfirm StationLive.spec
 echo.
-echo Termine : dist\StationLive_F4GOP.exe
+echo Termine : dist\StationLive_F4GOP\StationLive_F4GOP.exe (dossier a garder en entier)
 echo (FFmpeg n'est pas integre : installez-le avec  winget install Gyan.FFmpeg)
 pause

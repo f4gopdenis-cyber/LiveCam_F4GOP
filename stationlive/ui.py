@@ -348,7 +348,13 @@ class MainWindow(QMainWindow):
         self.t_info.start(250)
         # mise a jour automatique (meme systeme qu'HFImage)
         try:
-            updater.cleanup()
+            res = updater.cleanup()          # resultat de la derniere mise a jour (comme TxPix)
+            if res == "ok":
+                self.journal.write("Mise à jour installée : Station Live %s" % VERSION)
+            elif res == "echec":
+                QTimer.singleShot(1500, lambda: QMessageBox.warning(
+                    self, APP_NAME, "La dernière mise à jour n'a pas pu remplacer tous les fichiers.\n"
+                    "Téléchargez la version complète sur la page GitHub :\n%s" % updater.PAGE_URL))
         except Exception:
             pass
         if cfg.get("check_updates", True):
@@ -579,17 +585,22 @@ class MainWindow(QMainWindow):
             import webbrowser
             webbrowser.open(info.get("page") or updater.PAGE_URL)
             return
+        if not updater.can_write_app():
+            QMessageBox.warning(self, APP_NAME, "Le dossier du programme est protégé en écriture "
+                                "(par exemple dans Program Files) : la mise à jour ne peut pas s'y installer.\n\n"
+                                "Placez le dossier StationLive_F4GOP dans Documents, ou téléchargez la "
+                                "nouvelle version sur :\n%s" % (info.get("page") or updater.PAGE_URL))
+            return
         from PySide6.QtWidgets import QProgressDialog
-        dlg = QProgressDialog("Téléchargement de Station Live %s..." % info["version"], "Annuler", 0, 100, self)
+        dlg = QProgressDialog("Téléchargement de Station Live %s..." % info["version"], None, 0, 100, self)
         dlg.setWindowTitle(APP_NAME)
         dlg.setMinimumDuration(0)
         stop = threading.Event()
-        dlg.canceled.connect(stop.set)
         state = {"frac": 0.0, "done": None}
 
         def work():
             try:
-                state["done"] = ("ok", updater.download(info, lambda f: state.__setitem__("frac", f), stop))
+                state["done"] = ("ok", updater.download(info, lambda f: state.__setitem__("frac", f)))
             except Exception as e:
                 state["done"] = ("err", e)
         threading.Thread(target=work, daemon=True).start()
@@ -608,18 +619,14 @@ class MainWindow(QMainWindow):
             self._install_update(val)
         poll()
 
-    def _install_update(self, path):
+    def _install_update(self, folder):
+        """Comme TxPix : un petit script attend la fermeture, recopie le nouveau dossier et relance."""
         save_config(self.cfg)
         try:
-            started = updater.install(path)
-        except updater.InstallError as e:
-            if updater.access_denied(e) and updater.install_elevated(e.path):
-                started = True
-            else:
-                QMessageBox.warning(self, APP_NAME, "La nouvelle version est téléchargée mais n'a pas pu remplacer "
-                                    "le programme :\n%s\n\nVous pouvez la copier à la main depuis :\n%s"
-                                    % (e, e.path))
-                return
+            started = updater.install(folder)
+        except Exception as e:
+            QMessageBox.warning(self, APP_NAME, "Mise à jour impossible :\n%s" % e)
+            return
         if started:
             self.journal.write("Mise à jour installée : redémarrage")
             if self.station:
