@@ -1,9 +1,17 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.3.1 — écran pause de la station, redémarrage après mise à jour (F4GOP)
+
+- **Écran Pause à l'indicatif de la station** : par défaut, il affiche l'indicatif enregistré dans Réglages → Station, en grand avec sa couleur, puis le locator et « Je reviens dans quelques minutes ». Le logo F4GOP n'est plus mis par défaut.
+- **Logo de la station** au choix pour l'écran Pause (Réglages → Météo et images). Une image entière peut toujours le remplacer.
+- **Tout reste visible** : l'écran Pause se place dans la place libre au-dessus du bandeau des postes et à côté de la météo, sans rien cacher.
+- Image fixe dans le direct : plus d'image par défaut, chacun choisit la sienne.
+- **Redémarrage automatique après une mise à jour** : une petite fenêtre montre où en est la mise à jour, LiveCam est fermé de force s'il traîne, et son redémarrage est vérifié, avec de nouveaux essais si besoin. Chaque étape est notée dans maj.log, dans le dossier des réglages.
+
 ## Version 0.3.0 — LiveCam F4GOP : nouveau nom et logo (F4GOP)
 
 - **Nouveau nom : LiveCam F4GOP.** Le programme s'appelle maintenant LiveCam_F4GOP.exe, dans le dossier LiveCam_F4GOP, publié dans **LiveCam_F4GOP_Windows.zip**.
-- **Logo F4GOP** : icône de l'exe et de la fenêtre, et image fixe par défaut dans le direct (en haut à droite, déplaçable à la souris, molette pour la taille, bouton « Image » pour l'afficher ou le cacher). Une autre image peut toujours être choisie dans Réglages → Météo et images.
+- **Logo** : icône de l'exe et de la fenêtre.
 - **Nouvel écran Pause** : le logo en grand sur fond bleu, « Je reviens dans quelques minutes » et « 73 et merci de votre patience ».
 - **Vos réglages sont repris** automatiquement depuis Station Live F4GOP (postes, caméras, son, couleurs, Twitch).
 - Passage depuis la 0.2.0 : la mise à jour se fait par le bandeau comme d'habitude. Le dossier et le raccourci existants continuent de fonctionner.

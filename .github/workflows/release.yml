@@ -113,6 +113,32 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\selftest.txt"
           if (-not (Select-String -Path "$env:RUNNER_TEMP\selftest.txt" -Pattern "RÉSULTAT : OK" -Quiet)) { throw "autotest en échec" }
 
+      - name: Essai de la mise à jour sous Windows (copie et redémarrage)
+        if: steps.ver.outputs.exists == 'no'
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP "app (x86)\LiveCam_F4GOP"
+          New-Item -ItemType Directory -Force (Split-Path $app) | Out-Null
+          Copy-Item dist\LiveCam_F4GOP $app -Recurse
+          Set-Content (Join-Path $app "_internal\ancien.txt") "a effacer"
+          $d = Start-Process ping -ArgumentList "-n","4","127.0.0.1" -PassThru -WindowStyle Hidden
+          python -c "import sys; from stationlive import updater; updater.install(sys.argv[1], pid=int(sys.argv[2]), app=sys.argv[3])" "$PWD\dist\LiveCam_F4GOP" $d.Id $app
+          $log = Join-Path $env:APPDATA "LiveCamF4GOP\maj.log"
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep 2
+            if ((Test-Path $log) -and (Select-String -Path $log -Pattern "redemarre" -Quiet)) { $ok = $true; break }
+          }
+          if (Test-Path $log) { Get-Content $log }
+          $p = Get-Process LiveCam_F4GOP -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" }
+          $p | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not $ok -or -not $p) { throw "LiveCam n'a pas redemarre apres la mise a jour" }
+          if (Test-Path (Join-Path $app "_internal\ancien.txt")) { throw "_internal pas remplace" }
+          if (Select-String -Path $log -Pattern "ECHEC|n'a pas" -Quiet) { throw "mise a jour en echec" }
+          echo "Mise a jour sous Windows : copie et redemarrage OK"
+
       - name: Archive
         if: steps.ver.outputs.exists == 'no'
         working-directory: dist

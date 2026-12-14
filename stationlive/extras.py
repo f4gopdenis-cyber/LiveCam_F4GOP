@@ -51,11 +51,6 @@ LOGO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "
 ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "livecam.ico")
 
 
-def logo_path(path):
-    """Image fixe choisie, ou le logo LiveCam F4GOP fourni avec le programme."""
-    return path if path and os.path.isfile(path) else LOGO_PATH
-
-
 def load_qimage(path):
     if not path or not os.path.isfile(path):
         return None
@@ -250,48 +245,79 @@ def qimage_to_bgr(img):
     return np.ascontiguousarray(arr[:, :, ::-1])
 
 
-def pause_frame(path, callsign, W, H, call_color=None):
-    """Ecran de pause : l'image choisie en plein ecran, ou un ecran simple 'Je reviens'."""
+def _fit_font(p, text, px, max_w, bold):
+    """Police la plus grande possible (au plus px) pour que le texte tienne dans max_w."""
+    px = max(8.0, px)
+    while px > 8:
+        f = _font(px, bold)
+        p.setFont(f)
+        if p.fontMetrics().horizontalAdvance(text) <= max_w:
+            return f
+        px *= 0.92
+    return _font(8, bold)
+
+
+def pause_frame(path, callsign, W, H, call_color=None, logo=None, locator="", area=None):
+    """Ecran de pause, entierement dans la zone libre area = (haut, bas) (au-dessus du bandeau des
+    postes et hors de la meteo) :
+    - path : image choisie, affichee en entier dans la zone ;
+    - sinon le logo de la station (logo) ou son indicatif en grand, avec « Je reviens dans quelques minutes »."""
+    y0, y1 = area or (0, H)
+    y0, y1 = max(0, int(y0)), min(H, int(y1))
+    if y1 - y0 < H * 0.2:
+        y0, y1 = 0, H
+    Z = y1 - y0
     out = QImage(W, H, QImage.Format_RGB888)
-    out.fill(QColor(14, 20, 30))
     p = QPainter(out)
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.TextAntialiasing)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
+    g = QRadialGradient(QPointF(W / 2, y0 + Z * 0.4), W * 0.65)
+    g.setColorAt(0, QColor(20, 60, 140))
+    g.setColorAt(0.55, QColor(8, 22, 58))
+    g.setColorAt(1, QColor(3, 8, 22))
+    p.fillRect(0, 0, W, H, g)
     img = load_qimage(path)
     if img is not None:
-        sc = img.scaled(W, H, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        p.drawImage((W - sc.width()) // 2, (H - sc.height()) // 2, sc)
+        m = int(Z * 0.03)
+        sc = img.scaled(W - 2 * m, Z - 2 * m, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        p.drawImage((W - sc.width()) // 2, y0 + (Z - sc.height()) // 2, sc)
     else:
-        # ecran LiveCam : le logo en grand sur fond bleu, avec un halo
-        g = QRadialGradient(QPointF(W / 2, H * 0.42), W * 0.65)
-        g.setColorAt(0, QColor(20, 60, 140))
-        g.setColorAt(0.55, QColor(8, 22, 58))
-        g.setColorAt(1, QColor(3, 8, 22))
-        p.fillRect(0, 0, W, H, g)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
-        logo = load_qimage(LOGO_PATH)
-        cx, cy, d = W / 2, H * 0.36, int(H * 0.6)
-        p.setPen(Qt.NoPen)
-        for r, a in ((d * 0.62, 40), (d * 0.57, 70)):
+        mw = W * 0.9
+        title, sub = "Je reviens dans quelques minutes", "73 et merci de votre patience"
+        lg = load_qimage(logo)
+        # hauteurs : image (logo ou indicatif), titre, sous-titre, marges
+        h_title, h_sub = Z * 0.11, Z * 0.07
+        h_pic = Z - h_title - h_sub - Z * 0.14
+        y = y0 + Z * 0.05
+        if lg is not None:
+            sc = lg.scaled(int(mw), int(h_pic), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            cx, cy = W / 2, y + h_pic / 2
+            r = max(sc.width(), sc.height()) * 0.58
+            p.setPen(Qt.NoPen)
             gl = QRadialGradient(QPointF(cx, cy), r)
-            gl.setColorAt(0.8, QColor(60, 150, 255, a))
+            gl.setColorAt(0.75, QColor(60, 150, 255, 70))
             gl.setColorAt(1, QColor(60, 150, 255, 0))
             p.setBrush(gl)
             p.drawEllipse(QPointF(cx, cy), r, r)
-        if logo is not None:
-            sc = logo.scaled(d, d, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             p.drawImage(int(cx - sc.width() / 2), int(cy - sc.height() / 2), sc)
         else:
+            h_call = h_pic * (0.72 if locator else 1.0)
             p.setPen(call_color or QColor(61, 220, 151))
-            p.setFont(_font(110 * H / 1080, True))
-            p.drawText(QRectF(0, H * 0.22, W, H * 0.2), Qt.AlignCenter, callsign)
-        s = H / 720
+            _fit_font(p, callsign, h_call * 0.8, mw, True)
+            p.drawText(QRectF(0, y, W, h_call), Qt.AlignCenter, callsign)
+            if locator:
+                p.setPen(QColor(150, 160, 175))
+                _fit_font(p, locator, (h_pic - h_call) * 0.6, mw, True)
+                p.drawText(QRectF(0, y + h_call, W, h_pic - h_call), Qt.AlignCenter, locator)
+        y += h_pic + Z * 0.04
         p.setPen(QColor(255, 255, 255))
-        p.setFont(_font(46 * s, True))
-        p.drawText(QRectF(0, H * 0.72, W, H * 0.09), Qt.AlignCenter, "Je reviens dans quelques minutes")
+        _fit_font(p, title, h_title * 0.78, mw, True)
+        p.drawText(QRectF(0, y, W, h_title), Qt.AlignCenter, title)
+        y += h_title + Z * 0.01
         p.setPen(QColor(255, 205, 60))
-        p.setFont(_font(28 * s))
-        p.drawText(QRectF(0, H * 0.82, W, H * 0.06), Qt.AlignCenter, "73 et merci de votre patience")
+        _fit_font(p, sub, h_sub * 0.75, mw, False)
+        p.drawText(QRectF(0, y, W, h_sub), Qt.AlignCenter, sub)
     p.end()
     arr = np.frombuffer(out.constBits(), np.uint8).reshape(H, out.bytesPerLine())[:, :W * 3].reshape(H, W, 3)
     return np.ascontiguousarray(arr[:, :, ::-1])      # RGB -> BGR

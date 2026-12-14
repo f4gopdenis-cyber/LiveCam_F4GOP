@@ -110,7 +110,8 @@ def selftest(path):
         img = extras.load_qimage(extras.LOGO_PATH)
         if img is None or not os.path.isfile(extras.ICON_PATH):
             raise RuntimeError("logo ou icone absents")
-        frame = extras.pause_frame("", "F4GOP", 1280, 720)
+        frame = extras.pause_frame("", "F4GOP", 1280, 720, None, extras.LOGO_PATH, "IN98QR", (0, 570))
+        extras.pause_frame("", "F4GOP", 1280, 720, None, "", "IN98QR", (0, 570))
         return "(logo %dx%d, ecran pause %dx%d)" % (img.width(), img.height(), frame.shape[1], frame.shape[0])
 
     check("Logo LiveCam et ecran pause", t_logo)
@@ -154,7 +155,13 @@ def main():
             win.station.stop()
             app.quit()
         QTimer.singleShot(5000, shot)
-    sys.exit(app.exec())
+    code = app.exec()
+    # filet de securite : si une camera ou un fil bloque la fermeture, le programme se termine
+    # quand meme (sinon la mise a jour attendrait et LiveCam ne redemarrerait pas)
+    t = threading.Timer(5.0, lambda: os._exit(code))
+    t.daemon = True
+    t.start()
+    sys.exit(code)
 
 
 if __name__ == "__main__":

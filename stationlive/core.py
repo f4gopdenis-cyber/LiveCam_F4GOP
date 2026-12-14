@@ -350,8 +350,8 @@ class Compositor(threading.Thread):
         hits = {}
         if self.weather_p:
             hits["weather"] = self.weather_p
-        if logo.get("enabled"):
-            lp = extras.image_patch(self._qimage(extras.logo_path(logo.get("path"))), logo.get("corner", "bas-droite"),
+        if logo.get("enabled") and logo.get("path"):
+            lp = extras.image_patch(self._qimage(logo["path"]), logo.get("corner", "bas-droite"),
                                     int(logo.get("size", 15)), int(logo.get("opacity", 100)), W, H, band, s,
                                     frame=False, pos=logo.get("pos"))
             out.append(lp)
@@ -396,16 +396,33 @@ class Compositor(threading.Thread):
         self.last_full = cur
         return out
 
+    def _pause_area(self):
+        """Zone libre pour l'ecran de pause : au-dessus du bandeau, et sans la meteo."""
+        H = self.st.H
+        band = self.patches[0].src.shape[0] if self.patches else 0
+        top, bot = 0, H - band
+        wp = getattr(self, "weather_p", None)
+        if wp is not None:
+            wy, wh = wp.y, wp.src.shape[0]
+            if wy < bot and wy + wh > top:
+                m = int(H * 0.015)
+                above, below = (top, wy - m), (wy + wh + m, bot)
+                top, bot = max(above, below, key=lambda z: z[1] - z[0])
+        return top, bot
+
     def _pause(self):
         """Image plein ecran de la pause (calculee une fois)."""
-        pz = self.st.cfg.get("images", {}).get("pause", {})
+        cfg = self.st.cfg
+        pz = cfg.get("images", {}).get("pause", {})
         from .theme import band_color
-        call_col = band_color(self.st.cfg.get("appearance", {}), "call_color")
-        key = (pz.get("path"), self.st.cfg.get("callsign"), self.st.W, self.st.H,
-               call_col.name() if call_col else None)
+        call_col = band_color(cfg.get("appearance", {}), "call_color")
+        area = self._pause_area()
+        key = (pz.get("path"), pz.get("logo"), cfg.get("callsign"), cfg.get("locator"), self.st.W, self.st.H,
+               call_col.name() if call_col else None, area)
         if self.pause_cache[0] != key:
-            self.pause_cache = (key, extras.pause_frame(pz.get("path"), self.st.cfg.get("callsign", ""),
-                                                        self.st.W, self.st.H, call_col))
+            self.pause_cache = (key, extras.pause_frame(pz.get("path"), cfg.get("callsign", ""),
+                                                        self.st.W, self.st.H, call_col, pz.get("logo"),
+                                                        cfg.get("locator", ""), area))
         return self.pause_cache[1].copy()
 
     def compose(self):

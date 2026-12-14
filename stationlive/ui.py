@@ -442,6 +442,9 @@ class MainWindow(QMainWindow):
 
     def toggle_extra(self, key, on):
         c = self._extra_cfg(key)
+        if on and key == "logo" and not c.get("path"):
+            QMessageBox.information(self, APP_NAME, "Choisissez d'abord l'image dans Réglages > Météo et images.")
+            on = False
         if on and key == "slideshow" and not c.get("folder"):
             QMessageBox.information(self, APP_NAME, "Choisissez d'abord le dossier dans Réglages > Météo et images.")
             on = False
@@ -1224,7 +1227,6 @@ class SettingsDialog(QDialog):
         f = QFormLayout(g)
         lg = ic["logo"]
         self.l_path = QLineEdit(lg.get("path", ""))
-        self.l_path.setPlaceholderText("vide = logo LiveCam F4GOP")
         f.addRow("Image", file_row(self.l_path))
         self.l_corner = corner_combo(lg.get("corner", "bas-droite"))
         f.addRow("Emplacement", self.l_corner)
@@ -1249,9 +1251,12 @@ class SettingsDialog(QDialog):
 
         g = QGroupBox("Écran de pause")
         f = QFormLayout(g)
+        self.p_logo = QLineEdit(ic["pause"].get("logo", ""))
+        self.p_logo.setPlaceholderText("vide = l'indicatif de la station en grand")
+        f.addRow("Logo de la station", file_row(self.p_logo))
         self.p_path = QLineEdit(ic["pause"].get("path", ""))
-        self.p_path.setPlaceholderText("vide = écran « Je reviens dans quelques minutes »")
-        f.addRow("Image", file_row(self.p_path))
+        self.p_path.setPlaceholderText("vide = logo ou indicatif + « Je reviens... »")
+        f.addRow("ou image entière", file_row(self.p_path))
         col2.addWidget(g)
         tip = QLabel("Les boutons Météo, Image, Diapo et Pause de la fenêtre principale\n"
                      "affichent ou retirent chaque élément, même pendant le direct.")
@@ -1520,6 +1525,7 @@ class SettingsDialog(QDialog):
         ic["slideshow"].update({"folder": self.s_folder.text().strip(), "interval": self.s_interval.value(),
                                 "corner": self.s_corner.currentData(), "size": self.s_size.value()})
         ic["pause"]["path"] = self.p_path.text().strip()
+        ic["pause"]["logo"] = self.p_logo.text().strip()
         super().accept()
 
 

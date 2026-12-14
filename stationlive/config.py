@@ -6,7 +6,7 @@ import os
 import sys
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -59,10 +59,10 @@ DEFAULT_CONFIG = {
         "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
     },
     "images": {
-        "logo": {"enabled": True, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
+        "logo": {"enabled": False, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
-        "pause": {"active": False, "path": ""},
+        "pause": {"active": False, "path": "", "logo": ""},
     },
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
@@ -126,7 +126,7 @@ def _merge(base, saved):
 
 
 def load_config():
-    migrated = _migrate_old_name()
+    _migrate_old_name()
     cfg = copy.deepcopy(DEFAULT_CONFIG)
     saved = {}
     try:
@@ -147,8 +147,8 @@ def load_config():
     if cfg.get("scene") not in [k for k, _ in SCENES]:     # ancienne scene retiree
         cfg["scene"] = "camera"
     lg = cfg["images"]["logo"]
-    if migrated and not lg.get("path"):     # passage a LiveCam : le nouveau logo s'affiche dans le direct
-        lg.update(enabled=True, corner="haut-droite", pos=None, size=16)
+    if not lg.get("path"):                 # 0.3.0 : plus de logo par defaut, il faut choisir son image
+        lg["enabled"] = False
     return cfg
 
 

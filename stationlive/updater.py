@@ -268,20 +268,43 @@ def extract(archive, out):
 
 
 WIN_SCRIPT = r"""@echo off
-rem LiveCam F4GOP : mise a jour (attend la fermeture de LiveCam, recopie, relance)
+rem LiveCam F4GOP : mise a jour (attend la fermeture de LiveCam, recopie, relance et verifie)
+title Mise a jour de LiveCam F4GOP
+mode con: cols=70 lines=12
+color 1F
 set "PID=%~1"
 set "NEW=%~2"
 set "APP=%~3"
 set "WORK=%~4"
 set "RUN=%~5"
+set "LOG=%~6"
 if "%RUN%"=="" set "RUN=LiveCam_F4GOP.exe"
+if "%LOG%"=="" set "LOG=%WORK%\maj.log"
+echo %date% %time% debut de la mise a jour (pid %PID%, %APP%\%RUN%)> "%LOG%"
+echo.
+echo   Mise a jour de LiveCam F4GOP en cours...
+echo   Ne fermez pas cette fenetre, LiveCam va redemarrer tout seul.
+echo.
+echo   1/3  Fermeture de LiveCam...
+set /a N=0
 :wait
 tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
-if not errorlevel 1 (
-  ping -n 2 127.0.0.1 >nul
-  goto wait
-)
+if errorlevel 1 goto closed
+set /a N+=1
+if %N% GEQ 30 goto force
 ping -n 2 127.0.0.1 >nul
+goto wait
+:force
+rem pas de parentheses ici : un chemin comme "Program Files (x86)" casserait le bloc
+echo %time% LiveCam ne se ferme pas : arret force>> "%LOG%"
+taskkill /F /PID %PID% >nul 2>&1
+ping -n 3 127.0.0.1 >nul
+:closed
+echo %time% LiveCam ferme>> "%LOG%"
+rem rigctld lance par LiveCam (dans son dossier) : il bloquerait la copie
+powershell -NoProfile -Command "Get-Process rigctld -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%APP%\*' } | Stop-Process -Force" >nul 2>&1
+ping -n 2 127.0.0.1 >nul
+echo   2/3  Copie de la nouvelle version...
 if not exist "%NEW%\_internal\" goto flat
 robocopy "%NEW%\_internal" "%APP%\_internal" /MIR /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 goto fail
@@ -294,14 +317,45 @@ robocopy "%NEW%" "%APP%" /E /R:20 /W:1 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 goto fail
 :done
 echo ok> "%WORK%\update_ok.txt"
+echo %time% copie terminee>> "%LOG%"
 goto run
 :fail
 echo echec> "%WORK%\update_failed.txt"
+echo %time% ECHEC de la copie (code %errorlevel%)>> "%LOG%"
 :run
 rem ancien nom (Station Live F4GOP 0.2.0) : son exe reste a jour pour les raccourcis existants
 if /I not "%RUN%"=="LiveCam_F4GOP.exe" if exist "%APP%\LiveCam_F4GOP.exe" copy /Y "%APP%\LiveCam_F4GOP.exe" "%APP%\%RUN%" >nul
+echo   3/3  Redemarrage de LiveCam...
 set PYINSTALLER_RESET_ENVIRONMENT=1
-start "" "%APP%\%RUN%"
+set /a T=0
+:launch
+set /a T+=1
+echo %time% lancement %T% : %APP%\%RUN%>> "%LOG%"
+if not %T%==1 goto launch2
+start "" /D "%APP%" "%APP%\%RUN%"
+goto launched
+:launch2
+explorer.exe "%APP%\%RUN%"
+:launched
+set /a W=0
+:check
+ping -n 2 127.0.0.1 >nul
+tasklist /FI "IMAGENAME eq %RUN%" 2>nul | find /I "%RUN%" >nul
+if not errorlevel 1 goto started
+set /a W+=1
+if %W% LSS 20 goto check
+if %T% LSS 3 goto launch
+echo %time% LiveCam n'a pas redemarre>> "%LOG%"
+echo.
+echo   LiveCam n'a pas pu redemarrer tout seul.
+echo   Lancez-le vous-meme : %APP%\%RUN%
+pause
+exit /b
+:started
+echo %time% LiveCam redemarre>> "%LOG%"
+echo   LiveCam a redemarre. Cette fenetre va se fermer.
+ping -n 3 127.0.0.1 >nul
+exit /b
 """
 
 LINUX_SCRIPT = r"""#!/bin/sh
@@ -336,9 +390,14 @@ def install(new_folder, pid=None, app=None):
         script = os.path.join(work, "maj_livecam.bat")
         with open(script, "w", encoding="ascii", newline="\r\n") as f:
             f.write(WIN_SCRIPT)
-        flags = 0x08000000 | 0x00000200                    # sans fenêtre | nouveau groupe
+        flags = 0x00000010 | 0x00000200                    # petite fenêtre visible | nouveau groupe
         run = os.path.basename(sys.executable) if frozen() else EXE
-        subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work, run], env=env,
+        try:
+            from .config import config_path
+            log = os.path.join(os.path.dirname(config_path()), "maj.log")
+        except Exception:
+            log = os.path.join(work, "maj.log")
+        subprocess.Popen(["cmd", "/c", script, pid, new_folder, app, work, run, log], env=env,
                          cwd=work, close_fds=True, creationflags=flags)
     else:
         script = os.path.join(work, "maj_livecam.sh")
