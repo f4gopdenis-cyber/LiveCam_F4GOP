@@ -333,16 +333,30 @@ jobs:
           $b = Get-ChildItem hl\x -Recurse -Filter rigctld.exe | Select-Object -First 1
           New-Item -ItemType Directory -Force hamlib_bin | Out-Null
           Copy-Item (Join-Path $b.DirectoryName '*') hamlib_bin -Recurse -Force
-          # FFmpeg de BtbN (compile pour Windows 7 et plus), branche stable la plus recente, avec libx264
-          gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-n*-latest-win64-gpl-[0-9]*.zip" -D ff
-          $z = Get-ChildItem ff\*.zip | Where-Object { $_.Name -notmatch "shared" } |
-               Sort-Object { [version](($_.Name -replace '^ffmpeg-n([0-9.]+)-.*$', '$1') + ".0") } -Descending |
-               Select-Object -First 1
-          if (-not $z) { throw "FFmpeg BtbN introuvable" }
-          echo "FFmpeg : $($z.Name)"
-          Expand-Archive -Force $z.FullName ff\x
-          New-Item -ItemType Directory -Force ffmpeg_bin | Out-Null
-          Copy-Item (Get-ChildItem ff\x -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg_bin\
+          # FFmpeg compatible Windows 7 : les versions recentes appellent des fonctions de Windows 8+.
+          # On essaie des versions « essentials » de Gyan (avec libx264), de la plus recente a la plus
+          # ancienne, et on garde la premiere qui passe le controle Windows 7.
+          python -m pip install -q pefile
+          New-Item -ItemType File -Force vide.toc | Out-Null
+          $ok = $false
+          foreach ($v in "7.1.1", "7.1", "7.0.2", "7.0.1", "6.1.1", "6.1", "6.0") {
+            Remove-Item -Recurse -Force ff -ErrorAction SilentlyContinue
+            gh release download $v -R GyanD/codexffmpeg -p "ffmpeg-$v-essentials_build.zip" -D ff 2>$null
+            if (-not (Test-Path "ff\ffmpeg-$v-essentials_build.zip")) { echo "FFmpeg $v : introuvable"; continue }
+            Expand-Archive -Force "ff\ffmpeg-$v-essentials_build.zip" ff\x
+            $exe = (Get-ChildItem ff\x -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+            python .github\scripts\win7check.py vide.toc $exe
+            if ($LASTEXITCODE -eq 0) {
+              New-Item -ItemType Directory -Force ffmpeg_bin | Out-Null
+              Copy-Item $exe ffmpeg_bin\
+              echo "FFmpeg $v retenu (compatible Windows 7)"
+              $ok = $true
+              break
+            }
+            echo "FFmpeg $v : pas compatible Windows 7"
+          }
+          $global:LASTEXITCODE = 0
+          if (-not $ok) { throw "aucun FFmpeg compatible Windows 7 trouve" }
         env:
           GH_TOKEN: ${{ github.token }}
 
