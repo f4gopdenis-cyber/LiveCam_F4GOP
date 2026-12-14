@@ -26,6 +26,10 @@ from stationlive import qtcompat
 
 QT_API = qtcompat.install()          # PySide6 (Windows 10/11, Linux) ou PySide2 (Windows 7/8)
 
+from stationlive import i18n
+
+LANG = i18n.setup()                  # avant les autres modules : leurs textes sont traduits a l'import
+
 import argparse
 import faulthandler
 import sys
@@ -41,6 +45,22 @@ from stationlive.config import (APP_NAME, VERSION, config_path, crash_log_path, 
                                 log_exception)
 
 
+def _qt_translations(app):
+    """Boutons standard de Qt (OK, Annuler, Oui, Non...) dans la langue choisie."""
+    try:
+        from PySide6.QtCore import QLibraryInfo, QTranslator
+        try:
+            folder = QLibraryInfo.path(QLibraryInfo.TranslationsPath)
+        except AttributeError:                       # Qt 5
+            folder = QLibraryInfo.location(QLibraryInfo.TranslationsPath)
+        t = QTranslator(app)
+        if t.load("qtbase_" + i18n.current, folder):
+            app.installTranslator(t)
+            app._lc_translator = t                   # garder une reference
+    except Exception:
+        pass
+
+
 def install_crash_log(journal):
     """Toute erreur (meme un plantage de Windows sans message) est ecrite dans crash.log."""
     f = open(crash_log_path(), "a", encoding="utf-8")
@@ -51,7 +71,7 @@ def install_crash_log(journal):
     def hook(exc_type, exc, tb):
         text = "".join(traceback.format_exception(exc_type, exc, tb))
         log_exception(text)
-        journal.write("ERREUR : %s (détail dans crash.log)" % exc)
+        journal.write(i18n.tr("ERREUR : %s (détail dans crash.log)") % exc)
 
     sys.excepthook = hook
     threading.excepthook = lambda a: hook(a.exc_type, a.exc_value, a.exc_traceback)
@@ -164,13 +184,14 @@ def main():
         sys.exit(selftest(args.selftest))
 
     app = QApplication(sys.argv)
+    _qt_translations(app)
     app.setApplicationName(APP_NAME)
     from PySide6.QtGui import QIcon
     from stationlive.extras import ICON_PATH
     app.setWindowIcon(QIcon(ICON_PATH))
     cfg = load_config()
     journal = Journal()
-    journal.write("%s v%s - reglages : %s" % (APP_NAME, VERSION, config_path()))
+    journal.write(i18n.tr("%s v%s - réglages : %s") % (APP_NAME, VERSION, config_path()))
     crash_file = install_crash_log(journal)   # garde le fichier ouvert pour faulthandler
     default_style = app.style().objectName()     # style de Windows, pour le theme "Systeme"
     from stationlive.theme import remember_system_look

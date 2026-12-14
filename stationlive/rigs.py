@@ -131,25 +131,25 @@ class RigPoller(threading.Thread):
         while not self.stop_event.is_set():
             try:
                 self.connect()
-                self.log("connecté (%s)" % self.where())
+                self.log(tr("connecté (%s)") % self.where())
                 last_error = None
                 silent = 0
                 while not self.stop_event.is_set():
                     if self.read_rig():
                         if silent >= 5 or not self.state.connected:
-                            self.log("poste en ligne")
+                            self.log(tr("poste en ligne"))
                         silent = 0
                         self.state.set_connected(True)
                     else:
                         silent += 1
                         if silent == 5:
-                            self.log("aucune réponse du poste (éteint ? mauvaise vitesse ? mauvaise adresse ?)")
+                            self.log(tr("aucune réponse du poste (éteint ? mauvaise vitesse ? mauvaise adresse ?)"))
                             self.state.set_connected(False)
                     self.stop_event.wait(self.poll)
             except Exception as e:
                 self.state.set_connected(False)
                 if str(e) != last_error:
-                    self.log("%s indisponible (%s) - nouvel essai toutes les 3 s" % (self.where(), e))
+                    self.log(tr("%s indisponible (%s) - nouvel essai toutes les 3 s") % (self.where(), e))
                     last_error = str(e)
             finally:
                 try:
@@ -163,7 +163,7 @@ class RigPoller(threading.Thread):
 class SerialPoller(RigPoller):
     def connect(self):
         if cat.serial is None:
-            raise RuntimeError("module pyserial absent")
+            raise RuntimeError(tr("module pyserial absent"))
         self.ser = cat.serial.Serial(self.cfg["port"], int(self.cfg["baud"]), timeout=0.1, write_timeout=1,
                                      rtscts=bool(self.cfg.get("rtscts")))
         self.buf = b""
@@ -261,7 +261,7 @@ def bcd_le(data):
 
 class CivPoller(SerialPoller):
     def where(self):
-        return "%s, adresse CI-V %02Xh" % (self.cfg["port"], self.addr())
+        return tr("%s, adresse CI-V %02Xh") % (self.cfg["port"], self.addr())
 
     def addr(self):
         a = self.cfg.get("civ")
@@ -369,6 +369,7 @@ import os
 import shutil
 import subprocess
 import sys
+from .i18n import tr
 
 _CHILDREN = []
 atexit.register(lambda: [p.kill() for p in _CHILDREN if p.poll() is None])
@@ -401,13 +402,13 @@ class HamlibAutoPoller(HamlibPoller):
     rigctld_path = ""          # chemin choisi dans les reglages (optionnel)
 
     def where(self):
-        return "Hamlib n° %s sur %s" % (self.info["hamlib"], self.cfg["port"])
+        return tr("Hamlib n° %s sur %s") % (self.info["hamlib"], self.cfg["port"])
 
     def connect(self):
         exe = find_rigctld(self.rigctld_path)
         if not exe:
-            raise RuntimeError("rigctld.exe (Hamlib) introuvable : relancez build_exe.bat, "
-                               "ou indiquez son chemin dans Réglages > Postes")
+            raise RuntimeError(tr("rigctld.exe (Hamlib) introuvable : relancez build_exe.bat, "
+                               "ou indiquez son chemin dans Réglages > Postes"))
         s = socket.socket()
         s.bind(("127.0.0.1", 0))
         self.host, self.tcp = "127.0.0.1", s.getsockname()[1]
@@ -423,13 +424,13 @@ class HamlibAutoPoller(HamlibPoller):
         while time.time() < deadline:
             if self.proc.poll() is not None:
                 err = self.proc.stderr.read().decode("utf-8", "replace").strip().splitlines()
-                raise RuntimeError("rigctld s'est arrêté : %s" % (err[-1] if err else "?"))
+                raise RuntimeError(tr("rigctld s'est arrêté : %s") % (err[-1] if err else "?"))
             try:
                 HamlibPoller.connect(self)
                 return
             except OSError:
                 time.sleep(0.2)
-        raise RuntimeError("rigctld ne répond pas")
+        raise RuntimeError(tr("rigctld ne répond pas"))
 
     def close(self):
         HamlibPoller.close(self)

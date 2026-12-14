@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 
 from . import netssl
+from .i18n import tr
 
 REPO = "f4gopdenis-cyber/LiveCam_F4GOP"
 LATEST_URL = os.environ.get("STATIONLIVE_UPDATE_URL") or "https://api.github.com/repos/%s/releases/latest" % REPO
@@ -37,7 +38,7 @@ ASSET_NAME = ("LiveCam_F4GOP_Win7.zip" if LEGACY else "LiveCam_F4GOP_Windows.zip
     else "LiveCam_F4GOP_Linux.tar.gz"
 ALLOWED = ("https://github.com/%s/releases/download/" % REPO,)
 UA = {"User-Agent": "LiveCam-F4GOP-updater", "Accept": "application/vnd.github+json"}
-RATE_LIMIT_MSG = "GitHub limite le nombre de vérifications : réessayez dans une heure."
+RATE_LIMIT_MSG = tr("GitHub limite le nombre de vérifications : réessayez dans une heure.")
 RETRY_WAITS = (5, 15)
 
 
@@ -86,7 +87,7 @@ def _check_once(timeout):
         return _check_api(timeout)
     except urllib.error.HTTPError as e:
         if e.code == 404 and not os.environ.get("STATIONLIVE_UPDATE_URL"):
-            raise RuntimeError("aucune version publiée pour l'instant") from e
+            raise RuntimeError(tr("aucune version publiée pour l'instant")) from e
         if os.environ.get("STATIONLIVE_UPDATE_URL"):
             raise
         try:
@@ -140,7 +141,7 @@ def check_page(timeout=10):
         final = r.geturl()
     m = re.search(r"/releases/tag/([^/?#]+)", final)
     if not m:
-        raise RuntimeError("page des versions GitHub illisible")
+        raise RuntimeError(tr("page des versions GitHub illisible"))
     tag = urllib.parse.unquote(m.group(1))
     v = parse_version(tag)
     info = {"version": ".".join(map(str, v)) if v else tag, "notes": "", "page": final,
@@ -204,14 +205,14 @@ def download(info, progress=lambda f: None):
             pass
     folder = os.path.join(out, TOP)
     if not os.path.isfile(os.path.join(folder, EXE)):
-        raise ValueError("archive sans le programme %s" % EXE)
+        raise ValueError(tr("archive sans le programme %s") % EXE)
     return folder
 
 
 def _download_once(info, progress):
     url = info.get("url") or ""
     if not os.environ.get("STATIONLIVE_UPDATE_URL") and not url.startswith(ALLOWED):
-        raise ValueError("adresse de téléchargement refusée : %s" % url)
+        raise ValueError(tr("adresse de téléchargement refusée : %s") % url)
     dest = os.path.join(work_dir(), ASSET_NAME)
     part = dest + ".part"
     h = hashlib.sha256()
@@ -230,10 +231,10 @@ def _download_once(info, progress):
                 progress(min(1.0, got / total))
     if info.get("size") and got != info["size"]:
         os.remove(part)
-        raise ValueError("fichier incomplet (%d octets au lieu de %d)" % (got, info["size"]))
+        raise ValueError(tr("fichier incomplet (%d octets au lieu de %d)") % (got, info["size"]))
     if info.get("sha256") and h.hexdigest() != info["sha256"]:
         os.remove(part)
-        raise ValueError("empreinte SHA-256 différente : fichier abîmé, mise à jour refusée")
+        raise ValueError(tr("empreinte SHA-256 différente : fichier abîmé, mise à jour refusée"))
     os.replace(part, dest)
     return dest
 
@@ -252,20 +253,20 @@ def extract(archive, out):
         with zipfile.ZipFile(archive) as z:
             for m in z.infolist():
                 if not _safe_name(m.filename):
-                    raise ValueError("archive refusée (%s)" % m.filename)
+                    raise ValueError(tr("archive refusée (%s)") % m.filename)
             z.extractall(out)
     else:
         import tarfile
         with tarfile.open(archive, "r:gz") as t:
             for m in t.getmembers():
                 if not _safe_name(m.name) or not (m.isfile() or m.isdir() or m.issym()):
-                    raise ValueError("archive refusée (%s)" % m.name)
+                    raise ValueError(tr("archive refusée (%s)") % m.name)
             try:
                 t.extractall(out, filter="data")      # liens vers l'extérieur refusés
             except TypeError:                         # Python trop ancien : liens vérifiés ci-dessus
                 for m in t.getmembers():
                     if m.issym() and (m.linkname.startswith("/") or ".." in m.linkname.split("/")):
-                        raise ValueError("archive refusée (%s)" % m.name)
+                        raise ValueError(tr("archive refusée (%s)") % m.name)
                 t.extractall(out)
 
 

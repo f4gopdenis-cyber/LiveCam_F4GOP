@@ -5,6 +5,7 @@ import math
 import random
 import threading
 import time
+from .i18n import tr
 
 try:
     import serial
@@ -140,13 +141,13 @@ class CatPoller(threading.Thread):
                 with serial.Serial(self.cfg["port"], int(self.cfg["baud"]),
                                    timeout=0.1, write_timeout=1,
                                    rtscts=bool(self.cfg.get("rtscts"))) as ser:
-                    self.log("port %s ouvert (%s bauds)" % (self.cfg["port"], self.cfg["baud"]))
+                    self.log(tr("port %s ouvert (%s bauds)") % (self.cfg["port"], self.cfg["baud"]))
                     last_error = None
                     self.loop(ser)
             except (serial.SerialException, OSError, ValueError) as e:
                 self.state.set_connected(False)
                 if str(e) != last_error:
-                    self.log("port %s indisponible (%s) - nouvel essai toutes les 3 s"
+                    self.log(tr("port %s indisponible (%s) - nouvel essai toutes les 3 s")
                              % (self.cfg["port"], e))
                     last_error = str(e)
                 self.stop_event.wait(3)
@@ -160,13 +161,13 @@ class CatPoller(threading.Thread):
             self.query(ser, self.sm_cmd, "SM")
             if got_if:
                 if silent >= 5 or not self.state.connected:
-                    self.log("poste en ligne")
+                    self.log(tr("poste en ligne"))
                 silent = 0
                 self.state.set_connected(True)
             else:
                 silent += 1
                 if silent == 5:
-                    self.log("aucune reponse du poste (eteint ? mauvaise vitesse ?)")
+                    self.log(tr("aucune reponse du poste (eteint ? mauvaise vitesse ?)"))
                     self.state.set_connected(False)
             self.stop_event.wait(self.poll)
 
@@ -210,7 +211,7 @@ class DemoPoller(threading.Thread):
     def __init__(self, index, state, journal, stop_event):
         super().__init__(daemon=True)
         self.index, self.state, self.stop_event = index, state, stop_event
-        journal.write("%s : mode demo (poste simule)" % state.label)
+        journal.write(tr("%s : mode demo (poste simule)") % state.label)
 
     def run(self):
         self.state.set_connected(True)

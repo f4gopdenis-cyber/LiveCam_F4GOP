@@ -9,11 +9,12 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QRadialGradient
 
 from .overlay import Patch
+from .i18n import tr
 
 IMG_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
-CORNERS = [("haut-gauche", "En haut à gauche"), ("haut-droite", "En haut à droite"),
-           ("bas-gauche", "En bas à gauche"), ("bas-droite", "En bas à droite"), ("centre", "Au centre"),
-           ("libre", "Libre (placé à la souris)")]
+CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut à droite")),
+           ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
+           ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche"}
 
 
@@ -163,11 +164,11 @@ def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0, opacit
     if show.get("sky", True) and data.get("text"):
         parts.append(data["text"])
     if show.get("wind", True) and data.get("wind") is not None:
-        parts.append("Vent %s %d km/h" % (wind_dir(data.get("wind_dir") or 0), round(data["wind"])))
+        parts.append(tr("Vent %s %d km/h") % (wind_dir(data.get("wind_dir") or 0), round(data["wind"])))
     if show.get("pressure", True) and data.get("pressure") is not None:
         parts.append("%d hPa" % round(data["pressure"]))
     if show.get("humidity", False) and data.get("humidity") is not None:
-        parts.append("Humidité %d %%" % round(data["humidity"]))
+        parts.append(tr("Humidité %d %%") % round(data["humidity"]))
     line = "  ·  ".join(parts)
     place_txt = data.get("place", "")
     pad = 16 * s
@@ -257,8 +258,8 @@ def _fit_font(p, text, px, max_w, bold):
     return _font(8, bold)
 
 
-PAUSE_TEXT1 = "Je reviens dans quelques minutes"
-PAUSE_TEXT2 = "73 et merci de votre patience"
+PAUSE_TEXT1 = tr("Je reviens dans quelques minutes")
+PAUSE_TEXT2 = tr("73 et merci de votre patience")
 
 
 def pause_frame(picture, callsign, W, H, call_color=None, locator="", area=None,

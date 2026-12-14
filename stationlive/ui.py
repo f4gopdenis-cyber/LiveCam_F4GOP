@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Fenetre principale et fenetre de reglages."""
+import os
 import sys
 import threading
 import time
@@ -24,6 +25,7 @@ from .meter import RigPanel
 from .extras import CORNERS, DEFAULT_CORNER
 from . import weather as weather_mod
 from . import updater
+from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
                     system_colors, theme_colors)
 
@@ -174,7 +176,7 @@ class PreviewLabel(QLabel):
         if key != self.hover:
             self.hover = key
             self.setCursor(Qt.OpenHandCursor if key else Qt.ArrowCursor)
-            self.setToolTip("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin"
+            self.setToolTip(tr("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin")
                             if key else "")
 
     def mouseReleaseEvent(self, ev):
@@ -242,8 +244,8 @@ class MainWindow(QMainWindow):
         self.upd_lbl = QLabel("")
         self.upd_lbl.setStyleSheet("color:#1a1a1a; font-weight:bold; background:transparent;")
         ub.addWidget(self.upd_lbl, 1)
-        for text, fn in (("Nouveautés", self.show_update_notes), ("Mettre à jour", self.do_update),
-                         ("Ignorer cette version", self.skip_update), ("Plus tard", lambda: self.upd_bar.hide())):
+        for text, fn in ((tr("Nouveautés"), self.show_update_notes), (tr("Mettre à jour"), self.do_update),
+                         (tr("Ignorer cette version"), self.skip_update), (tr("Plus tard"), lambda: self.upd_bar.hide())):
             b = QPushButton(text)
             b.setStyleSheet("QPushButton { background:#fff3e0; color:#1a1a1a; border:1px solid #c77700;"
                             " border-radius:4px; padding:3px 8px; }")
@@ -256,7 +258,7 @@ class MainWindow(QMainWindow):
         self.upd_progress = None
         self.update_after_live = False
         left.addWidget(self.preview, 1)
-        self.status = QLabel("Prêt")
+        self.status = QLabel(tr("Prêt"))
         self.status.setFont(mono(11, True))
         left.addWidget(self.status)
         self.warning = QLabel("")
@@ -276,7 +278,7 @@ class MainWindow(QMainWindow):
         panel.setFixedWidth(366)
         root.addWidget(panel)
 
-        g = QGroupBox("Scène")
+        g = QGroupBox(tr("Scène"))
         v = QVBoxLayout(g)
         self.scene_buttons = {}
         for key, label in SCENES:
@@ -286,10 +288,10 @@ class MainWindow(QMainWindow):
             self.scene_buttons[key] = b
         extra_row = QHBoxLayout()
         self.extra_buttons = {}
-        for key, label, tip in (("weather", "Météo", "Afficher la météo sur la vidéo"),
-                                ("logo", "Image", "Afficher l'image fixe (logo, QSL...)"),
-                                ("slideshow", "Diapo", "Faire défiler les images du dossier choisi"),
-                                ("pause", "Pause", "Écran de pause en plein écran")):
+        for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
+                                ("logo", tr("Image"), tr("Afficher l'image fixe (logo, QSL...)")),
+                                ("slideshow", tr("Diapo"), tr("Faire défiler les images du dossier choisi")),
+                                ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setToolTip(tip)
@@ -299,28 +301,28 @@ class MainWindow(QMainWindow):
         v.addLayout(extra_row)
         right.addWidget(g)
 
-        g = QGroupBox("Caméra")
+        g = QGroupBox(tr("Caméra"))
         v = QVBoxLayout(g)
         self.cam_grid = QGridLayout()
         v.addLayout(self.cam_grid)
         self.cam_buttons = []
         dual = QHBoxLayout()
-        self.dual_side = QRadioButton("Côte à côte")
-        self.dual_pip = QRadioButton("Incrustation")
-        self.dual_swap = QPushButton("Inverser")
-        self.dual_swap.setToolTip("Échange les deux caméras (grande / petite, gauche / droite)")
+        self.dual_side = QRadioButton(tr("Côte à côte"))
+        self.dual_pip = QRadioButton(tr("Incrustation"))
+        self.dual_swap = QPushButton(tr("Inverser"))
+        self.dual_swap.setToolTip(tr("Échange les deux caméras (grande / petite, gauche / droite)"))
         self.dual_side.toggled.connect(lambda on: on and self.set_dual("side"))
         self.dual_pip.toggled.connect(lambda on: on and self.set_dual("pip"))
         self.dual_swap.clicked.connect(self.swap_cameras)
         for wdg in (self.dual_side, self.dual_pip, self.dual_swap):
             dual.addWidget(wdg)
-        self.dual_label = QLabel("Les deux caméras activées :")
+        self.dual_label = QLabel(tr("Les deux caméras activées :"))
         self.dual_label.setProperty("role", "hint")
         v.addWidget(self.dual_label)
         v.addLayout(dual)
         right.addWidget(g)
 
-        g = QGroupBox("Postes")
+        g = QGroupBox(tr("Postes"))
         v = QVBoxLayout(g)
         self.rig_panel = RigPanel()
         self.rig_panel.pinned = self.cfg.get("meter_rig")
@@ -328,22 +330,22 @@ class MainWindow(QMainWindow):
         v.addWidget(self.rig_panel)
         right.addWidget(g)
 
-        g = QGroupBox("Son")
+        g = QGroupBox(tr("Son"))
         self.audio_grid = QGridLayout(g)
         self.audio_rows = []
         right.addWidget(g)
 
-        g = QGroupBox("Twitch")
+        g = QGroupBox(tr("Twitch"))
         v = QVBoxLayout(g)
-        self.bw_test = QCheckBox("Test de bande passante (rien n'est diffusé)")
+        self.bw_test = QCheckBox(tr("Test de bande passante (rien n'est diffusé)"))
         self.bw_test.setChecked(bool(cfg["stream"].get("bandwidth_test")))
         self.bw_test.toggled.connect(lambda on: cfg["stream"].__setitem__("bandwidth_test", on))
         v.addWidget(self.bw_test)
-        self.live_btn = QPushButton("DÉMARRER LE DIRECT")
+        self.live_btn = QPushButton(tr("DÉMARRER LE DIRECT"))
         self.live_btn.setMinimumHeight(48)
         self.live_btn.clicked.connect(self.toggle_live)
         v.addWidget(self.live_btn)
-        self.settings_btn = QPushButton("Réglages...")
+        self.settings_btn = QPushButton(tr("Réglages..."))
         self.settings_btn.clicked.connect(self.open_settings)
         v.addWidget(self.settings_btn)
         right.addWidget(g)
@@ -363,11 +365,11 @@ class MainWindow(QMainWindow):
         try:
             res = updater.cleanup()          # resultat de la derniere mise a jour (comme TxPix)
             if res == "ok":
-                self.journal.write("Mise à jour installée : LiveCam %s" % VERSION)
+                self.journal.write(tr("Mise à jour installée : LiveCam %s") % VERSION)
             elif res == "echec":
                 QTimer.singleShot(1500, lambda: QMessageBox.warning(
-                    self, APP_NAME, "La dernière mise à jour n'a pas pu remplacer tous les fichiers.\n"
-                    "Téléchargez la version complète sur la page GitHub :\n%s" % updater.PAGE_URL))
+                    self, APP_NAME, tr("La dernière mise à jour n'a pas pu remplacer tous les fichiers.\n"
+                    "Téléchargez la version complète sur la page GitHub :\n%s") % updater.PAGE_URL))
         except Exception:
             pass
         if cfg.get("check_updates", True):
@@ -402,7 +404,7 @@ class MainWindow(QMainWindow):
             btn.setFixedWidth(120)
             if not str(c.get("source", "")).strip():
                 btn.setEnabled(False)
-                btn.setToolTip("Aucune source : à régler dans Réglages > Caméras")
+                btn.setToolTip(tr("Aucune source : à régler dans Réglages > Caméras"))
             btn.clicked.connect(lambda on, k=i: self.set_camera(k, on))
             self.cam_grid.addWidget(lab, i, 0)
             self.cam_grid.addWidget(btn, i, 1)
@@ -425,13 +427,13 @@ class MainWindow(QMainWindow):
             gain = QSlider(Qt.Horizontal)
             gain.setRange(0, 200)
             gain.setValue(int(float(ch.cfg.get("gain", 1.0)) * 100))
-            gain.setToolTip("Volume")
+            gain.setToolTip(tr("Volume"))
             gain.valueChanged.connect(lambda v, c=ch: c.cfg.__setitem__("gain", v / 100.0))
-            mute = QCheckBox("Muet")
+            mute = QCheckBox(tr("Muet"))
             mute.setChecked(bool(ch.cfg.get("muted")))
             mute.toggled.connect(lambda on, c=ch: c.cfg.__setitem__("muted", on))
             if not ch.cfg.get("device"):
-                name.setText(ch.cfg["label"] + " (aucun)")
+                name.setText(ch.cfg["label"] + " " + tr("(aucun)"))
             self.audio_grid.addWidget(name, i * 2, 0)
             self.audio_grid.addWidget(mute, i * 2, 1)
             self.audio_grid.addWidget(bar, i * 2 + 1, 0)
@@ -456,10 +458,10 @@ class MainWindow(QMainWindow):
     def toggle_extra(self, key, on):
         c = self._extra_cfg(key)
         if on and key == "logo" and not c.get("path"):
-            QMessageBox.information(self, APP_NAME, "Choisissez d'abord l'image dans Réglages > Météo et images.")
+            QMessageBox.information(self, APP_NAME, tr("Choisissez d'abord l'image dans Réglages > Météo et images."))
             on = False
         if on and key == "slideshow" and not c.get("folder"):
-            QMessageBox.information(self, APP_NAME, "Choisissez d'abord le dossier dans Réglages > Météo et images.")
+            QMessageBox.information(self, APP_NAME, tr("Choisissez d'abord le dossier dans Réglages > Météo et images."))
             on = False
         c["active" if key == "pause" else "enabled"] = on
         if key == "weather" and on and getattr(self.station, "weather", None):
@@ -514,26 +516,26 @@ class MainWindow(QMainWindow):
             on = (i in active)
             btn.setChecked(on)
             if not btn.isEnabled():
-                btn.setText("non réglée")
+                btn.setText(tr("non réglée"))
                 btn.setStyleSheet("")
             elif on:
                 acc = c.get("accent", "#3DDC97")
-                btn.setText("ACTIVÉE")
+                btn.setText(tr("ACTIVÉE"))
                 # bordure explicite : le bouton est dessine entierement par le programme
                 # (sinon certains styles de Windows le hachurent quand il est enfonce)
                 btn.setStyleSheet("QPushButton { background:%s; color:%s; font-weight:bold; border:1px solid %s;"
                                   " border-radius:4px; padding:3px; }" % (acc, best_text(acc), acc))
             else:
-                btn.setText("désactivée")
+                btn.setText(tr("désactivée"))
                 btn.setStyleSheet("")
 
     # ---------------------------------------------------------------- direct
     def style_live_button(self, live):
         if live:
-            self.live_btn.setText("ARRÊTER LE DIRECT")
+            self.live_btn.setText(tr("ARRÊTER LE DIRECT"))
             self.live_btn.setStyleSheet("background:#c62828; color:white; font-weight:bold; font-size:15px;")
         else:
-            self.live_btn.setText("DÉMARRER LE DIRECT")
+            self.live_btn.setText(tr("DÉMARRER LE DIRECT"))
             self.live_btn.setStyleSheet("background:#2e7d32; color:white; font-weight:bold; font-size:15px;")
 
     # ---------------------------------------------------------------- mises a jour
@@ -558,27 +560,27 @@ class MainWindow(QMainWindow):
             QApplication.restoreOverrideCursor()
         kind, data, manual = self.upd_result
         if kind == "err":
-            self.journal.write("Mise à jour : vérification impossible (%s)" % netssl_explain(data))
+            self.journal.write(tr("Mise à jour : vérification impossible (%s)") % netssl_explain(data))
             if manual:
-                QMessageBox.warning(self, APP_NAME, "Vérification impossible :\n%s" % netssl_explain(data))
+                QMessageBox.warning(self, APP_NAME, tr("Vérification impossible :\n%s") % netssl_explain(data))
             return
         if updater.frozen() and not data.get("url") and not manual:
             return     # le fichier pour ce Windows n'est pas encore en ligne (Windows 7 : ajoute apres)
         if updater.newer(data["version"], VERSION) and (manual or data["version"] != self.cfg.get("skip_version")):
             self.upd_info = data
-            self.upd_lbl.setText("LiveCam %s est disponible (vous avez la %s)" % (data["version"], VERSION))
+            self.upd_lbl.setText(tr("LiveCam %s est disponible (vous avez la %s)") % (data["version"], VERSION))
             self.upd_bar.show()
-            self.journal.write("Mise à jour : version %s disponible" % data["version"])
+            self.journal.write(tr("Mise à jour : version %s disponible") % data["version"])
         elif manual:
-            QMessageBox.information(self, APP_NAME, "LiveCam %s est à jour." % VERSION)
+            QMessageBox.information(self, APP_NAME, tr("LiveCam %s est à jour.") % VERSION)
 
     def show_update_notes(self):
         info = self.upd_info or {}
         box = QMessageBox(self)
-        box.setWindowTitle("Nouveautés de la version %s" % info.get("version", "?"))
+        box.setWindowTitle(tr("Nouveautés de la version %s") % info.get("version", "?"))
         box.setTextFormat(Qt.MarkdownText)
-        box.setText((info.get("notes") or "Voir la page de la version sur GitHub.")[:4000]
-                    + "\n\n[Page de la version sur GitHub](%s)" % (info.get("page") or updater.PAGE_URL))
+        box.setText((info.get("notes") or tr("Voir la page de la version sur GitHub."))[:4000]
+                    + tr("\n\n[Page de la version sur GitHub](%s)") % (info.get("page") or updater.PAGE_URL))
         box.exec()
 
     def skip_update(self):
@@ -593,21 +595,21 @@ class MainWindow(QMainWindow):
             return
         if self.station and self.station.encoder:          # jamais pendant un direct
             self.update_after_live = True
-            QMessageBox.information(self, APP_NAME, "Vous êtes en direct : la mise à jour vous sera proposée "
-                                                    "dès la fin du direct.")
+            QMessageBox.information(self, APP_NAME, tr("Vous êtes en direct : la mise à jour vous sera proposée "
+                                                    "dès la fin du direct."))
             return
         if not updater.frozen() or not info.get("url"):
             import webbrowser
             webbrowser.open(info.get("page") or updater.PAGE_URL)
             return
         if not updater.can_write_app():
-            QMessageBox.warning(self, APP_NAME, "Le dossier du programme est protégé en écriture "
+            QMessageBox.warning(self, APP_NAME, tr("Le dossier du programme est protégé en écriture "
                                 "(par exemple dans Program Files) : la mise à jour ne peut pas s'y installer.\n\n"
                                 "Placez le dossier LiveCam_F4GOP dans Documents, ou téléchargez la "
-                                "nouvelle version sur :\n%s" % (info.get("page") or updater.PAGE_URL))
+                                "nouvelle version sur :\n%s") % (info.get("page") or updater.PAGE_URL))
             return
         from PySide6.QtWidgets import QProgressDialog
-        dlg = QProgressDialog("Téléchargement de LiveCam %s..." % info["version"], None, 0, 100, self)
+        dlg = QProgressDialog(tr("Téléchargement de LiveCam %s...") % info["version"], None, 0, 100, self)
         dlg.setWindowTitle(APP_NAME)
         dlg.setMinimumDuration(0)
         stop = threading.Event()
@@ -629,7 +631,7 @@ class MainWindow(QMainWindow):
             kind, val = state["done"]
             if kind == "err":
                 if not stop.is_set():
-                    QMessageBox.warning(self, APP_NAME, "Mise à jour impossible :\n%s" % netssl_explain(val))
+                    QMessageBox.warning(self, APP_NAME, tr("Mise à jour impossible :\n%s") % netssl_explain(val))
                 return
             self._install_update(val)
         poll()
@@ -640,25 +642,25 @@ class MainWindow(QMainWindow):
         try:
             started = updater.install(folder)
         except Exception as e:
-            QMessageBox.warning(self, APP_NAME, "Mise à jour impossible :\n%s" % e)
+            QMessageBox.warning(self, APP_NAME, tr("Mise à jour impossible :\n%s") % e)
             return
         if started:
-            self.journal.write("Mise à jour installée : redémarrage")
+            self.journal.write(tr("Mise à jour installée : redémarrage"))
             if self.station:
                 self.station.stop()
             QApplication.quit()
 
     def toggle_live(self):
         if self.station.encoder:
-            if QMessageBox.question(self, APP_NAME, "Arrêter le direct ?") != QMessageBox.Yes:
+            if QMessageBox.question(self, APP_NAME, tr("Arrêter le direct ?")) != QMessageBox.Yes:
                 return
             self.station.end_live()
             self.style_live_button(False)
             self.settings_btn.setEnabled(True)
             if self.update_after_live and self.upd_info:
                 self.update_after_live = False
-                if QMessageBox.question(self, APP_NAME, "Le direct est terminé. Installer maintenant Station "
-                                        "Live %s ?" % self.upd_info["version"]) == QMessageBox.Yes:
+                if QMessageBox.question(self, APP_NAME, tr("Le direct est terminé. Installer maintenant LiveCam "
+                                        "%s ?") % self.upd_info["version"]) == QMessageBox.Yes:
                     self.do_update()
             return
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -676,19 +678,40 @@ class MainWindow(QMainWindow):
 
     def open_settings(self):
         dlg = SettingsDialog(self.cfg, self.station, self)
+        lang_before = self.cfg.get("language", "auto")
         if dlg.exec() == QDialog.Accepted:
             save_config(self.cfg)
+            if self.cfg.get("language", "auto") != lang_before:
+                self.ask_restart_for_language()
             self.apply_appearance()
-            self.journal.write("Réglages enregistrés - redémarrage des sources")
+            self.journal.write(tr("Réglages enregistrés - redémarrage des sources"))
             try:
                 self.start_station()
             except Exception as e:
                 import traceback
-                self.journal.write("Erreur au redémarrage : %s" % e)
-                QMessageBox.warning(self, APP_NAME, "Erreur au redémarrage des sources :\n%s\n\n"
+                self.journal.write(tr("Erreur au redémarrage : %s") % e)
+                QMessageBox.warning(self, APP_NAME, tr("Erreur au redémarrage des sources :\n%s\n\n"
                                     "Les réglages sont enregistrés : relancez le programme.\n"
-                                    "Détail dans crash.log" % e)
+                                    "Détail dans crash.log") % e)
                 log_exception(traceback.format_exc())
+
+    def ask_restart_for_language(self):
+        """La langue se charge au demarrage : on propose de relancer LiveCam (sauf pendant le direct)."""
+        from . import i18n
+        new = i18n.configured_language()
+        i18n.load(new)                      # la question s'affiche deja dans la nouvelle langue
+        live = bool(self.station and self.station.encoder)
+        if live:
+            QMessageBox.information(self, APP_NAME, tr("La nouvelle langue sera utilisée au prochain démarrage de LiveCam."))
+            return
+        if QMessageBox.question(self, APP_NAME, tr("La nouvelle langue sera utilisée au prochain démarrage de LiveCam.")
+                                + "\n\n" + tr("Redémarrer LiveCam maintenant ?")) == QMessageBox.Yes:
+            from PySide6.QtCore import QProcess
+            if getattr(sys, "frozen", False):
+                QProcess.startDetached(sys.executable, [])
+            else:
+                QProcess.startDetached(sys.executable, [os.path.abspath(sys.argv[0])] + sys.argv[1:])
+            self.close()
 
     # ---------------------------------------------------------------- affichage
     def update_preview(self):
@@ -732,7 +755,7 @@ class MainWindow(QMainWindow):
 
         enc = self.station.encoder
         if not enc:
-            self.status.setText("Hors direct  |  aperçu %dx%d %d i/s" % (self.station.W, self.station.H,
+            self.status.setText(tr("Hors direct  |  aperçu %dx%d %d i/s") % (self.station.W, self.station.H,
                                                                        self.station.fps))
             self.status.setStyleSheet("")
             self.warning.setText("")
@@ -743,13 +766,13 @@ class MainWindow(QMainWindow):
             self.station.end_live()
             self.style_live_button(False)
             self.settings_btn.setEnabled(True)
-            QMessageBox.warning(self, APP_NAME, "Le direct s'est arrêté sur une erreur de FFmpeg :\n\n"
-                                + msg + "\n\nEnvoyez ce message à F4GOP.")
+            QMessageBox.warning(self, APP_NAME, tr("Le direct s'est arrêté sur une erreur de FFmpeg :\n\n")
+                                + msg + tr("\n\nEnvoyez ce message à F4GOP."))
             return
         dur = int(time.time() - st["since"])
-        label = {"en direct": "EN DIRECT", "connexion": "CONNEXION...",
-                 "reconnexion": "RECONNEXION..."}.get(st["state"], st["state"].upper())
-        self.status.setText("%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s" % (
+        label = {"en direct": tr("EN DIRECT"), "connexion": tr("CONNEXION..."),
+                 "reconnexion": tr("RECONNEXION...")}.get(st["state"], st["state"].upper())
+        self.status.setText(tr("%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s") % (
             label, dur // 3600, dur // 60 % 60, dur % 60, st["bitrate"], st["fps"], st["speed"],
             ENCODER_NAMES.get(enc.encoder, enc.encoder)))
         self.status.setStyleSheet("color:%s;" % (self.colors["danger"] if st["state"] == "en direct"
@@ -760,17 +783,17 @@ class MainWindow(QMainWindow):
         else:
             self.slow_since = None
         if self.slow_since and time.time() - self.slow_since > 5:
-            self.warning.setText("Le PC ou la connexion ne suit pas (vitesse < 1). Baissez la résolution, "
-                                 "le débit ou le préréglage x264 dans Réglages > Twitch.")
+            self.warning.setText(tr("Le PC ou la connexion ne suit pas (vitesse < 1). Baissez la résolution, "
+                                 "le débit ou le préréglage x264 dans Réglages > Twitch."))
         elif st["restarts"]:
-            self.warning.setText("Connexions perdues depuis le début : %d (reconnexion automatique)"
+            self.warning.setText(tr("Connexions perdues depuis le début : %d (reconnexion automatique)")
                                  % st["restarts"])
         else:
             self.warning.setText("")
 
     def closeEvent(self, ev):
         if self.station and self.station.encoder:
-            if QMessageBox.question(self, APP_NAME, "Le direct est en cours. Quitter quand même ?") != QMessageBox.Yes:
+            if QMessageBox.question(self, APP_NAME, tr("Le direct est en cours. Quitter quand même ?")) != QMessageBox.Yes:
                 ev.ignore()
                 return
         save_config(self.cfg)
@@ -786,19 +809,19 @@ class SettingsDialog(QDialog):
     def __init__(self, cfg, station, parent=None):
         super().__init__(parent)
         self.cfg, self.station = cfg, station
-        self.setWindowTitle("Réglages - " + APP_NAME)
+        self.setWindowTitle(tr("Réglages - ") + APP_NAME)
         lay = QVBoxLayout(self)
         tabs = QTabWidget()
         lay.addWidget(tabs)
-        tabs.addTab(self.tab_station(), "Station")
-        tabs.addTab(self.tab_rigs(), "Postes")
-        tabs.addTab(self.tab_cameras(), "Caméras")
-        tabs.addTab(self.tab_screen(), "Écran")
-        tabs.addTab(self.tab_audio(), "Son")
-        tabs.addTab(self.tab_twitch(), "Twitch")
-        tabs.addTab(self.tab_extras(), "Météo et images")
-        tabs.addTab(self.tab_appearance(), "Apparence")
-        info = QLabel("Fichier de réglages : " + config_path())
+        tabs.addTab(self.tab_station(), tr("Station"))
+        tabs.addTab(self.tab_rigs(), tr("Postes"))
+        tabs.addTab(self.tab_cameras(), tr("Caméras"))
+        tabs.addTab(self.tab_screen(), tr("Écran"))
+        tabs.addTab(self.tab_audio(), tr("Son"))
+        tabs.addTab(self.tab_twitch(), tr("Twitch"))
+        tabs.addTab(self.tab_extras(), tr("Météo et images"))
+        tabs.addTab(self.tab_appearance(), tr("Apparence"))
+        info = QLabel(tr("Fichier de réglages : ") + config_path())
         info.setProperty("role", "hint")
         lay.addWidget(info)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -812,18 +835,25 @@ class SettingsDialog(QDialog):
         f = QFormLayout(w)
         self.e_call = QLineEdit(self.cfg["callsign"])
         self.e_loc = QLineEdit(self.cfg["locator"])
-        self.c_demo = QCheckBox("Postes simulés (pour essayer sans radio)")
+        self.c_demo = QCheckBox(tr("Postes simulés (pour essayer sans radio)"))
         self.c_demo.setChecked(bool(self.cfg.get("demo_rigs")))
-        f.addRow("Indicatif", self.e_call)
-        f.addRow("Locator", self.e_loc)
+        f.addRow(tr("Indicatif"), self.e_call)
+        f.addRow(tr("Locator"), self.e_loc)
+        from . import i18n
+        self.c_lang = QComboBox()
+        self.c_lang.addItem(tr("Automatique (langue du système)"), "auto")
+        for code, name in i18n.LANGUAGES:
+            self.c_lang.addItem(name, code)
+        self.c_lang.setCurrentIndex(max(0, self.c_lang.findData(self.cfg.get("language", "auto"))))
+        f.addRow(tr("Langue"), self.c_lang)
         f.addRow("", self.c_demo)
-        self.c_upd = QCheckBox("Vérifier les mises à jour au démarrage (GitHub)")
+        self.c_upd = QCheckBox(tr("Vérifier les mises à jour au démarrage (GitHub)"))
         self.c_upd.setChecked(bool(self.cfg.get("check_updates", True)))
         f.addRow("", self.c_upd)
-        b = QPushButton("Vérifier maintenant")
+        b = QPushButton(tr("Vérifier maintenant"))
         b.clicked.connect(lambda: self.parent().check_updates(manual=True) if self.parent() else None)
         f.addRow("", b)
-        lab = QLabel("Version %s  ·  github.com/%s" % (VERSION, updater.REPO))
+        lab = QLabel(tr("Version %s  ·  github.com/%s") % (VERSION, updater.REPO))
         lab.setProperty("role", "hint")
         f.addRow("", lab)
         return w
@@ -833,19 +863,20 @@ class SettingsDialog(QDialog):
         h = QHBoxLayout(w)
         self.rig_w = []
         for i, rig in enumerate(self.cfg["rigs"]):
-            g = QGroupBox("Poste %d" % (i + 1))
+            g = QGroupBox(tr("Poste %d") % (i + 1))
             f = QFormLayout(g)
             brand, model, _ = rigs.find_model(rig.get("brand"), rig.get("model"))
-            d = {"enabled": QCheckBox("Utiliser ce poste"), "label": QLineEdit(rig["label"]),
+            d = {"enabled": QCheckBox(tr("Utiliser ce poste")), "label": QLineEdit(rig["label"]),
                  "brand": QComboBox(), "model": QComboBox(), "port": QComboBox(), "baud": QComboBox(),
-                 "rtscts": QCheckBox("Contrôle de flux RTS/CTS"), "civ": QLineEdit(str(rig.get("civ") or "")),
+                 "rtscts": QCheckBox(tr("Contrôle de flux RTS/CTS")), "civ": QLineEdit(str(rig.get("civ") or "")),
                  "host": QLineEdit(rig.get("host") or ""), "tcp": QSpinBox(),
-                 "force": QCheckBox("Passer par Hamlib (comme TxPix) au lieu de la méthode directe"),
+                 "force": QCheckBox(tr("Passer par Hamlib (comme TxPix) au lieu de la méthode directe")),
                  "method": QLabel(""),
                  "s9_raw": QSpinBox(), "max_raw": QSpinBox(), "form": f}
             d["enabled"].setChecked(rig["enabled"])
-            d["brand"].addItems(list(rigs.CATALOG))
-            d["brand"].setCurrentText(brand)
+            for b in rigs.CATALOG:                  # « Autres (serveur deja lance) » traduit a l'affichage
+                d["brand"].addItem(tr(b), b)
+            d["brand"].setCurrentIndex(max(0, d["brand"].findData(brand)))
             d["brand"].setMaxVisibleItems(20)
             d["model"].setMaxVisibleItems(20)
             self._fill_models(d, brand, model)
@@ -863,40 +894,40 @@ class SettingsDialog(QDialog):
             d["host"].setPlaceholderText("127.0.0.1")
             d["tcp"].setRange(0, 65535)
             d["tcp"].setValue(int(rig.get("tcp") or 0))
-            d["tcp"].setSpecialValueText("par défaut")
+            d["tcp"].setSpecialValueText(tr("par défaut"))
             for k in ("s9_raw", "max_raw"):
                 d[k].setRange(1, 9999)
                 d[k].setValue(int(rig[k]))
             f.addRow(d["enabled"])
-            f.addRow("Nom affiché", d["label"])
-            f.addRow("Marque", d["brand"])
-            f.addRow("Modèle", d["model"])
+            f.addRow(tr("Nom affiché"), d["label"])
+            f.addRow(tr("Marque"), d["brand"])
+            f.addRow(tr("Modèle"), d["model"])
             f.addRow(d["method"])
             f.addRow(d["force"])
-            refresh = QPushButton("Actualiser")
-            refresh.setToolTip("Relire les ports présents sur le PC")
+            refresh = QPushButton(tr("Actualiser"))
+            refresh.setToolTip(tr("Relire les ports présents sur le PC"))
             refresh.clicked.connect(lambda _=False, cb=d["port"]: fill_com_ports(cb, port_name(cb.currentText())))
             row = QHBoxLayout()
             row.addWidget(d["port"], 1)
             row.addWidget(refresh)
-            f.addRow("Port COM", row)
-            f.addRow("Vitesse", d["baud"])
+            f.addRow(tr("Port COM"), row)
+            f.addRow(tr("Vitesse"), d["baud"])
             f.addRow(d["rtscts"])
             civ_row = QHBoxLayout()
             civ_row.addWidget(d["civ"])
-            civ_hint = QLabel("hexadécimal, ex. 94 pour l'IC-7300")
+            civ_hint = QLabel(tr("hexadécimal, ex. 94 pour l'IC-7300"))
             civ_hint.setProperty("role", "hint")
             civ_row.addWidget(civ_hint, 1)
-            f.addRow("Adresse CI-V", civ_row)
-            f.addRow("Adresse du serveur", d["host"])
-            f.addRow("Port réseau", d["tcp"])
+            f.addRow(tr("Adresse CI-V"), civ_row)
+            f.addRow(tr("Adresse du serveur"), d["host"])
+            f.addRow(tr("Port réseau"), d["tcp"])
             d["net_hint"] = QLabel("")
             d["net_hint"].setProperty("role", "hint")
             d["net_hint"].setWordWrap(True)
             f.addRow(d["net_hint"])
-            f.addRow("Valeur brute S9", d["s9_raw"])
-            f.addRow("Valeur brute max", d["max_raw"])
-            d["brand"].currentTextChanged.connect(lambda b, dd=d: self._rig_brand(dd, b))
+            f.addRow(tr("Valeur brute S9"), d["s9_raw"])
+            f.addRow(tr("Valeur brute max"), d["max_raw"])
+            d["brand"].currentIndexChanged.connect(lambda i, dd=d: self._rig_brand(dd, dd["brand"].itemData(i)))
             d["model"].currentIndexChanged.connect(
                 lambda _i, dd=d: self._rig_model(dd, dd["model"].currentData(), apply_defaults=True))
             d["force"].toggled.connect(lambda _on, dd=d: self._rig_force(dd))
@@ -907,20 +938,20 @@ class SettingsDialog(QDialog):
         v = QVBoxLayout(outer)
         v.addWidget(w, 1)
         row = QHBoxLayout()
-        row.addWidget(QLabel("rigctld.exe (Hamlib %s) :" % rigs.HAMLIB_VERSION))
+        row.addWidget(QLabel(tr("rigctld.exe (Hamlib %s) :") % rigs.HAMLIB_VERSION))
         self.rigctld_edit = QLineEdit(self.cfg.get("rigctld_path", ""))
         found = rigs.find_rigctld()
-        self.rigctld_edit.setPlaceholderText("trouvé automatiquement : %s" % found if found
-                                             else "introuvable - relancez build_exe.bat ou indiquez le chemin")
+        self.rigctld_edit.setPlaceholderText(tr("trouvé automatiquement : %s") % found if found
+                                             else tr("introuvable - relancez build_exe.bat ou indiquez le chemin"))
         row.addWidget(self.rigctld_edit, 1)
-        pick = QPushButton("Parcourir...")
+        pick = QPushButton(tr("Parcourir..."))
         pick.clicked.connect(lambda: self.rigctld_edit.setText(
-            QFileDialog.getOpenFileName(self, "Choisir rigctld.exe", "", "rigctld (rigctld*)")[0]
+            QFileDialog.getOpenFileName(self, tr("Choisir rigctld.exe"), "", "rigctld (rigctld*)")[0]
             or self.rigctld_edit.text()))
         row.addWidget(pick)
         v.addLayout(row)
-        tip = QLabel("Liste des postes : Hamlib %s (%d postes, comme TxPix). Méthode directe pour les postes "
-                     "intégrés, sinon LiveCam lance rigctld tout seul." % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
+        tip = QLabel(tr("Liste des postes : Hamlib %s (%d postes, comme TxPix). Méthode directe pour les postes "
+                     "intégrés, sinon LiveCam lance rigctld tout seul.") % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)
         v.addWidget(tip)
@@ -930,7 +961,7 @@ class SettingsDialog(QDialog):
         d["model"].blockSignals(True)
         d["model"].clear()
         for m, state in rigs.CATALOG.get(brand, {}).items():
-            d["model"].addItem(m if state == "Stable" else "%s (%s)" % (m, state), m)
+            d["model"].addItem(tr(m) if state == "Stable" else "%s (%s)" % (tr(m), state), m)
         i = d["model"].findData(current) if current else 0
         d["model"].setCurrentIndex(max(0, i))
         d["model"].blockSignals(False)
@@ -938,7 +969,7 @@ class SettingsDialog(QDialog):
     def _rig_force(self, d):
         """Bascule methode directe / Hamlib : l'echelle du S-metre n'est pas la meme."""
         self._rig_model(d, d["model"].currentData(), apply_defaults=False)
-        _, _, info = rigs.find_model(d["brand"].currentText(), d["model"].currentData(), d["force"].isChecked())
+        _, _, info = rigs.find_model(d["brand"].currentData(), d["model"].currentData(), d["force"].isChecked())
         d["s9_raw"].setValue(int(info["s9"]))
         d["max_raw"].setValue(int(info["max"]))
 
@@ -948,7 +979,7 @@ class SettingsDialog(QDialog):
 
     def _rig_model(self, d, model, apply_defaults):
         """Montre les champs utiles a la famille du poste ; remplit les valeurs par defaut."""
-        brand = d["brand"].currentText()
+        brand = d["brand"].currentData()
         if not model:
             return
         native = (brand, model) in rigs.NATIVE
@@ -956,13 +987,13 @@ class SettingsDialog(QDialog):
         proto = info["proto"]
         d["force"].setVisible(native)
         if proto == "hamlib_auto":
-            d["method"].setText("Méthode : Hamlib, modèle n° %s - rigctld est lancé automatiquement%s"
+            d["method"].setText(tr("Méthode : Hamlib, modèle n° %s - rigctld est lancé automatiquement%s")
                                 % (info["hamlib"], "" if info.get("state") == "Stable"
-                                   else " (pilote Hamlib « %s »)" % info.get("state")))
+                                   else tr(" (pilote Hamlib « %s »)") % info.get("state")))
         elif proto in ("hamlib", "flrig"):
-            d["method"].setText("Méthode : serveur %s déjà lancé sur ce PC ou le réseau" % proto)
+            d["method"].setText(tr("Méthode : serveur %s déjà lancé sur ce PC ou le réseau") % proto)
         else:
-            d["method"].setText("Méthode : directe (intégrée à LiveCam)")
+            d["method"].setText(tr("Méthode : directe (intégrée à LiveCam)"))
         d["method"].setProperty("role", "hint")
         d["method"].style().unpolish(d["method"])
         d["method"].style().polish(d["method"])
@@ -975,10 +1006,10 @@ class SettingsDialog(QDialog):
             if row is not None:
                 f.setRowVisible(row, show)
         if proto == "hamlib":
-            d["net_hint"].setText("Lancez rigctld (Hamlib) avec votre poste, par exemple :\n"
-                                  "rigctld -m <numéro du modèle> -r COM5 -s 38400")
+            d["net_hint"].setText(tr("Lancez rigctld (Hamlib) avec votre poste, par exemple :\n"
+                                  "rigctld -m <numéro du modèle> -r COM5 -s 38400"))
         elif proto == "flrig":
-            d["net_hint"].setText("Lancez flrig et réglez-y votre poste ; LiveCam lit flrig.")
+            d["net_hint"].setText(tr("Lancez flrig et réglez-y votre poste ; LiveCam lit flrig."))
         if apply_defaults:
             if serial_:
                 d["baud"].setCurrentText(str(info.get("baud", 38400)))
@@ -1014,9 +1045,9 @@ class SettingsDialog(QDialog):
     def tab_cameras(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        help_ = QLabel("Webcam USB, carte de capture, caméra virtuelle : choisir dans la liste.\n"
+        help_ = QLabel(tr("Webcam USB, carte de capture, caméra virtuelle : choisir dans la liste.\n"
                        "Caméra IP / Wi-Fi : taper son adresse (rtsp://... ou http://...).\n"
-                       "'test' = mire de test.  Vide = caméra non utilisée.")
+                       "'test' = mire de test.  Vide = caméra non utilisée."))
         help_.setProperty("role", "hint")
         v.addWidget(help_)
         found = ["%d - %s" % (i, n) for i, n in list_cameras()]
@@ -1027,7 +1058,7 @@ class SettingsDialog(QDialog):
             g = QGroupBox(cam["name"])
             f = QFormLayout(g)
             d = {"name": QLineEdit(cam["name"]), "source": QComboBox(), "res": QComboBox(),
-                 "fps": QComboBox(), "mirror": QCheckBox("Effet miroir")}
+                 "fps": QComboBox(), "mirror": QCheckBox(tr("Effet miroir"))}
             d["source"].setEditable(True)
             d["source"].addItems([""] + found + ["test"])
             src = str(cam["source"])
@@ -1038,10 +1069,10 @@ class SettingsDialog(QDialog):
             d["fps"].addItems(["15", "30", "60"])
             d["fps"].setCurrentText(str(cam["fps"]))
             d["mirror"].setChecked(bool(cam.get("mirror")))
-            f.addRow("Nom", d["name"])
-            f.addRow("Source", d["source"])
-            f.addRow("Résolution", d["res"])
-            f.addRow("Images/s", d["fps"])
+            f.addRow(tr("Nom"), d["name"])
+            f.addRow(tr("Source"), d["source"])
+            f.addRow(tr("Résolution"), d["res"])
+            f.addRow(tr("Images/s"), d["fps"])
             f.addRow(d["mirror"])
             v.addWidget(g)
             self.cam_w.append(d)
@@ -1051,12 +1082,12 @@ class SettingsDialog(QDialog):
         w = QWidget()
         f = QFormLayout(w)
         sc = self.cfg["screen"]
-        self.s_enabled = QCheckBox("Capturer l'écran du PC")
+        self.s_enabled = QCheckBox(tr("Capturer l'écran du PC"))
         self.s_enabled.setChecked(bool(sc.get("enabled")))
         self.s_mon = QComboBox()
         for i, mw, mh in list_monitors():
-            self.s_mon.addItem("Écran %d (%dx%d)" % (i, mw, mh), i)
-        self.s_mon.addItem("Mire de test", "test")
+            self.s_mon.addItem(tr("Écran %d (%dx%d)") % (i, mw, mh), i)
+        self.s_mon.addItem(tr("Mire de test"), "test")
         idx = self.s_mon.findData(sc.get("monitor"))
         self.s_mon.setCurrentIndex(max(0, idx))
         self.s_crop = [QSpinBox() for _ in range(4)]
@@ -1064,18 +1095,18 @@ class SettingsDialog(QDialog):
             sp.setRange(0, 10000)
             sp.setValue(int(val))
         crop = QHBoxLayout()
-        for lab, sp in zip(("x", "y", "largeur", "hauteur"), self.s_crop):
+        for lab, sp in zip(("x", "y", tr("largeur"), tr("hauteur")), self.s_crop):
             crop.addWidget(QLabel(lab))
             crop.addWidget(sp)
         self.s_fps = QComboBox()
         self.s_fps.addItems(["5", "10", "15", "30"])
         self.s_fps.setCurrentText(str(sc.get("fps", 15)))
         f.addRow(self.s_enabled)
-        f.addRow("Écran", self.s_mon)
-        f.addRow("Zone (0 = tout)", crop)
-        f.addRow("Images/s", self.s_fps)
-        tip = QLabel("Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\n"
-                     "indiquez la zone de l'écran où se trouve sa fenetre.")
+        f.addRow(tr("Écran"), self.s_mon)
+        f.addRow(tr("Zone (0 = tout)"), crop)
+        f.addRow(tr("Images/s"), self.s_fps)
+        tip = QLabel(tr("Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\n"
+                     "indiquez la zone de l'écran où se trouve sa fenetre."))
         tip.setProperty("role", "hint")
         f.addRow(tip)
         return w
@@ -1085,13 +1116,13 @@ class SettingsDialog(QDialog):
         f = QFormLayout(w)
         devices = audio_mod.list_input_devices()
         if audio_mod.sd is None:
-            f.addRow(QLabel("Module sounddevice indisponible : pas de son."))
+            f.addRow(QLabel(tr("Module sounddevice indisponible : pas de son.")))
         self.a_w = []
         for ch in self.cfg["audio"]["channels"]:
             name = QLineEdit(ch["label"])
             dev = QComboBox()
-            dev.addItems(["(aucun)"] + devices)
-            dev.setCurrentText(ch.get("device") or "(aucun)")
+            dev.addItems([tr("(aucun)")] + devices)
+            dev.setCurrentText(ch.get("device") or tr("(aucun)"))
             row = QHBoxLayout()
             row.addWidget(name, 1)
             row.addWidget(dev, 3)
@@ -1101,9 +1132,9 @@ class SettingsDialog(QDialog):
         self.a_delay.setRange(0, 2000)
         self.a_delay.setSuffix(" ms")
         self.a_delay.setValue(int(self.cfg["stream"].get("audio_delay_ms", 100)))
-        f.addRow("Retard du son", self.a_delay)
-        tip = QLabel("Le son des postes Kenwood arrive par le cable USB : périphérique 'USB Audio CODEC'.\n"
-                     "Retard du son : à augmenter si les lèvres bougent après la voix.")
+        f.addRow(tr("Retard du son"), self.a_delay)
+        tip = QLabel(tr("Le son des postes Kenwood arrive par le cable USB : périphérique 'USB Audio CODEC'.\n"
+                     "Retard du son : à augmenter si les lèvres bougent après la voix."))
         tip.setProperty("role", "hint")
         f.addRow(tip)
         return w
@@ -1115,7 +1146,7 @@ class SettingsDialog(QDialog):
         self.t_server = QLineEdit(st["server"])
         self.t_key = QLineEdit(st.get("key", ""))
         self.t_key.setEchoMode(QLineEdit.Password)
-        show = QCheckBox("Afficher")
+        show = QCheckBox(tr("Afficher"))
         show.toggled.connect(lambda on: self.t_key.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
         key_row = QHBoxLayout()
         key_row.addWidget(self.t_key, 1)
@@ -1132,7 +1163,7 @@ class SettingsDialog(QDialog):
         self.t_rate.setSuffix(" kbps")
         self.t_rate.setValue(int(st["bitrate"]))
         self.t_enc = QComboBox()
-        self.t_enc.addItem("Automatique", "auto")
+        self.t_enc.addItem(tr("Automatique"), "auto")
         avail = self.station.encoders or []
         for k, name in ENCODER_NAMES.items():
             ok = (k in avail) if avail else True
@@ -1141,16 +1172,16 @@ class SettingsDialog(QDialog):
         self.t_preset = QComboBox()
         self.t_preset.addItems(X264_PRESETS)
         self.t_preset.setCurrentText(st.get("x264_preset", "veryfast"))
-        f.addRow("Serveur", self.t_server)
-        f.addRow("Clé de stream", key_row)
-        f.addRow("Résolution", self.t_res)
-        f.addRow("Images/s", self.t_fps)
-        f.addRow("Débit vidéo", self.t_rate)
-        f.addRow("Encodeur", self.t_enc)
-        f.addRow("Préréglage x264", self.t_preset)
-        tip = QLabel("Clé de stream : Twitch > Tableau de bord créateur > Paramètres > Stream.\n"
+        f.addRow(tr("Serveur"), self.t_server)
+        f.addRow(tr("Clé de stream"), key_row)
+        f.addRow(tr("Résolution"), self.t_res)
+        f.addRow(tr("Images/s"), self.t_fps)
+        f.addRow(tr("Débit vidéo"), self.t_rate)
+        f.addRow(tr("Encodeur"), self.t_enc)
+        f.addRow(tr("Préréglage x264"), self.t_preset)
+        tip = QLabel(tr("Clé de stream : Twitch > Tableau de bord créateur > Paramètres > Stream.\n"
                      "Sans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\n"
-                     "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.")
+                     "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps."))
         tip.setProperty("role", "hint")
         f.addRow(tip)
         return w
@@ -1179,19 +1210,19 @@ class SettingsDialog(QDialog):
             return cb
 
         # ---- meteo
-        g = QGroupBox("Météo")
+        g = QGroupBox(tr("Météo"))
         f = QFormLayout(g)
-        self.w_enabled = QCheckBox("Afficher la météo sur la vidéo")
+        self.w_enabled = QCheckBox(tr("Afficher la météo sur la vidéo"))
         self.w_enabled.setChecked(bool(wc.get("enabled")))
         f.addRow(self.w_enabled)
         self.w_place = QLineEdit(wc.get("place", ""))
         self.w_place.setPlaceholderText("Flers")
-        find = QPushButton("Rechercher")
+        find = QPushButton(tr("Rechercher"))
         find.clicked.connect(self._w_search)
         row = QHBoxLayout()
         row.addWidget(self.w_place, 1)
         row.addWidget(find)
-        f.addRow("Ville", row)
+        f.addRow(tr("Ville"), row)
         self.w_lat, self.w_lon = QDoubleSpinBox(), QDoubleSpinBox()
         for sp, rng in ((self.w_lat, 90), (self.w_lon, 180)):
             sp.setRange(-rng, rng)
@@ -1199,30 +1230,30 @@ class SettingsDialog(QDialog):
         self.w_lat.setValue(float(wc.get("lat") or 0))
         self.w_lon.setValue(float(wc.get("lon") or 0))
         row = QHBoxLayout()
-        row.addWidget(QLabel("lat."))
+        row.addWidget(QLabel(tr("lat.")))
         row.addWidget(self.w_lat)
-        row.addWidget(QLabel("lon."))
+        row.addWidget(QLabel(tr("lon.")))
         row.addWidget(self.w_lon)
-        f.addRow("Position", row)
-        loc_btn = QPushButton("Utiliser mon locator")
+        f.addRow(tr("Position"), row)
+        loc_btn = QPushButton(tr("Utiliser mon locator"))
         loc_btn.clicked.connect(self._w_from_locator)
         f.addRow("", loc_btn)
         self.w_corner = corner_combo(wc.get("corner", "haut-gauche"))
-        f.addRow("Emplacement", self.w_corner)
+        f.addRow(tr("Emplacement"), self.w_corner)
         self.w_opacity = slider(wc.get("opacity", 100), 30, 100, " %")
-        f.addRow("Opacité du fond", self.w_opacity)
+        f.addRow(tr("Opacité du fond"), self.w_opacity)
         show = wc.get("show", {})
         self.w_show = {}
         grid = QGridLayout()
-        for i, (k, lab, default) in enumerate((("sky", "Temps (icône)", True), ("temp", "Température", True),
-                                               ("wind", "Vent", True), ("pressure", "Pression", True),
-                                               ("humidity", "Humidité", False))):
+        for i, (k, lab, default) in enumerate((("sky", tr("Temps (icône)"), True), ("temp", tr("Température"), True),
+                                               ("wind", tr("Vent"), True), ("pressure", tr("Pression"), True),
+                                               ("humidity", tr("Humidité"), False))):
             cb = QCheckBox(lab)
             cb.setChecked(bool(show.get(k, default)))
             grid.addWidget(cb, i // 2, i % 2)
             self.w_show[k] = cb
-        f.addRow("Afficher", grid)
-        tip = QLabel("Source : Open-Meteo (gratuit, sans inscription). Mise à jour toutes les 15 minutes.")
+        f.addRow(tr("Afficher"), grid)
+        tip = QLabel(tr("Source : Open-Meteo (gratuit, sans inscription). Mise à jour toutes les 15 minutes."))
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)
         f.addRow(tip)
@@ -1231,12 +1262,12 @@ class SettingsDialog(QDialog):
 
         # ---- image fixe
         def file_row(edit, folder=False):
-            b = QPushButton("Parcourir...")
+            b = QPushButton(tr("Parcourir..."))
             def pick():
                 if folder:
-                    d = QFileDialog.getExistingDirectory(self, "Choisir le dossier d'images", edit.text())
+                    d = QFileDialog.getExistingDirectory(self, tr("Choisir le dossier d'images"), edit.text())
                 else:
-                    d, _ = QFileDialog.getOpenFileName(self, "Choisir une image", edit.text(),
+                    d, _ = QFileDialog.getOpenFileName(self, tr("Choisir une image"), edit.text(),
                                                        "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
                 if d:
                     edit.setText(d)
@@ -1246,47 +1277,47 @@ class SettingsDialog(QDialog):
             r.addWidget(b)
             return r
 
-        g = QGroupBox("Image fixe (logo, carte QSL, photo...)")
+        g = QGroupBox(tr("Image fixe (logo, carte QSL, photo...)"))
         f = QFormLayout(g)
         lg = ic["logo"]
         self.l_path = QLineEdit(lg.get("path", ""))
-        f.addRow("Image", file_row(self.l_path))
+        f.addRow(tr("Image"), file_row(self.l_path))
         self.l_corner = corner_combo(lg.get("corner", "bas-droite"))
-        f.addRow("Emplacement", self.l_corner)
-        self.l_size = slider(lg.get("size", 15), 3, 90, " % de la largeur")
-        f.addRow("Taille", self.l_size)
+        f.addRow(tr("Emplacement"), self.l_corner)
+        self.l_size = slider(lg.get("size", 15), 3, 90, tr(" % de la largeur"))
+        f.addRow(tr("Taille"), self.l_size)
         self.l_opacity = slider(lg.get("opacity", 100), 10, 100, " %")
-        f.addRow("Opacité", self.l_opacity)
+        f.addRow(tr("Opacité"), self.l_opacity)
         col2.addWidget(g)
 
-        g = QGroupBox("Diaporama (fait défiler les images d'un dossier)")
+        g = QGroupBox(tr("Diaporama (fait défiler les images d'un dossier)"))
         f = QFormLayout(g)
         sl = ic["slideshow"]
         self.s_folder = QLineEdit(sl.get("folder", ""))
-        f.addRow("Dossier", file_row(self.s_folder, folder=True))
+        f.addRow(tr("Dossier"), file_row(self.s_folder, folder=True))
         self.s_interval = slider(sl.get("interval", 10), 2, 600, " s")
-        f.addRow("Chaque image", self.s_interval)
+        f.addRow(tr("Chaque image"), self.s_interval)
         self.s_corner = corner_combo(sl.get("corner", "bas-gauche"))
-        f.addRow("Emplacement", self.s_corner)
-        self.s_size = slider(sl.get("size", 25), 5, 90, " % de la largeur")
-        f.addRow("Taille", self.s_size)
+        f.addRow(tr("Emplacement"), self.s_corner)
+        self.s_size = slider(sl.get("size", 25), 5, 90, tr(" % de la largeur"))
+        f.addRow(tr("Taille"), self.s_size)
         col2.addWidget(g)
 
-        g = QGroupBox("Écran de pause")
+        g = QGroupBox(tr("Écran de pause"))
         f = QFormLayout(g)
         pz = ic["pause"]
         self.p_logo = QLineEdit(pz.get("logo") or pz.get("path") or "")
-        self.p_logo.setPlaceholderText("vide = l'indicatif de la station en grand")
-        f.addRow("Logo ou image", file_row(self.p_logo))
-        self.p_text1 = QLineEdit(pz.get("text1", "Je reviens dans quelques minutes"))
-        self.p_text1.setPlaceholderText("vide = pas de texte")
-        f.addRow("Texte", self.p_text1)
-        self.p_text2 = QLineEdit(pz.get("text2", "73 et merci de votre patience"))
-        self.p_text2.setPlaceholderText("vide = pas de texte")
-        f.addRow("Texte (2e ligne)", self.p_text2)
+        self.p_logo.setPlaceholderText(tr("vide = l'indicatif de la station en grand"))
+        f.addRow(tr("Logo ou image"), file_row(self.p_logo))
+        self.p_text1 = QLineEdit(pz.get("text1", tr("Je reviens dans quelques minutes")))
+        self.p_text1.setPlaceholderText(tr("vide = pas de texte"))
+        f.addRow(tr("Texte"), self.p_text1)
+        self.p_text2 = QLineEdit(pz.get("text2", tr("73 et merci de votre patience")))
+        self.p_text2.setPlaceholderText(tr("vide = pas de texte"))
+        f.addRow(tr("Texte (2e ligne)"), self.p_text2)
         col2.addWidget(g)
-        tip = QLabel("Les boutons Météo, Image, Diapo et Pause de la fenêtre principale\n"
-                     "affichent ou retirent chaque élément, même pendant le direct.")
+        tip = QLabel(tr("Les boutons Météo, Image, Diapo et Pause de la fenêtre principale\n"
+                     "affichent ou retirent chaque élément, même pendant le direct."))
         tip.setProperty("role", "hint")
         col2.addWidget(tip)
         col2.addStretch(1)
@@ -1301,17 +1332,17 @@ class SettingsDialog(QDialog):
             res = weather_mod.geocode(name)
         except Exception as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, APP_NAME, "Recherche impossible (internet ?) :\n%s" % e)
+            QMessageBox.warning(self, APP_NAME, tr("Recherche impossible (internet ?) :\n%s") % e)
             return
         QApplication.restoreOverrideCursor()
         if not res:
-            QMessageBox.information(self, APP_NAME, "Aucune ville trouvée pour « %s »." % name)
+            QMessageBox.information(self, APP_NAME, tr("Aucune ville trouvée pour « %s ».") % name)
             return
         label, lat, lon, short = res[0]
         if len(res) > 1:
             from PySide6.QtWidgets import QInputDialog
             labels = [r[0] for r in res]
-            choice, ok = QInputDialog.getItem(self, APP_NAME, "Plusieurs villes trouvées :", labels, 0, False)
+            choice, ok = QInputDialog.getItem(self, APP_NAME, tr("Plusieurs villes trouvées :"), labels, 0, False)
             if not ok:
                 return
             label, lat, lon, short = res[labels.index(choice)]
@@ -1342,24 +1373,25 @@ class SettingsDialog(QDialog):
         left = QVBoxLayout()
         h.addLayout(left, 1)
 
-        g = QGroupBox("Couleurs du programme")
+        g = QGroupBox(tr("Couleurs du programme"))
         f = QFormLayout(g)
         self.ap_theme = QComboBox()
-        self.ap_theme.addItems(list(THEMES) + [CUSTOM])
-        self.ap_theme.setCurrentText(self.ap["theme"])
-        self.ap_theme.currentTextChanged.connect(self._ap_theme_changed)
-        f.addRow("Thème", self.ap_theme)
+        for name in list(THEMES) + [CUSTOM]:          # nom traduit, cle francaise dans les reglages
+            self.ap_theme.addItem(tr(name), name)
+        self._set_theme_combo(self.ap["theme"])
+        self.ap_theme.currentIndexChanged.connect(lambda i: self._ap_theme_changed(self.ap_theme.itemData(i)))
+        f.addRow(tr("Thème"), self.ap_theme)
         self.ap_btn = {}
-        for key, label in (("bg", "Fond"), ("text", "Texte"), ("accent", "Boutons / accent")):
+        for key, label in (("bg", tr("Fond")), ("text", tr("Texte")), ("accent", tr("Boutons / accent"))):
             b = QPushButton()
             b.setFixedWidth(160)
             b.clicked.connect(lambda _=False, k=key: self._ap_pick(k))
             if key == "text":
                 row = QHBoxLayout()
                 row.addWidget(b)
-                self.ap_auto = QCheckBox("automatique")
+                self.ap_auto = QCheckBox(tr("automatique"))
                 self.ap_auto.setChecked(bool(self.ap["custom"].get("auto_text", True)))
-                self.ap_auto.setToolTip("Le texte prend tout seul la couleur la plus lisible sur le fond")
+                self.ap_auto.setToolTip(tr("Le texte prend tout seul la couleur la plus lisible sur le fond"))
                 self.ap_auto.toggled.connect(self._ap_auto_toggled)
                 row.addWidget(self.ap_auto)
                 row.addStretch(1)
@@ -1367,39 +1399,39 @@ class SettingsDialog(QDialog):
             else:
                 f.addRow(label, b)
             self.ap_btn[key] = b
-        tip = QLabel("Changer une couleur passe le thème en « Personnalisé ».\n"
-                     "Les textes et l'accent sont toujours rendus lisibles sur le fond.")
+        tip = QLabel(tr("Changer une couleur passe le thème en « Personnalisé ».\n"
+                     "Les textes et l'accent sont toujours rendus lisibles sur le fond."))
         tip.setProperty("role", "hint")
         f.addRow(tip)
         left.addWidget(g)
 
-        g = QGroupBox("Fréquence")
+        g = QGroupBox(tr("Fréquence"))
         f = QFormLayout(g)
         self.ap_freq_btn = QPushButton()
         self.ap_freq_btn.setFixedWidth(160)
         self.ap_freq_btn.clicked.connect(lambda: self._ap_pick("freq"))
-        f.addRow("Couleur de la fréquence", self.ap_freq_btn)
-        self.ap_in_win = QCheckBox("dans la fenêtre du programme")
+        f.addRow(tr("Couleur de la fréquence"), self.ap_freq_btn)
+        self.ap_in_win = QCheckBox(tr("dans la fenêtre du programme"))
         self.ap_in_win.setChecked(self.ap["freq_in_window"])
-        self.ap_in_stream = QCheckBox("dans le bandeau du direct")
+        self.ap_in_stream = QCheckBox(tr("dans le bandeau du direct"))
         self.ap_in_stream.setChecked(self.ap["freq_in_stream"])
         for cb in (self.ap_in_win, self.ap_in_stream):
             cb.toggled.connect(self._ap_refresh)
             f.addRow(cb)
         left.addWidget(g)
 
-        g = QGroupBox("Indicatif et locator (bandeau du direct et écran de pause)")
+        g = QGroupBox(tr("Indicatif et locator (bandeau du direct et écran de pause)"))
         f = QFormLayout(g)
         self.ap_call_btn = QPushButton()
         self.ap_call_btn.setFixedWidth(160)
         self.ap_call_btn.clicked.connect(lambda: self._ap_pick("call"))
-        f.addRow("Couleur de l'indicatif", self.ap_call_btn)
+        f.addRow(tr("Couleur de l'indicatif"), self.ap_call_btn)
         self.ap_loc_btn = QPushButton()
         self.ap_loc_btn.setFixedWidth(160)
         self.ap_loc_btn.clicked.connect(lambda: self._ap_pick("loc"))
-        f.addRow("Couleur du locator", self.ap_loc_btn)
+        f.addRow(tr("Couleur du locator"), self.ap_loc_btn)
         left.addWidget(g)
-        reset = QPushButton("Revenir aux couleurs d'origine")
+        reset = QPushButton(tr("Revenir aux couleurs d'origine"))
         reset.clicked.connect(self._ap_reset)
         left.addWidget(reset)
         left.addStretch(1)
@@ -1422,13 +1454,17 @@ class SettingsDialog(QDialog):
             self.ap["custom"].update({"bg": cur["bg"], "text": cur["text"], "accent": cur["accent"]})
             self.ap["theme"] = CUSTOM
             self.ap_theme.blockSignals(True)
-            self.ap_theme.setCurrentText(CUSTOM)
+            self._set_theme_combo(CUSTOM)
             self.ap_theme.blockSignals(False)
 
     def _ap_auto_toggled(self, on):
         self._ap_to_custom()
         self.ap["custom"]["auto_text"] = on
         self._ap_refresh()
+
+    def _set_theme_combo(self, name):
+        i = self.ap_theme.findData(name)
+        self.ap_theme.setCurrentIndex(max(0, i))
 
     def _ap_theme_changed(self, name):
         self.ap["theme"] = name
@@ -1445,7 +1481,7 @@ class SettingsDialog(QDialog):
             start = QColor(self.ap.get(k) or default)
         else:
             start = QColor(self._ap_current()[key])
-        col = QColorDialog.getColor(start, self, "Choisir une couleur")
+        col = QColorDialog.getColor(start, self, tr("Choisir une couleur"))
         if not col.isValid():
             return
         if key == "freq":
@@ -1467,7 +1503,7 @@ class SettingsDialog(QDialog):
                         "freq_in_window": True, "freq_in_stream": True, "call_color": "", "loc_color": ""})
         self.ap["custom"]["auto_text"] = True
         self.ap_auto.setChecked(True)
-        self.ap_theme.setCurrentText("Système (Windows)")
+        self._set_theme_combo("Système (Windows)")
         self.ap_in_win.setChecked(True)
         self.ap_in_stream.setChecked(True)
         self._ap_refresh()
@@ -1489,26 +1525,27 @@ class SettingsDialog(QDialog):
         if self.ap["freq_color"]:
             paint(self.ap_freq_btn, self.ap["freq_color"])
         else:
-            paint(self.ap_freq_btn, c["text"], "Normale (texte)")
+            paint(self.ap_freq_btn, c["text"], tr("Normale (texte)"))
         paint(self.ap_call_btn, self.ap["call_color"] or "#E8EEF5",
-              None if self.ap["call_color"] else "D'origine (blanc)")
+              None if self.ap["call_color"] else tr("D'origine (blanc)"))
         paint(self.ap_loc_btn, self.ap["loc_color"] or "#7D8A99",
-              None if self.ap["loc_color"] else "D'origine (gris)")
+              None if self.ap["loc_color"] else tr("D'origine (gris)"))
         self.ap_preview.set_colors(c, self.ap)
 
     # ---------------------------------------------------------------- validation
     def accept(self):
         cfg = self.cfg
         cfg["callsign"] = self.e_call.text().strip().upper() or "F4GOP"
+        cfg["language"] = self.c_lang.currentData()
         cfg["locator"] = self.e_loc.text().strip().upper()
         cfg["demo_rigs"] = self.c_demo.isChecked()
         cfg["check_updates"] = self.c_upd.isChecked()
         for rig, d in zip(cfg["rigs"], self.rig_w):
             civ = d["civ"].text().strip().upper()
             rig.update({"enabled": d["enabled"].isChecked(), "label": d["label"].text().strip(),
-                        "brand": d["brand"].currentText(), "model": d["model"].currentData(),
+                        "brand": d["brand"].currentData(), "model": d["model"].currentData(),
                         "force_hamlib": d["force"].isChecked() and
-                        (d["brand"].currentText(), d["model"].currentData()) in rigs.NATIVE,
+                        (d["brand"].currentData(), d["model"].currentData()) in rigs.NATIVE,
                         "civ": civ if all(c in "0123456789ABCDEF" for c in civ) else "",
                         "host": d["host"].text().strip(), "tcp": d["tcp"].value(),
                         "port": port_name(d["port"].currentText()),
@@ -1530,7 +1567,7 @@ class SettingsDialog(QDialog):
         sc["fps"] = int(self.s_fps.currentText())
         for ch, (name, dev) in zip(cfg["audio"]["channels"], self.a_w):
             ch["label"] = name.text().strip() or ch["label"]
-            ch["device"] = "" if dev.currentText() == "(aucun)" else dev.currentText()
+            ch["device"] = "" if dev.currentText() == tr("(aucun)") else dev.currentText()
         st = cfg["stream"]
         st["audio_delay_ms"] = self.a_delay.value()
         st["server"] = self.t_server.text().strip()
@@ -1581,7 +1618,7 @@ class AppearancePreview(QWidget):
         p.fillRect(self.rect(), bg)
         p.setPen(QColor(c["muted"]))
         p.setFont(QFont("Segoe UI", 9))
-        p.drawText(QRectF(8, 4, 300, 16), Qt.AlignLeft, "Aperçu - fenêtre du programme")
+        p.drawText(QRectF(8, 4, 300, 16), Qt.AlignLeft, tr("Aperçu - fenêtre du programme"))
         fw = freq_color(ap, "window", c["bg"]) or txt
         fs = freq_color(ap, "stream") or QColor(232, 238, 245)
         f = QFont("Segoe UI")
@@ -1603,7 +1640,7 @@ class AppearancePreview(QWidget):
         p.drawRoundedRect(b, 4, 4)
         f.setPixelSize(11)
         p.setFont(f)
-        p.drawText(b, Qt.AlignCenter, "Bouton")
+        p.drawText(b, Qt.AlignCenter, tr("Bouton"))
         p.fillRect(QRectF(0, 96, 330, 74), QColor(STREAM_BAND_BG))
         p.fillRect(QRectF(0, 96, 330, 2), QColor(61, 220, 151))
         f.setPixelSize(16)
@@ -1624,5 +1661,5 @@ class AppearancePreview(QWidget):
         f.setBold(False)
         p.setFont(f)
         p.setPen(QColor(125, 138, 153))
-        p.drawText(QRectF(10, 145, 300, 20), Qt.AlignVCenter, "Aperçu - bandeau du direct")
+        p.drawText(QRectF(10, 145, 300, 20), Qt.AlignVCenter, tr("Aperçu - bandeau du direct"))
         p.end()

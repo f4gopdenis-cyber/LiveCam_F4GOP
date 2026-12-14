@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.6.0 — plusieurs langues (F4GOP)
+
+- **LiveCam parle français, anglais, allemand, espagnol et italien** : fenêtre, réglages, messages, journal, et ce qui passe dans le direct (météo, textes de l'écran pause). Par défaut, la langue du système ; à changer dans Réglages → Station → Langue (LiveCam propose de redémarrer). Les boutons standard (OK, Annuler…) suivent aussi la langue.
+- Une langue = un fichier dans `stationlive/lang/` : un OM peut corriger une traduction facilement. Un essai automatique vérifie que chaque texte existe dans toutes les langues.
+- Page GitHub en anglais : README.en.md.
+
+*English: LiveCam is now available in French, English, German, Spanish and Italian (Settings → Station → Language; the system language by default).*
+
 ## Version 0.5.0 — vu-mètre au choix, caméra incrustée déplaçable, météo opaque, Windows 7 (F4GOP)
 
 - **Choix du poste du grand vu-mètre** : clic sur la ligne d'un poste dans le cadre « Postes » pour le mettre en grand (marque « FIXÉ ») ; double-clic pour revenir en automatique (« AUTO » : le poste en émission ou manipulé). Le choix est gardé.

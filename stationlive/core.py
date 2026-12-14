@@ -14,6 +14,7 @@ from .overlay import OverlayRenderer
 from .sources import make_camera, make_screen
 from .weather import Weather
 from . import extras
+from .i18n import tr
 
 FOND = (28, 22, 18)   # BGR
 
@@ -63,10 +64,10 @@ class Station:
         self.encoders = None
         self.ffmpeg_major = ffmpeg_version(self.ffmpeg) if self.ffmpeg else None
         if self.ffmpeg:
-            self.journal.write("FFmpeg trouvé (version %s) : %s" % (self.ffmpeg_major or "?", self.ffmpeg))
+            self.journal.write(tr("FFmpeg trouvé (version %s) : %s") % (self.ffmpeg_major or "?", self.ffmpeg))
         else:
-            self.journal.write("ATTENTION : FFmpeg introuvable - le direct ne pourra pas démarrer. "
-                               "Installez-le : winget install Gyan.FFmpeg")
+            self.journal.write(tr("ATTENTION : FFmpeg introuvable - le direct ne pourra pas démarrer. "
+                               "Installez-le : winget install Gyan.FFmpeg"))
 
     # ------------------------------------------------------------------ sources
     def start(self):
@@ -91,7 +92,7 @@ class Station:
                 rigs.HamlibAutoPoller.rigctld_path = cfg.get("rigctld_path", "")
                 _, _, info = rigs.find_model(rig.get("brand"), rig.get("model"), rig.get("force_hamlib"))
                 if info["proto"] in rigs.SERIAL_PROTOS and cat.serial is None:
-                    self.journal.write("Module pyserial absent : pas de lecture CAT")
+                    self.journal.write(tr("Module pyserial absent : pas de lecture CAT"))
                     continue
                 poller = rigs.make_poller(rig, st, self.journal, self.stop_event, cfg["poll_ms"], self.debug)
                 poller.start()
@@ -144,7 +145,7 @@ class Station:
             if t.is_alive():
                 t.join(timeout)
                 if t.is_alive():
-                    self.journal.write("Attention : '%s' ne s'est pas arrêté à temps"
+                    self.journal.write(tr("Attention : '%s' ne s'est pas arrêté à temps")
                                        % getattr(t, "name", "?"))
 
     def _audio_sink(self, data):
@@ -199,23 +200,23 @@ class Station:
             self.encoders = None
             self.ffmpeg_major = ffmpeg_version(self.ffmpeg) if self.ffmpeg else None
         if not self.ffmpeg:
-            raise RuntimeError("FFmpeg est introuvable.\n\n"
+            raise RuntimeError(tr("FFmpeg est introuvable.\n\n"
                                "Solution 1 : dans un terminal, tapez  winget install Gyan.FFmpeg\n"
                                "Solution 2 : copiez ffmpeg.exe à côté du programme "
                                "(téléchargement : gyan.dev/ffmpeg/builds).\n\n"
-                               "Ensuite, cliquez à nouveau sur « Démarrer le direct ».")
+                               "Ensuite, cliquez à nouveau sur « Démarrer le direct »."))
         st = self.cfg["stream"]
         if target is None:
             key = st.get("key", "").strip()
             if not key:
-                raise RuntimeError("La clé de stream Twitch n'est pas renseignée (Réglages > Twitch).")
+                raise RuntimeError(tr("La clé de stream Twitch n'est pas renseignée (Réglages > Twitch)."))
             if st.get("bandwidth_test"):
                 key += "?bandwidthtest=true"
             target = st["server"].rstrip("/") + "/" + key
         enc = self.chosen_encoder()
 
         # essai a blanc d'une seconde : une option refusee est detectee avant de contacter Twitch
-        self.journal.write("Essai de l'encodage (1 s)...")
+        self.journal.write(tr("Essai de l'encodage (1 s)..."))
         pre = Encoder(self.ffmpeg, self.W, self.H, self.fps, "essai", enc, st, self.journal,
                       self.ffmpeg_major)
         pre.latest_frame = self.latest
@@ -223,23 +224,23 @@ class Station:
         ok, lines = pre.preflight()
         self.encoder = None
         if not ok:
-            raise RuntimeError("L'essai de l'encodage a échoué, le direct n'a pas démarré.\n\n"
-                               "Message de FFmpeg :\n" + "\n".join(lines[-4:] or ["(aucun)"]) +
-                               "\n\nEnvoyez ce message à F4GOP.")
-        self.journal.write("Essai réussi")
+            raise RuntimeError(tr("L'essai de l'encodage a échoué, le direct n'a pas démarré.\n\n"
+                               "Message de FFmpeg :\n") + "\n".join(lines[-4:] or [tr("(aucun)")]) +
+                               tr("\n\nEnvoyez ce message à F4GOP."))
+        self.journal.write(tr("Essai réussi"))
 
         self.encoder = Encoder(self.ffmpeg, self.W, self.H, self.fps, target, enc, st, self.journal,
                                self.ffmpeg_major)
         self.encoder.start()
-        self.journal.write("Diffusion lancee : %dx%d %d i/s, %d kbps, encodeur %s%s" % (
+        self.journal.write(tr("Diffusion lancee : %dx%d %d i/s, %d kbps, encodeur %s%s") % (
             self.W, self.H, self.fps, int(st["bitrate"]), enc,
-            " (test de bande passante)" if st.get("bandwidth_test") and target.startswith("rtmp") else ""))
+            tr(" (test de bande passante)") if st.get("bandwidth_test") and target.startswith("rtmp") else ""))
 
     def end_live(self):
         if self.encoder:
             self.encoder.stop()
             self.encoder = None
-            self.journal.write("Diffusion arretee")
+            self.journal.write(tr("Diffusion arretee"))
 
 
 class Compositor(threading.Thread):
@@ -279,7 +280,7 @@ class Compositor(threading.Thread):
             except Exception as e:      # une image ratee ne doit jamais arreter le direct
                 errors += 1
                 if errors in (1, 100, 1000):
-                    st.journal.write("Composition : erreur %s (%d fois)" % (e, errors))
+                    st.journal.write(tr("Composition : erreur %s (%d fois)") % (e, errors))
                 frame = st.latest if st.latest is not None else placeholder(st.W, st.H, "...")
             st.latest = frame
             enc = st.encoder
@@ -436,7 +437,7 @@ class Compositor(threading.Thread):
         cams = st.camera_frames()
         scr = st.screen_frame()
         top_h = H - band          # zone au-dessus du bandeau pour les scenes avec l'ecran
-        no_cam = "Camera desactivee" if not cams else "Camera non disponible"
+        no_cam = tr("Camera desactivee") if not cams else tr("Camera non disponible")
 
         if st.cfg.get("images", {}).get("pause", {}).get("active"):
             out = self._pause()
@@ -449,7 +450,7 @@ class Compositor(threading.Thread):
         pip_box = None
 
         def cam_box(img, w, h, cover):
-            return fit(img, w, h, cover) if img is not None else placeholder(w, h, "Camera non disponible")
+            return fit(img, w, h, cover) if img is not None else placeholder(w, h, tr("Camera non disponible"))
 
         if scene == "camera" or scr is None:
             if not cams:

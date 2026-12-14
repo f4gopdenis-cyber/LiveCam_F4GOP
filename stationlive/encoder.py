@@ -11,10 +11,11 @@ import threading
 import time
 
 from .config import app_dir
+from .i18n import tr
 
 HW_ENCODERS = ["h264_nvenc", "h264_amf", "h264_qsv"]
 ENCODER_NAMES = {
-    "libx264": "x264 (processeur)",
+    "libx264": tr("x264 (processeur)"),
     "h264_nvenc": "NVENC (NVIDIA)",
     "h264_amf": "AMF (AMD)",
     "h264_qsv": "QuickSync (Intel)",
@@ -217,9 +218,9 @@ class Encoder:
         if t.is_alive():
             self._kill()
             t.join(10)
-            return False, ["aucune image encodee en %d s (PC trop lent ?)" % timeout]
+            return False, [tr("aucune image encodee en %d s (PC trop lent ?)") % timeout]
         code, lines = result.get("r", (None, []))
-        return False, lines or ["FFmpeg s'est arrete (code %s)" % code]
+        return False, lines or [tr("FFmpeg s'est arrete (code %s)") % code]
 
     def _supervise(self):
         while self.live:
@@ -229,14 +230,14 @@ class Encoder:
                 break
             if is_fatal(last_lines):
                 self.error = "\n".join(last_lines[-4:])
-                self.journal.write("Erreur de FFmpeg qui ne se reglera pas en reessayant : direct arrete")
+                self.journal.write(tr("Erreur de FFmpeg qui ne se reglera pas en reessayant : direct arrete"))
                 self.live = False
                 self.stats["state"] = "erreur"
                 return
             self.stats["restarts"] += 1
             self.stats["state"] = "reconnexion"
-            self.journal.write("Diffusion interrompue (code %s) : %s" % (code, " | ".join(last_lines[-3:]) or "?"))
-            self.journal.write("Nouvelle tentative dans 3 s...")
+            self.journal.write(tr("Diffusion interrompue (code %s) : %s") % (code, " | ".join(last_lines[-3:]) or "?"))
+            self.journal.write(tr("Nouvelle tentative dans 3 s..."))
             for _ in range(30):
                 if not self.live:
                     break
@@ -252,7 +253,7 @@ class Encoder:
                                          stdout=subprocess.DEVNULL, creationflags=NO_WINDOW,
                                          bufsize=0)
         except OSError as e:
-            self.journal.write("FFmpeg introuvable ou impossible à lancer : %s" % e)
+            self.journal.write(tr("FFmpeg introuvable ou impossible à lancer : %s") % e)
             self.live = False
             return None, [str(e)]
         proc = self.proc

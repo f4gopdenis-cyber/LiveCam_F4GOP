@@ -7,6 +7,7 @@ import time
 
 import cv2
 import numpy as np
+from .i18n import tr
 
 # RTSP en TCP : plus fiable que l'UDP pour les cameras IP
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
@@ -73,7 +74,7 @@ class CameraSource(FrameSource):
             cap = self.open()
             if not cap.isOpened():
                 if not warned:
-                    self.journal.write("%s : impossible d'ouvrir la source '%s' - nouvel essai toutes les 5 s"
+                    self.journal.write(tr("%s : impossible d'ouvrir la source '%s' - nouvel essai toutes les 5 s")
                                        % (self.name, self.cfg["source"]))
                     warned = True
                 self.ok = False
@@ -81,7 +82,7 @@ class CameraSource(FrameSource):
                 continue
             w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            self.journal.write("%s : ouverte (%dx%d)" % (self.name, w, h))
+            self.journal.write(tr("%s : ouverte (%dx%d)") % (self.name, w, h))
             warned = False
             fails = 0
             while not self.stop_event.is_set():
@@ -89,7 +90,7 @@ class CameraSource(FrameSource):
                 if not ok or img is None:
                     fails += 1
                     if fails > 30:
-                        self.journal.write("%s : plus d'image, reconnexion" % self.name)
+                        self.journal.write(tr("%s : plus d'image, reconnexion") % self.name)
                         break
                     time.sleep(0.03)
                     continue
@@ -106,14 +107,14 @@ class ScreenSource(FrameSource):
     """Capture d'un ecran du PC (ou d'une zone de l'ecran)."""
 
     def __init__(self, screen_cfg, journal):
-        super().__init__("Ecran", journal)
+        super().__init__(tr("Ecran"), journal)
         self.cfg = screen_cfg
 
     def run(self):
         try:
             import mss
         except ImportError:
-            self.journal.write("Ecran : module mss absent (pip install mss)")
+            self.journal.write(tr("Ecran : module mss absent (pip install mss)"))
             return
         period = 1.0 / max(1, int(self.cfg.get("fps", 15)))
         warned = False
@@ -128,7 +129,7 @@ class ScreenSource(FrameSource):
                     x, y, w, h = [int(v) for v in self.cfg.get("crop", [0, 0, 0, 0])]
                     if w > 0 and h > 0:
                         mon = {"left": mon["left"] + x, "top": mon["top"] + y, "width": w, "height": h}
-                    self.journal.write("Ecran : capture %dx%d" % (mon["width"], mon["height"]))
+                    self.journal.write(tr("Ecran : capture %dx%d") % (mon["width"], mon["height"]))
                     warned = False
                     while not self.stop_event.is_set():
                         t = time.perf_counter()
@@ -138,7 +139,7 @@ class ScreenSource(FrameSource):
             except Exception as e:  # ecran indisponible (session verrouillee, pas d'affichage...)
                 self.ok = False
                 if not warned:
-                    self.journal.write("Ecran : capture impossible (%s) - nouvel essai toutes les 5 s" % e)
+                    self.journal.write(tr("Ecran : capture impossible (%s) - nouvel essai toutes les 5 s") % e)
                     warned = True
                 self.stop_event.wait(5)
 
@@ -184,5 +185,5 @@ def make_screen(screen_cfg, journal):
     if not screen_cfg.get("enabled"):
         return None
     if str(screen_cfg.get("monitor")).lower() == "test":
-        return TestSource("Ecran (test)", journal, 1920, 1080, 15, hue=1)
+        return TestSource(tr("Ecran (test)"), journal, 1920, 1080, 15, hue=1)
     return ScreenSource(screen_cfg, journal)

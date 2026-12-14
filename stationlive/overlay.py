@@ -3,6 +3,7 @@
 import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
+from .i18n import tr
 
 VERT = QColor(61, 220, 151)
 ORANGE = QColor(255, 159, 28)
@@ -126,7 +127,7 @@ class OverlayRenderer:
         if not r["connected"]:
             p.setPen(GRIS)
             p.setFont(_font(26 * s, bold=False))
-            p.drawText(QRectF(xf, y, c_freq, h), Qt.AlignRight | Qt.AlignVCenter, "hors ligne")
+            p.drawText(QRectF(xf, y, c_freq, h), Qt.AlignRight | Qt.AlignVCenter, tr("hors ligne"))
             p.setOpacity(1.0)
             return
 

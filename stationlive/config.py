@@ -4,9 +4,10 @@ import copy
 import json
 import os
 import sys
+from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -26,11 +27,12 @@ DEFAULT_CONFIG = {
     ],
     # source : numero de webcam ("0", "1"...), adresse rtsp:// ou http://, ou "test"
     "cameras": [
-        {"name": "Caméra 1", "source": "0", "width": 1280, "height": 720, "fps": 30, "mirror": False},
-        {"name": "Caméra 2", "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
+        {"name": tr("Caméra 1"), "source": "0", "width": 1280, "height": 720, "fps": 30, "mirror": False},
+        {"name": tr("Caméra 2"), "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
     ],
     "active_cameras": [0],       # cameras activees (0, 1 ou les 2)
     "dual_layout": "side",       # 2 cameras : "side" = cote a cote, "pip" = incrustation
+    "language": "auto",                       # auto = langue du systeme ; fr, en, de, es, it
     "dual_swap": False,
     "pip": {"pos": None, "size": 30},          # camera incrustee : position (fraction) et largeur en %
     "meter_rig": None,                         # poste du grand vu-metre (None = automatique)          # True = camera 2 en grand / a gauche
@@ -40,9 +42,9 @@ DEFAULT_CONFIG = {
     "audio": {
         "channels": [
             # peripheriques de la station F4GOP (ignores s'ils n'existent pas sur le PC)
-            {"label": "Poste 1", "device": "TS-890 (2- USB AUDIO  CODEC)", "gain": 1.0, "muted": False},
-            {"label": "Poste 2", "device": "TS-990 (USB Audio CODEC )", "gain": 1.0, "muted": False},
-            {"label": "Micro", "device": "Microphone (NewEye 62)", "gain": 1.0, "muted": False},
+            {"label": tr("Poste 1"), "device": "TS-890 (2- USB AUDIO  CODEC)", "gain": 1.0, "muted": False},
+            {"label": tr("Poste 2"), "device": "TS-990 (USB Audio CODEC )", "gain": 1.0, "muted": False},
+            {"label": tr("Micro"), "device": "Microphone (NewEye 62)", "gain": 1.0, "muted": False},
         ]
     },
     "appearance": {
@@ -65,7 +67,7 @@ DEFAULT_CONFIG = {
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",
-                  "text1": "Je reviens dans quelques minutes", "text2": "73 et merci de votre patience"},
+                  "text1": tr("Je reviens dans quelques minutes"), "text2": tr("73 et merci de votre patience")},
     },
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
@@ -82,8 +84,8 @@ DEFAULT_CONFIG = {
 }
 
 SCENES = [
-    ("camera", "Caméra plein écran"),
-    ("side", "Écran et caméra côte à côte"),
+    ("camera", tr("Caméra plein écran")),
+    ("side", tr("Écran et caméra côte à côte")),
 ]
 
 

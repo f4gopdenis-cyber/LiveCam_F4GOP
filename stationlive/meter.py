@@ -6,6 +6,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QWidget
+from .i18n import tr
 
 GREEN = QColor(61, 220, 151)
 RED = QColor(255, 59, 59)
@@ -126,8 +127,8 @@ class RigPanel(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._animate)
         self.timer.start(30)
-        self.setToolTip("Clic sur un poste : il passe dans le grand vu-mètre\n"
-                        "Double-clic : retour en automatique (le poste en émission ou manipulé)")
+        self.setToolTip(tr("Clic sur un poste : il passe dans le grand vu-mètre\n"
+                        "Double-clic : retour en automatique (le poste en émission ou manipulé)"))
 
     def set_colors(self, accent, freq_col, danger=None):
         self.accent, self.freq_col = accent, freq_col
@@ -208,7 +209,7 @@ class RigPanel(QWidget):
             p.drawRoundedRect(tag, 4, 4)
             p.setPen(QColor(255, 255, 255))
             p.setFont(_font(9, True))
-            p.drawText(tag, Qt.AlignCenter, "AUTO" if self.pinned is None else "FIXÉ")
+            p.drawText(tag, Qt.AlignCenter, tr("AUTO") if self.pinned is None else tr("FIXÉ"))
 
         # ligne du poste actif
         y = METER_H + 10
@@ -233,7 +234,7 @@ class RigPanel(QWidget):
         else:
             p.setPen(txt)
             p.setFont(_font(14))
-            p.drawText(QRectF(x0 + 84, y, 200, 28), Qt.AlignLeft | Qt.AlignVCenter, "hors ligne")
+            p.drawText(QRectF(x0 + 84, y, 200, 28), Qt.AlignLeft | Qt.AlignVCenter, tr("hors ligne"))
 
         # ligne compacte de l'autre poste
         others = [o for j, o in enumerate(rigs) if j != i]
@@ -258,6 +259,6 @@ class RigPanel(QWidget):
                            "TX" if otx else o["s_text"])
             else:
                 p.setFont(_font(12))
-                p.drawText(QRectF(x0 + 84, y2, 200, 24), Qt.AlignLeft | Qt.AlignVCenter, "hors ligne")
+                p.drawText(QRectF(x0 + 84, y2, 200, 24), Qt.AlignLeft | Qt.AlignVCenter, tr("hors ligne"))
             p.setOpacity(1.0)
         p.end()

@@ -14,7 +14,8 @@ if LEGACY:
     hamlib += [(f, ".") for f in glob.glob("ffmpeg_bin/*.exe")]
 datas = collect_data_files("certifi") + [("CHANGELOG.md", "."), ("README.md", "."), ("THIRD_PARTY.md", "."),
                                          ("LICENSE", "."),
-                                         ("stationlive/assets", "stationlive/assets")]
+                                         ("stationlive/assets", "stationlive/assets"),
+                                         ("stationlive/lang", "stationlive/lang")]
 
 a = Analysis(["station_live.py"], pathex=["."], binaries=hamlib, datas=datas,
              hiddenimports=["certifi", "serial.tools.list_ports"],

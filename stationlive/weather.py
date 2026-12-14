@@ -5,27 +5,30 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from .i18n import tr
 
 API = "https://api.open-meteo.com/v1/forecast"
 GEO = "https://geocoding-api.open-meteo.com/v1/search"
 UA = {"User-Agent": "LiveCam-F4GOP"}
 
 # codes meteo WMO -> (texte, icone)
-WMO = {0: ("Ciel clair", "soleil"), 1: ("Peu nuageux", "soleil_nuage"), 2: ("Éclaircies", "soleil_nuage"),
-       3: ("Couvert", "nuage"), 45: ("Brouillard", "brouillard"), 48: ("Brouillard givrant", "brouillard"),
-       51: ("Bruine", "pluie"), 53: ("Bruine", "pluie"), 55: ("Bruine forte", "pluie"),
-       56: ("Bruine verglaçante", "pluie"), 57: ("Bruine verglaçante", "pluie"),
-       61: ("Pluie faible", "pluie"), 63: ("Pluie", "pluie"), 65: ("Forte pluie", "pluie"),
-       66: ("Pluie verglaçante", "pluie"), 67: ("Pluie verglaçante", "pluie"),
-       71: ("Neige faible", "neige"), 73: ("Neige", "neige"), 75: ("Forte neige", "neige"), 77: ("Neige", "neige"),
-       80: ("Averses", "pluie"), 81: ("Averses", "pluie"), 82: ("Fortes averses", "pluie"),
-       85: ("Averses de neige", "neige"), 86: ("Averses de neige", "neige"),
-       95: ("Orage", "orage"), 96: ("Orage et grêle", "orage"), 99: ("Orage et grêle", "orage")}
+WMO = {0: (tr("Ciel clair"), "soleil"), 1: (tr("Peu nuageux"), "soleil_nuage"), 2: (tr("Éclaircies"), "soleil_nuage"),
+       3: (tr("Couvert"), "nuage"), 45: (tr("Brouillard"), "brouillard"), 48: (tr("Brouillard givrant"), "brouillard"),
+       51: (tr("Bruine"), "pluie"), 53: (tr("Bruine"), "pluie"), 55: (tr("Bruine forte"), "pluie"),
+       56: (tr("Bruine verglaçante"), "pluie"), 57: (tr("Bruine verglaçante"), "pluie"),
+       61: (tr("Pluie faible"), "pluie"), 63: (tr("Pluie"), "pluie"), 65: (tr("Forte pluie"), "pluie"),
+       66: (tr("Pluie verglaçante"), "pluie"), 67: (tr("Pluie verglaçante"), "pluie"),
+       71: (tr("Neige faible"), "neige"), 73: (tr("Neige"), "neige"), 75: (tr("Forte neige"), "neige"), 77: (tr("Neige"), "neige"),
+       80: (tr("Averses"), "pluie"), 81: (tr("Averses"), "pluie"), 82: (tr("Fortes averses"), "pluie"),
+       85: (tr("Averses de neige"), "neige"), 86: (tr("Averses de neige"), "neige"),
+       95: (tr("Orage"), "orage"), 96: (tr("Orage et grêle"), "orage"), 99: (tr("Orage et grêle"), "orage")}
 
 DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
 
 
 def wind_dir(deg):
+    if tr("O") != "O":       # points cardinaux de la langue (O = ouest en francais, W en anglais...)
+        return [tr("dir:" + d) for d in DIRS][int((float(deg) % 360) / 22.5 + 0.5) % 16]
     return DIRS[int((float(deg) % 360) / 22.5 + 0.5) % 16]
 
 
@@ -118,7 +121,7 @@ class Weather(threading.Thread):
                         self.data = None
                         self.version += 1
                     if not warned:
-                        self.journal.write("Météo indisponible (%s) - nouvel essai plus tard" % e)
+                        self.journal.write(tr("Météo indisponible (%s) - nouvel essai plus tard") % e)
                         warned = True
                     self.stop_event.wait(120)
                     continue
@@ -133,7 +136,7 @@ class Weather(threading.Thread):
             self.data = self.fetch()
             self.version += 1
         except Exception as e:
-            self.journal.write("Météo indisponible (%s)" % e)
+            self.journal.write(tr("Météo indisponible (%s)") % e)
 
     def stop(self):
         self.stop_event.set()

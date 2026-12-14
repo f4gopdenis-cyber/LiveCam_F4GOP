@@ -9,7 +9,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["stationlive/**", "station_live.py", "LiveCam.spec", "CHANGELOG.md", ".github/**", "requirements.txt", "requirements-win7.txt", "tests/**"]
+    paths: ["stationlive/**", "station_live.py", "LiveCam.spec", "CHANGELOG.md", ".github/**", "requirements.txt", "requirements-win7.txt", "tests/**", "tools_i18n.py"]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,8 @@ jobs:
         run: python tests/test_toutes_marques.py | tee postes.log && grep -q "TOUS LES POSTES OK" postes.log
       - name: Mise à jour automatique (faux GitHub)
         run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
+      - name: Langues (tous les textes traduits)
+        run: python tests/test_langues.py
 
   linux:
     needs: tests

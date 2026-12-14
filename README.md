@@ -2,6 +2,8 @@
 
 # LiveCam F4GOP
 
+*[English version](README.en.md)*
+
 Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un seul programme :
 
 - caméras de tous types : webcam USB, carte de capture, caméra IP/Wi-Fi (RTSP ou HTTP), caméra virtuelle
@@ -10,6 +12,7 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 - son des postes (carte son USB) et micro, avec vumètre, volume et coupure
 - encodage automatique : NVENC, AMF, QuickSync, ou x264 sur le processeur
 - reconnexion automatique si la connexion est coupée
+- **langues : français, English, Deutsch, Español, Italiano** (Réglages → Station → Langue ; par défaut, celle du système)
 
 ![Fenêtre](docs/fenetre.png)
 

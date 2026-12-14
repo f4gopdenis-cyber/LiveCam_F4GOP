@@ -6,6 +6,7 @@ import threading
 import time
 
 import numpy as np
+from .i18n import tr
 
 def _import_sounddevice():
     """Comme TxPix : sous Windows, sounddevice prendrait d'abord un « portaudio.dll » laisse dans le PATH
@@ -125,7 +126,7 @@ class AudioEngine(threading.Thread):
         with PA_LOCK:
             idx, info = _device_index(name)
         if idx is None:
-            self.journal.write("Son '%s' : peripherique '%s' introuvable" % (ch.cfg["label"], name))
+            self.journal.write(tr("Son '%s' : peripherique '%s' introuvable") % (ch.cfg["label"], name))
             return
         nch = min(2, info["max_input_channels"])
 
@@ -139,14 +140,14 @@ class AudioEngine(threading.Thread):
                 ch.stream = sd.InputStream(device=idx, samplerate=RATE, channels=nch,
                                            dtype="float32", blocksize=480, callback=cb)
                 ch.stream.start()
-            self.journal.write("Son '%s' : %s" % (ch.cfg["label"], name))
+            self.journal.write(tr("Son '%s' : %s") % (ch.cfg["label"], name))
         except Exception as e:
-            self.journal.write("Son '%s' : ouverture impossible (%s)" % (ch.cfg["label"], e))
+            self.journal.write(tr("Son '%s' : ouverture impossible (%s)") % (ch.cfg["label"], e))
             ch.stream = None
 
     def run(self):
         if sd is None:
-            self.journal.write("Son : module sounddevice indisponible - le direct sera muet")
+            self.journal.write(tr("Son : module sounddevice indisponible - le direct sera muet"))
         for ch in self.channels:
             self._open(ch)
         nxt = time.perf_counter()
