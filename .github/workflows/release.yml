@@ -132,6 +132,18 @@ jobs:
             if ((Test-Path $log) -and (Select-String -Path $log -Pattern "redemarre" -Quiet)) { $ok = $true; break }
           }
           if (Test-Path $log) { Get-Content $log }
+          if (-not $ok) {
+            echo "--- diagnostic ---"
+            $work = Join-Path $env:TEMP "LiveCam_F4GOP_update"
+            Get-ChildItem $work -ErrorAction SilentlyContinue | Format-Table Name, Length
+            Get-Process cmd, LiveCam_F4GOP -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, Path
+            $bat = Join-Path $work "maj_livecam.bat"
+            if (Test-Path $bat) {
+              echo "--- script lance a la main (pid termine) ---"
+              cmd /c "`"$bat`" 1 `"$PWD\dist\LiveCam_F4GOP`" `"$app`" `"$work`" LiveCam_F4GOP.exe `"$work\maj2.log`"" 2>&1 | Select-Object -First 40
+              Get-Content "$work\maj2.log" -ErrorAction SilentlyContinue
+            }
+          }
           $p = Get-Process LiveCam_F4GOP -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app*" }
           $p | Stop-Process -Force -ErrorAction SilentlyContinue
           if (-not $ok -or -not $p) { throw "LiveCam n'a pas redemarre apres la mise a jour" }
