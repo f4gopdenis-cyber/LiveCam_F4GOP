@@ -26,6 +26,16 @@ IMG = os.path.join(D, "images")
 VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.7.1"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
+_LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
+
+
+class _L:
+    def __mod__(self, name):
+        return _LINK.format(name)
+
+
+LINK = _L()
+
 
 F = next((d for d in ("/usr/share/fonts/truetype/dejavu/", "C:/Windows/Fonts/")
           if os.path.exists(os.path.join(d, "DejaVuSans.ttf"))), None)
@@ -123,11 +133,12 @@ TXT = {
             "Un <b>compte Twitch</b> et une connexion Internet avec au moins 5 Mb/s en envoi.",
         ],
         "s2": "2. Télécharger LiveCam",
-        "dl": "Va sur la page des versions : <b>%s</b> et prends le fichier qui correspond à ton PC :" % REL,
-        "dl_head": ["Fichier", "Pour"],
-        "dl_rows": [["LiveCam_F4GOP_Windows.zip", "Windows 10 et 11 (64 bits)"],
-                    ["LiveCam_F4GOP_Win7.zip", "Windows 7, 8 et 8.1 (64 bits) — FFmpeg déjà inclus"],
-                    ["LiveCam_F4GOP_Linux.tar.gz", "Linux 64 bits"]],
+        "dl": "Clique sur le lien de ton PC : il télécharge <b>toujours la dernière version</b>. "
+              "Toutes les versions : <b>%s</b>" % REL,
+        "dl_head": ["Ton PC", "Lien direct"],
+        "dl_rows": [["Windows 10 et 11 (64 bits)", LINK % "LiveCam_F4GOP_Windows.zip"],
+                    ["Windows 7, 8 et 8.1 (64 bits)", LINK % "LiveCam_F4GOP_Win7.zip"],
+                    ["Linux 64 bits", LINK % "LiveCam_F4GOP_Linux.tar.gz"]],
         "s3": "3. Installer sous Windows 10 et 11",
         "win": [
             "Fais un <b>clic droit</b> sur <b>LiveCam_F4GOP_Windows.zip</b> → <b>Extraire tout…</b>, et choisis "
@@ -137,9 +148,8 @@ TXT = {
             "Si Windows affiche « <b>Windows a protégé votre ordinateur</b> », clique sur "
             "<b>Informations complémentaires</b>, puis sur <b>Exécuter quand même</b>. C'est normal pour un "
             "programme de radioamateur qui n'est pas vendu dans le commerce.",
-            "Installe <b>FFmpeg</b> une seule fois : clic droit sur le bouton Démarrer → <b>Terminal</b> "
-            "(ou <b>Windows PowerShell</b>), tape la commande ci-dessous, puis <b>Entrée</b>. Ferme et relance "
-            "LiveCam après l'installation.",
+            "<b>FFmpeg et Hamlib sont fournis</b> avec LiveCam : rien d'autre à installer. (Si FFmpeg manquait "
+            "quand même, LiveCam propose de l'installer au démarrage : réponds <b>Oui</b>.)",
         ],
         "ffmpeg": "winget install Gyan.FFmpeg",
         "gpu": "<b>Carte graphique :</b> si le Gestionnaire de périphériques affiche « <b>Carte de base "
@@ -148,7 +158,7 @@ TXT = {
                "AMD ou NVIDIA). LiveCam trouve ensuite tout seul l'encodeur de la carte.",
         "s3b": "Windows 7, 8 et 8.1",
         "win7": "Même chose avec <b>LiveCam_F4GOP_Win7.zip</b> (il arrive quelques minutes après les autres "
-                "fichiers d'une nouvelle version). FFmpeg est déjà dans le zip : rien d'autre à installer. Sur un "
+                "fichiers d'une nouvelle version). Sur un "
                 "vieux PC, préfère 1280×720 et 2500 kb/s.",
         "s3c": "Linux",
         "lin": [
@@ -224,7 +234,8 @@ TXT = {
              "« Muet » n'est pas coché dans la fenêtre principale."],
             ["Caméra noire", "Une caméra ne s'ouvre que dans un seul programme : ferme Skype, Zoom, l'appli "
              "Caméra de Windows…"],
-            ["« FFmpeg introuvable »", "Installe FFmpeg (winget install Gyan.FFmpeg), puis relance LiveCam."],
+            ["« FFmpeg introuvable »", "Réponds <b>Oui</b> quand LiveCam propose d'installer FFmpeg, ou "
+             "télécharge à nouveau LiveCam (FFmpeg est dans le zip)."],
             ["Image saccadée, vitesse sous 1.00x", "Baisse à 1280×720 et 3000 à 4500 kbps, préréglage "
              "veryfast ou ultrafast ; installe le pilote de la carte graphique."],
             ["LiveCam se ferme tout seul", "La cause est écrite dans <b>crash.log</b>, dans %APPDATA%\\LiveCamF4GOP\\. "
@@ -249,11 +260,12 @@ TXT = {
             "A <b>Twitch account</b> and an Internet connection with at least 5 Mb/s upload.",
         ],
         "s2": "2. Download LiveCam",
-        "dl": "Go to the releases page: <b>%s</b> and take the file for your PC:" % REL,
-        "dl_head": ["File", "For"],
-        "dl_rows": [["LiveCam_F4GOP_Windows.zip", "Windows 10 and 11 (64-bit)"],
-                    ["LiveCam_F4GOP_Win7.zip", "Windows 7, 8 and 8.1 (64-bit) — FFmpeg already included"],
-                    ["LiveCam_F4GOP_Linux.tar.gz", "Linux 64-bit"]],
+        "dl": "Click the link for your PC: it always downloads <b>the latest version</b>. "
+              "All versions: <b>%s</b>" % REL,
+        "dl_head": ["Your PC", "Direct link"],
+        "dl_rows": [["Windows 10 and 11 (64-bit)", LINK % "LiveCam_F4GOP_Windows.zip"],
+                    ["Windows 7, 8 and 8.1 (64-bit)", LINK % "LiveCam_F4GOP_Win7.zip"],
+                    ["Linux 64-bit", LINK % "LiveCam_F4GOP_Linux.tar.gz"]],
         "s3": "3. Install on Windows 10 and 11",
         "win": [
             "<b>Right-click</b> <b>LiveCam_F4GOP_Windows.zip</b> → <b>Extract All…</b>, and choose for example "
@@ -262,8 +274,8 @@ TXT = {
             "folder, with the <b>_internal</b> subfolder.",
             "If Windows shows \"<b>Windows protected your PC</b>\", click <b>More info</b>, then <b>Run anyway</b>. "
             "This is normal for a ham radio program that is not sold in shops.",
-            "Install <b>FFmpeg</b> once: right-click the Start button → <b>Terminal</b> (or <b>Windows "
-            "PowerShell</b>), type the command below, then <b>Enter</b>. Close and restart LiveCam afterwards.",
+            "<b>FFmpeg and Hamlib are included</b> with LiveCam: nothing else to install. (If FFmpeg were "
+            "missing anyway, LiveCam offers to install it at startup: answer <b>Yes</b>.)",
         ],
         "ffmpeg": "winget install Gyan.FFmpeg",
         "gpu": "<b>Graphics card:</b> if Device Manager shows \"<b>Microsoft Basic Display Adapter</b>\", the "
@@ -272,7 +284,7 @@ TXT = {
                "card's encoder by itself.",
         "s3b": "Windows 7, 8 and 8.1",
         "win7": "Same with <b>LiveCam_F4GOP_Win7.zip</b> (it arrives a few minutes after the other files of a new "
-                "version). FFmpeg is already in the zip: nothing else to install. On an old PC, prefer 1280×720 "
+                "version). On an old PC, prefer 1280×720 "
                 "and 2500 kb/s.",
         "s3c": "Linux",
         "lin": [
@@ -345,7 +357,8 @@ TXT = {
             ["No audio on the stream", "Audio tab: choose \"USB Audio CODEC\" for the radio, and check that "
              "\"Mute\" is not ticked in the main window."],
             ["Black camera", "A camera opens in only one program: close Skype, Zoom, the Windows Camera app…"],
-            ["\"FFmpeg not found\"", "Install FFmpeg (winget install Gyan.FFmpeg), then restart LiveCam."],
+            ["\"FFmpeg not found\"", "Answer <b>Yes</b> when LiveCam offers to install FFmpeg, or download "
+             "LiveCam again (FFmpeg is in the zip)."],
             ["Jerky picture, speed below 1.00x", "Lower to 1280×720 and 3000 to 4500 kbps, preset veryfast or "
              "ultrafast; install the graphics card driver."],
             ["LiveCam closes by itself", "The cause is written in <b>crash.log</b>, in %APPDATA%\\LiveCamF4GOP\\. "
@@ -382,7 +395,7 @@ def build(lang):
     s += [P(t["s2"], "h1"), P(t["dl"]), TAB(t["dl_head"], t["dl_rows"], [62, 108]), Spacer(1, 3 * mm)]
     # 3
     w = NUM(t["win"])
-    s += [P(t["s3"], "h1")] + w + [P(t["ffmpeg"], "code"), BOX(t["gpu"], WARN, colors.HexColor("#e0a030")),
+    s += [P(t["s3"], "h1")] + w + [BOX(t["gpu"], WARN, colors.HexColor("#e0a030")),
                                     P(t["s3b"], "h2"), P(t["win7"]), P(t["s3c"], "h2")]
     lin = NUM(t["lin"])
     s += [lin[0], P(t["lin_cmd"], "code")] + lin[1:]

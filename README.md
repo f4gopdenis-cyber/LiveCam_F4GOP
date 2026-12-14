@@ -4,6 +4,18 @@
 
 *[English version](README.en.md)*
 
+## ⬇️ Télécharger la dernière version
+
+[![Dernière version](https://img.shields.io/github/v/release/f4gopdenis-cyber/LiveCam_F4GOP?label=derni%C3%A8re%20version&color=2ea44f)](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest)
+
+| Ton PC | Lien direct (toujours la dernière version) |
+|---|---|
+| **Windows 10 / 11** (64 bits) | **[LiveCam_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Windows.zip)** |
+| **Windows 7 / 8 / 8.1** (64 bits) | **[LiveCam_F4GOP_Win7.zip](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Win7.zip)** |
+| **Linux** (64 bits) | **[LiveCam_F4GOP_Linux.tar.gz](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Linux.tar.gz)** |
+
+FFmpeg et Hamlib sont fournis : décompresse, lance **LiveCam_F4GOP.exe**, c'est tout. Ensuite, LiveCam se met à jour tout seul (bandeau orange au démarrage). Quoi de neuf ? → [CHANGELOG](CHANGELOG.md) · toutes les versions : [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases)
+
 Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un seul programme :
 
 - caméras de tous types : webcam USB, carte de capture, caméra IP/Wi-Fi (RTSP ou HTTP), caméra virtuelle
@@ -48,8 +60,8 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 
 ## 2. Installation et mises à jour
 
-1. Télécharge **LiveCam_F4GOP_Windows.zip** dans les [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest), décompresse-le (par exemple dans Documents), puis lance **LiveCam_F4GOP.exe** dans le dossier LiveCam_F4GOP. Hamlib est intégré. Garde le dossier en entier, avec `_internal`.
-2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
+1. Télécharge **[LiveCam_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Windows.zip)** (la dernière version), décompresse-le (clic droit → *Extraire tout…*, par exemple dans Documents), puis lance **LiveCam_F4GOP.exe** dans le dossier LiveCam_F4GOP. **FFmpeg et Hamlib sont fournis** : rien d'autre à installer. Garde le dossier en entier, avec `_internal`.
+2. Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.
 3. **Mises à jour automatiques** : au démarrage, LiveCam propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
 ### Sous Windows 7, 8 ou 8.1 (64 bits)

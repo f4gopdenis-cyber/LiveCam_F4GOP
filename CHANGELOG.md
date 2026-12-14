@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.7.2 — FFmpeg fourni, liens de téléchargement directs
+
+- **FFmpeg est fourni dans LiveCam_F4GOP_Windows.zip** (comme dans la version Windows 7/8) : plus de `winget install Gyan.FFmpeg` à taper. On décompresse, on lance, ça marche.
+- S'il manque quand même (fichier effacé par un antivirus…), LiveCam propose au démarrage d'**installer FFmpeg** tout seul (winget), puis vérifie qu'il est là.
+- Page GitHub et guide PDF : **« Télécharger la dernière version »** avec un lien direct pour Windows 10/11, Windows 7/8 et Linux, qui donne toujours la dernière version ; l'étape FFmpeg est retirée.
+
+*English: FFmpeg is now included in the Windows 10/11 zip (no more winget command); if it is missing anyway, LiveCam offers to install it. Direct "download the latest version" links on the GitHub page and in the guide.*
+
 ## Version 0.7.1 — guide d'installation en PDF
 
 - **Guide d'installation** en PDF (français et anglais), livré à côté de `LiveCam_F4GOP.exe` : téléchargement, installation sous Windows 10/11, 7/8 et Linux, FFmpeg, réglages onglet par onglet avec captures, premier direct, mises à jour, en cas de problème.

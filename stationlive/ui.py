@@ -382,6 +382,65 @@ class MainWindow(QMainWindow):
             pass
         if cfg.get("check_updates", True):
             QTimer.singleShot(4000, lambda: self.check_updates(manual=False))
+        QTimer.singleShot(2500, self.offer_ffmpeg)            # 0.7.2
+
+    # ---------------------------------------------------------------- FFmpeg
+    def offer_ffmpeg(self):
+        """0.7.2 : FFmpeg est fourni avec LiveCam ; s'il manque quand même (lancé depuis les sources,
+        fichier effacé par un antivirus…), LiveCam propose de l'installer avec winget, sans commande à taper."""
+        if not self.station or self.station.ffmpeg or sys.platform != "win32":
+            return
+        import shutil
+        if not shutil.which("winget"):
+            QMessageBox.warning(self, APP_NAME, tr("FFmpeg est introuvable : le direct ne pourra pas démarrer.\n"
+                                "Téléchargez à nouveau LiveCam (FFmpeg est fourni dans le zip) : %s") % updater.PAGE_URL)
+            return
+        if QMessageBox.question(self, APP_NAME, tr("FFmpeg est introuvable : le direct ne pourra pas démarrer.\n\n"
+                                "Installer FFmpeg maintenant ? (winget install Gyan.FFmpeg, 1 à 3 minutes)")) \
+                != QMessageBox.Yes:
+            return
+        self.install_ffmpeg()
+
+    def install_ffmpeg(self):
+        import subprocess
+        from .encoder import NO_WINDOW, find_ffmpeg
+        res = {}
+
+        def work():
+            try:
+                r = subprocess.run(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--silent",
+                                    "--accept-source-agreements", "--accept-package-agreements"],
+                                   capture_output=True, timeout=900, creationflags=NO_WINDOW)
+                res["out"] = (r.stdout or b"").decode("utf-8", "replace")[-400:]
+            except Exception as e:
+                res["out"] = str(e)
+            res["done"] = True
+        threading.Thread(target=work, daemon=True).start()
+        self.journal.write(tr("Installation de FFmpeg (winget)..."))
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Information)
+        box.setWindowTitle(APP_NAME)
+        box.setText(tr("Installation de FFmpeg en cours (1 à 3 minutes)..."))
+        box.setStandardButtons(QMessageBox.NoButton)
+        box.show()
+
+        def check():
+            if not res.get("done"):
+                QTimer.singleShot(500, check)
+                return
+            box.done(0)
+            path = find_ffmpeg()
+            if path:
+                self.station.ffmpeg, self.station.encoders = path, None
+                threading.Thread(target=self.station.available_encoders, daemon=True).start()
+                self.journal.write(tr("FFmpeg installé : %s") % path)
+                QMessageBox.information(self, APP_NAME, tr("FFmpeg est installé : le direct peut démarrer."))
+            else:
+                self.journal.write(tr("FFmpeg : l'installation n'a pas abouti (%s)") % res.get("out", "").strip())
+                QMessageBox.warning(self, APP_NAME, tr("L'installation de FFmpeg n'a pas abouti.\n"
+                                    "Téléchargez à nouveau LiveCam (FFmpeg est fourni dans le zip) : %s")
+                                    % updater.PAGE_URL)
+        QTimer.singleShot(500, check)
 
     # ---------------------------------------------------------------- station
     def start_station(self):

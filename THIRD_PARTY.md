@@ -11,6 +11,7 @@
 | [pySerial](https://github.com/pyserial/pyserial) | BSD | ports COM |
 | [certifi](https://github.com/certifi/python-certifi) | MPL 2.0 | certificats HTTPS (mise à jour, météo) |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 (données) | météo |
+| [FFmpeg](https://ffmpeg.org) (build « essentials » de [Gyan](https://www.gyan.dev/ffmpeg/builds/), `ffmpeg.exe` dans `_internal`, versions Windows) | GPL 3 | encodage et envoi vers Twitch |
 
-**FFmpeg n'est pas fourni** avec LiveCam (licence GPL) : installez-le avec `winget install Gyan.FFmpeg`.
+FFmpeg est un programme séparé, lancé par LiveCam ; il est fourni tel quel, sans modification. Son code source est disponible sur https://ffmpeg.org et https://github.com/GyanD/codexffmpeg (lien vers les sources de chaque version).
 Le code source de Hamlib est disponible sur https://github.com/Hamlib/Hamlib.

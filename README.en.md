@@ -4,6 +4,18 @@
 
 *[Version française](README.md)*
 
+## ⬇️ Download the latest version
+
+[![Latest version](https://img.shields.io/github/v/release/f4gopdenis-cyber/LiveCam_F4GOP?label=latest%20version&color=2ea44f)](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest)
+
+| Your PC | Direct link (always the latest version) |
+|---|---|
+| **Windows 10 / 11** (64-bit) | **[LiveCam_F4GOP_Windows.zip](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Windows.zip)** |
+| **Windows 7 / 8 / 8.1** (64-bit) | **[LiveCam_F4GOP_Win7.zip](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Win7.zip)** |
+| **Linux** (64-bit) | **[LiveCam_F4GOP_Linux.tar.gz](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases/latest/download/LiveCam_F4GOP_Linux.tar.gz)** |
+
+FFmpeg and Hamlib are included: unzip, run **LiveCam_F4GOP.exe**, that's all. Afterwards LiveCam updates itself (orange banner at startup). What's new? → [CHANGELOG](CHANGELOG.md) · all versions: [Releases](https://github.com/f4gopdenis-cyber/LiveCam_F4GOP/releases)
+
 Live streaming of your radio station to **Twitch**, **without OBS**, in a single program:
 
 - cameras of every kind: USB webcam, capture card, IP/Wi-Fi camera (RTSP or HTTP), virtual camera; two cameras at once (side by side or picture-in-picture, movable with the mouse)
@@ -48,10 +60,10 @@ Download from the [latest release](https://github.com/f4gopdenis-cyber/LiveCam_F
 | File | For |
 |---|---|
 | **LiveCam_F4GOP_Windows.zip** | Windows 10 and 11 (64-bit) |
-| **LiveCam_F4GOP_Win7.zip** | Windows 7, 8 and 8.1 (64-bit) — FFmpeg included |
+| **LiveCam_F4GOP_Win7.zip** | Windows 7, 8 and 8.1 (64-bit) |
 | **LiveCam_F4GOP_Linux.tar.gz** | Linux 64-bit (Ubuntu 22.04+, Debian 12, Linux Mint 21+) |
 
-**Windows 10/11:** unzip (for example into Documents) and run **LiveCam_F4GOP.exe** in the LiveCam_F4GOP folder. Keep the whole folder, with `_internal`. Install **FFmpeg** once: `winget install Gyan.FFmpeg`. Hamlib is included.
+**Windows 10/11:** unzip (for example into Documents) and run **LiveCam_F4GOP.exe** in the LiveCam_F4GOP folder. Keep the whole folder, with `_internal`. **FFmpeg and Hamlib are included**: nothing else to install. If Windows shows "Windows protected your PC": *More info* → *Run anyway*.
 
 **Windows 7/8:** same as above; FFmpeg is already in the zip. On an old PC, prefer a modest resolution and bitrate (720p, 2500 kb/s).
 

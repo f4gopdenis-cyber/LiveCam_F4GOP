@@ -164,6 +164,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      - name: FFmpeg (fourni avec le programme, plus de winget à taper)
+        if: steps.ver.outputs.exists == 'no'
+        shell: pwsh
+        run: |
+          gh release download -R GyanD/codexffmpeg -p "ffmpeg-*-essentials_build.zip" -D ff
+          Expand-Archive -Force (Get-ChildItem ff\*.zip | Select-Object -First 1).FullName ff\x
+          $exe = Get-ChildItem ff\x -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $exe) { throw "ffmpeg.exe absent de l'archive" }
+          New-Item -ItemType Directory -Force ffmpeg_bin | Out-Null
+          Copy-Item $exe.FullName ffmpeg_bin\
+          & ffmpeg_bin\ffmpeg.exe -hide_banner -version | Select-Object -First 1
+          $enc = & ffmpeg_bin\ffmpeg.exe -hide_banner -encoders
+          if (-not ($enc -match "libx264")) { throw "FFmpeg sans libx264" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: "PortAudio sans WDM-KS (comme TxPix : plantage au démarrage avec FlexRadio DAX)"
         if: steps.ver.outputs.exists == 'no'
         shell: pwsh
@@ -185,7 +201,12 @@ jobs:
 
       - name: Fabrication du programme
         if: steps.ver.outputs.exists == 'no'
-        run: pyinstaller --noconfirm LiveCam.spec
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm LiveCam.spec
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path dist\LiveCam_F4GOP\_internal\ffmpeg.exe)) { throw "ffmpeg.exe absent du programme" }
+          if (-not (Test-Path dist\LiveCam_F4GOP\LiveCam_F4GOP_Installation_FR.pdf)) { throw "guide PDF absent" }
 
       - name: Autotest
         if: steps.ver.outputs.exists == 'no'

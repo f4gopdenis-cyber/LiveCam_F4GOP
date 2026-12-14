@@ -11,7 +11,8 @@ LEGACY = sys.version_info < (3, 9)
 hamlib = [(f, "hamlib") for f in glob.glob(os.path.join("hamlib_bin", "*")) if os.path.isfile(f)]
 if LEGACY:
     hamlib += [(f, ".") for f in glob.glob("ucrt/*.dll")]
-    hamlib += [(f, ".") for f in glob.glob("ffmpeg_bin/*.exe")]
+# 0.7.2 : FFmpeg fourni aussi dans la version Windows 10/11 (plus de winget à taper)
+hamlib += [(f, ".") for f in glob.glob("ffmpeg_bin/*.exe")]
 datas = collect_data_files("certifi") + [("CHANGELOG.md", "."), ("README.md", "."), ("THIRD_PARTY.md", "."),
                                          ("LICENSE", "."),
                                          ("stationlive/assets", "stationlive/assets"),

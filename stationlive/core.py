@@ -68,7 +68,7 @@ class Station:
             self.journal.write(tr("FFmpeg trouvé (version %s) : %s") % (self.ffmpeg_major or "?", self.ffmpeg))
         else:
             self.journal.write(tr("ATTENTION : FFmpeg introuvable - le direct ne pourra pas démarrer. "
-                               "Installez-le : winget install Gyan.FFmpeg"))
+                               "Installez-le : winget install Gyan.FFmpeg"))   # 0.7.2 : LiveCam le propose aussi
 
     # ------------------------------------------------------------------ sources
     def start(self):
