@@ -10,9 +10,20 @@ Licence : MIT
     python station_live.py            -> programme normal
     python station_live.py --debug    -> trames CAT dans le journal
 """
+import os
+import sys
+
+# Programme Linux fabrique par PyInstaller : LD_LIBRARY_PATH pointe vers ses bibliotheques. On remet
+# celui du systeme pour les programmes lances (ffmpeg, rigctld, mise a jour) : ils utiliseraient
+# sinon nos bibliotheques au lieu des leurs. LiveCam lui-meme a deja charge les siennes.
+if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
+    if "LD_LIBRARY_PATH_ORIG" in os.environ:
+        os.environ["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH_ORIG"]
+    else:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+
 import argparse
 import faulthandler
-import os
 import sys
 import threading
 import time
@@ -110,8 +121,8 @@ def selftest(path):
         img = extras.load_qimage(extras.LOGO_PATH)
         if img is None or not os.path.isfile(extras.ICON_PATH):
             raise RuntimeError("logo ou icone absents")
-        frame = extras.pause_frame("", "F4GOP", 1280, 720, None, extras.LOGO_PATH, "IN98QR", (0, 570))
-        extras.pause_frame("", "F4GOP", 1280, 720, None, "", "IN98QR", (0, 570))
+        frame = extras.pause_frame(extras.LOGO_PATH, "F4GOP", 1280, 720, None, "IN98QR", (0, 570))
+        extras.pause_frame("", "F4GOP", 1280, 720, None, "IN98QR", (0, 570))
         return "(logo %dx%d, ecran pause %dx%d)" % (img.width(), img.height(), frame.shape[1], frame.shape[0])
 
     check("Logo LiveCam et ecran pause", t_logo)

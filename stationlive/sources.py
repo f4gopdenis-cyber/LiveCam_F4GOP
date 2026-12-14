@@ -51,8 +51,11 @@ class CameraSource(FrameSource):
 
     def open(self):
         src = str(self.cfg["source"]).strip()
+        if src.startswith("/dev/video") and src[10:].isdigit():
+            src = src[10:]                              # /dev/video2 -> camera 2
         if src.isdigit():
-            backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+            backend = cv2.CAP_DSHOW if sys.platform == "win32" else (
+                cv2.CAP_V4L2 if sys.platform.startswith("linux") else cv2.CAP_ANY)
             cap = cv2.VideoCapture(int(src), backend)
             # MJPG : indispensable pour le 720p/1080p a 30 i/s sur la plupart des webcams USB
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))

@@ -59,10 +59,15 @@ def fill_com_ports(combo, current):
         names.add(p.device.upper())
     if present:
         combo.insertSeparator(combo.count())
-    if WINDOWS or not present:
+    if WINDOWS:
         for i in range(1, 100):
             if "COM%d" % i not in names:
                 combo.addItem("COM%d" % i, "COM%d" % i)
+    else:      # Linux : cables USB (FTDI, CP210x...), ports USB des postes recents, ports serie du PC
+        for dev in ["/dev/ttyUSB%d" % i for i in range(10)] + ["/dev/ttyACM%d" % i for i in range(10)] + \
+                   ["/dev/ttyS%d" % i for i in range(4)]:
+            if dev.upper() not in names:
+                combo.addItem(dev, dev)
     idx = combo.findData(current)
     if idx < 0:
         idx = next((i for i in range(combo.count()) if (combo.itemData(i) or "").upper() == (current or "").upper()), -1)
@@ -999,7 +1004,7 @@ class SettingsDialog(QDialog):
                        "'test' = mire de test.  Vide = caméra non utilisée.")
         help_.setProperty("role", "hint")
         v.addWidget(help_)
-        found = ["%d - %s" % (i, n) for i, n in enumerate(list_cameras())]
+        found = ["%d - %s" % (i, n) for i, n in list_cameras()]
         if not found:
             found = ["0", "1", "2"]
         self.cam_w = []
@@ -1251,12 +1256,16 @@ class SettingsDialog(QDialog):
 
         g = QGroupBox("Écran de pause")
         f = QFormLayout(g)
-        self.p_logo = QLineEdit(ic["pause"].get("logo", ""))
+        pz = ic["pause"]
+        self.p_logo = QLineEdit(pz.get("logo") or pz.get("path") or "")
         self.p_logo.setPlaceholderText("vide = l'indicatif de la station en grand")
-        f.addRow("Logo de la station", file_row(self.p_logo))
-        self.p_path = QLineEdit(ic["pause"].get("path", ""))
-        self.p_path.setPlaceholderText("vide = logo ou indicatif + « Je reviens... »")
-        f.addRow("ou image entière", file_row(self.p_path))
+        f.addRow("Logo ou image", file_row(self.p_logo))
+        self.p_text1 = QLineEdit(pz.get("text1", "Je reviens dans quelques minutes"))
+        self.p_text1.setPlaceholderText("vide = pas de texte")
+        f.addRow("Texte", self.p_text1)
+        self.p_text2 = QLineEdit(pz.get("text2", "73 et merci de votre patience"))
+        self.p_text2.setPlaceholderText("vide = pas de texte")
+        f.addRow("Texte (2e ligne)", self.p_text2)
         col2.addWidget(g)
         tip = QLabel("Les boutons Météo, Image, Diapo et Pause de la fenêtre principale\n"
                      "affichent ou retirent chaque élément, même pendant le direct.")
@@ -1524,8 +1533,10 @@ class SettingsDialog(QDialog):
                            "size": self.l_size.value(), "opacity": self.l_opacity.value()})
         ic["slideshow"].update({"folder": self.s_folder.text().strip(), "interval": self.s_interval.value(),
                                 "corner": self.s_corner.currentData(), "size": self.s_size.value()})
-        ic["pause"]["path"] = self.p_path.text().strip()
+        ic["pause"]["path"] = ""
         ic["pause"]["logo"] = self.p_logo.text().strip()
+        ic["pause"]["text1"] = self.p_text1.text().strip()
+        ic["pause"]["text2"] = self.p_text2.text().strip()
         super().accept()
 
 

@@ -7,8 +7,31 @@ import sys
 from .encoder import NO_WINDOW, find_ffmpeg
 
 
+def _linux_cameras():
+    """Cameras V4L2 (/dev/videoN) qui donnent des images (pas les entrees « metadata »)."""
+    import glob
+    import os
+    out = []
+    for d in sorted(glob.glob("/sys/class/video4linux/video*"), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
+        n = int(re.sub(r"\D", "", os.path.basename(d)) or 0)
+        try:
+            idx = open(os.path.join(d, "index")).read().strip()
+        except OSError:
+            idx = "0"
+        if idx != "0":
+            continue
+        try:
+            name = open(os.path.join(d, "name")).read().strip()
+        except OSError:
+            name = "/dev/video%d" % n
+        out.append((n, name))
+    return out
+
+
 def list_cameras():
-    """Cameras DirectShow (webcams USB, cartes de capture, cameras virtuelles), dans l'ordre d'OpenCV."""
+    """[(numero, nom)] : cameras DirectShow sous Windows (dans l'ordre d'OpenCV), V4L2 sous Linux."""
+    if sys.platform.startswith("linux"):
+        return _linux_cameras()
     if sys.platform != "win32":
         return []
     ffmpeg = find_ffmpeg()
@@ -32,7 +55,7 @@ def list_cameras():
                 m = re.search(r'"([^"]+)"', line)
                 if m:
                     names.append(m.group(1))
-    return names
+    return list(enumerate(names))
 
 
 def list_monitors():

@@ -417,12 +417,14 @@ class Compositor(threading.Thread):
         from .theme import band_color
         call_col = band_color(cfg.get("appearance", {}), "call_color")
         area = self._pause_area()
-        key = (pz.get("path"), pz.get("logo"), cfg.get("callsign"), cfg.get("locator"), self.st.W, self.st.H,
+        pic = pz.get("logo") or pz.get("path")
+        t1 = pz.get("text1", extras.PAUSE_TEXT1)
+        t2 = pz.get("text2", extras.PAUSE_TEXT2)
+        key = (pic, t1, t2, cfg.get("callsign"), cfg.get("locator"), self.st.W, self.st.H,
                call_col.name() if call_col else None, area)
         if self.pause_cache[0] != key:
-            self.pause_cache = (key, extras.pause_frame(pz.get("path"), cfg.get("callsign", ""),
-                                                        self.st.W, self.st.H, call_col, pz.get("logo"),
-                                                        cfg.get("locator", ""), area))
+            self.pause_cache = (key, extras.pause_frame(pic, cfg.get("callsign", ""), self.st.W, self.st.H,
+                                                        call_col, cfg.get("locator", ""), area, t1, t2))
         return self.pause_cache[1].copy()
 
     def compose(self):

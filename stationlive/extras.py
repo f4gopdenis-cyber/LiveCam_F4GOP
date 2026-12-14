@@ -257,11 +257,15 @@ def _fit_font(p, text, px, max_w, bold):
     return _font(8, bold)
 
 
-def pause_frame(path, callsign, W, H, call_color=None, logo=None, locator="", area=None):
+PAUSE_TEXT1 = "Je reviens dans quelques minutes"
+PAUSE_TEXT2 = "73 et merci de votre patience"
+
+
+def pause_frame(picture, callsign, W, H, call_color=None, locator="", area=None,
+                text1=PAUSE_TEXT1, text2=PAUSE_TEXT2):
     """Ecran de pause, entierement dans la zone libre area = (haut, bas) (au-dessus du bandeau des
-    postes et hors de la meteo) :
-    - path : image choisie, affichee en entier dans la zone ;
-    - sinon le logo de la station (logo) ou son indicatif en grand, avec « Je reviens dans quelques minutes »."""
+    postes et hors de la meteo) : le logo ou l'image de la station (picture), sinon son indicatif
+    en grand avec le locator ; dessous les deux lignes de texte (vides = pas de texte)."""
     y0, y1 = area or (0, H)
     y0, y1 = max(0, int(y0)), min(H, int(y1))
     if y1 - y0 < H * 0.2:
@@ -277,47 +281,44 @@ def pause_frame(path, callsign, W, H, call_color=None, logo=None, locator="", ar
     g.setColorAt(0.55, QColor(8, 22, 58))
     g.setColorAt(1, QColor(3, 8, 22))
     p.fillRect(0, 0, W, H, g)
-    img = load_qimage(path)
+    mw = W * 0.9
+    text1, text2 = (text1 or "").strip(), (text2 or "").strip()
+    h_title = Z * 0.11 if text1 else 0
+    h_sub = Z * 0.07 if text2 else 0
+    gaps = Z * (0.05 + 0.05 + (0.04 if text1 or text2 else 0) + (0.01 if text1 and text2 else 0))
+    h_pic = Z - h_title - h_sub - gaps
+    y = y0 + Z * 0.05
+    img = load_qimage(picture)
     if img is not None:
-        m = int(Z * 0.03)
-        sc = img.scaled(W - 2 * m, Z - 2 * m, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        p.drawImage((W - sc.width()) // 2, y0 + (Z - sc.height()) // 2, sc)
+        sc = img.scaled(int(mw), int(h_pic), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        cx, cy = W / 2, y + h_pic / 2
+        r = max(sc.width(), sc.height()) * 0.58
+        p.setPen(Qt.NoPen)
+        gl = QRadialGradient(QPointF(cx, cy), r)
+        gl.setColorAt(0.75, QColor(60, 150, 255, 70))
+        gl.setColorAt(1, QColor(60, 150, 255, 0))
+        p.setBrush(gl)
+        p.drawEllipse(QPointF(cx, cy), r, r)
+        p.drawImage(int(cx - sc.width() / 2), int(cy - sc.height() / 2), sc)
     else:
-        mw = W * 0.9
-        title, sub = "Je reviens dans quelques minutes", "73 et merci de votre patience"
-        lg = load_qimage(logo)
-        # hauteurs : image (logo ou indicatif), titre, sous-titre, marges
-        h_title, h_sub = Z * 0.11, Z * 0.07
-        h_pic = Z - h_title - h_sub - Z * 0.14
-        y = y0 + Z * 0.05
-        if lg is not None:
-            sc = lg.scaled(int(mw), int(h_pic), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            cx, cy = W / 2, y + h_pic / 2
-            r = max(sc.width(), sc.height()) * 0.58
-            p.setPen(Qt.NoPen)
-            gl = QRadialGradient(QPointF(cx, cy), r)
-            gl.setColorAt(0.75, QColor(60, 150, 255, 70))
-            gl.setColorAt(1, QColor(60, 150, 255, 0))
-            p.setBrush(gl)
-            p.drawEllipse(QPointF(cx, cy), r, r)
-            p.drawImage(int(cx - sc.width() / 2), int(cy - sc.height() / 2), sc)
-        else:
-            h_call = h_pic * (0.72 if locator else 1.0)
-            p.setPen(call_color or QColor(61, 220, 151))
-            _fit_font(p, callsign, h_call * 0.8, mw, True)
-            p.drawText(QRectF(0, y, W, h_call), Qt.AlignCenter, callsign)
-            if locator:
-                p.setPen(QColor(150, 160, 175))
-                _fit_font(p, locator, (h_pic - h_call) * 0.6, mw, True)
-                p.drawText(QRectF(0, y + h_call, W, h_pic - h_call), Qt.AlignCenter, locator)
-        y += h_pic + Z * 0.04
+        h_call = h_pic * (0.72 if locator else 1.0)
+        p.setPen(call_color or QColor(61, 220, 151))
+        _fit_font(p, callsign, h_call * 0.8, mw, True)
+        p.drawText(QRectF(0, y, W, h_call), Qt.AlignCenter, callsign)
+        if locator:
+            p.setPen(QColor(150, 160, 175))
+            _fit_font(p, locator, (h_pic - h_call) * 0.6, mw, True)
+            p.drawText(QRectF(0, y + h_call, W, h_pic - h_call), Qt.AlignCenter, locator)
+    y += h_pic + Z * 0.04
+    if text1:
         p.setPen(QColor(255, 255, 255))
-        _fit_font(p, title, h_title * 0.78, mw, True)
-        p.drawText(QRectF(0, y, W, h_title), Qt.AlignCenter, title)
+        _fit_font(p, text1, h_title * 0.78, mw, True)
+        p.drawText(QRectF(0, y, W, h_title), Qt.AlignCenter, text1)
         y += h_title + Z * 0.01
+    if text2:
         p.setPen(QColor(255, 205, 60))
-        _fit_font(p, sub, h_sub * 0.75, mw, False)
-        p.drawText(QRectF(0, y, W, h_sub), Qt.AlignCenter, sub)
+        _fit_font(p, text2, h_sub * 0.75, mw, False)
+        p.drawText(QRectF(0, y, W, h_sub), Qt.AlignCenter, text2)
     p.end()
     arr = np.frombuffer(out.constBits(), np.uint8).reshape(H, out.bytesPerLine())[:, :W * 3].reshape(H, W, 3)
     return np.ascontiguousarray(arr[:, :, ::-1])      # RGB -> BGR

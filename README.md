@@ -27,6 +27,16 @@ Si Windows affiche **« Carte de base Microsoft »** dans le Gestionnaire de pé
 2. Installe **FFmpeg** une fois : `winget install Gyan.FFmpeg`.
 3. **Mises à jour automatiques** : au démarrage, LiveCam propose les nouvelles versions dans un bandeau orange (*Mettre à jour* télécharge, vérifie, puis remplace le dossier du programme après sa fermeture et le relance, comme TxPix). Jamais pendant un direct. Réglages → Station : *Vérifier les mises à jour au démarrage* et *Vérifier maintenant*.
 
+### Sous Linux (Ubuntu 22.04 et plus, Debian 12, Linux Mint 21 et plus — PC 64 bits)
+
+1. Installe une fois ce qu'il faut :
+   `sudo apt install ffmpeg libhamlib-utils libportaudio2 libxcb-cursor0`
+2. Télécharge **LiveCam_F4GOP_Linux.tar.gz**, décompresse-le dans ton dossier personnel, puis lance **LiveCam_F4GOP** dans le dossier LiveCam_F4GOP.
+3. Pour l'avoir dans le menu des applications et sur le bureau : `./installer_raccourci.sh` dans ce dossier.
+4. Pour le CAT : `sudo usermod -aG dialout $USER`, puis ferme et rouvre la session. Les ports s'appellent `/dev/ttyUSB0`, `/dev/ttyACM0`…
+5. Caméras : webcams USB (V4L2), proposées par leur nom. La capture d'écran fonctionne sous X11 ; sous Wayland elle peut rester noire (choisir « Ubuntu sur Xorg » à la connexion).
+6. Les mises à jour se font aussi par le bandeau orange.
+
 Depuis les sources : `pip install -r requirements.txt`, puis `python station_live.py`. Pour fabriquer l'exe soi-même : `build_exe.bat`.
 
 ## 3. Premier essai sans radio

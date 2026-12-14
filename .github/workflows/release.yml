@@ -34,8 +34,88 @@ jobs:
       - name: Mise à jour automatique (faux GitHub)
         run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
 
-  release:
+  linux:
     needs: tests
+    runs-on: ubuntu-22.04        # glibc 2.35 : marche sur Ubuntu 22.04+, Debian 12+, Linux Mint 21+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Numéro de version
+        id: ver
+        run: |
+          v=$(grep -m1 -oP '^VERSION = "\K[0-9.]+' stationlive/config.py)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "exists=yes" >> "$GITHUB_OUTPUT"; else echo "exists=no" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.exists == 'no'
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances
+        if: steps.ver.outputs.exists == 'no'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libportaudio2 libhamlib-utils libxcb-cursor0 libxkbcommon-x11-0 libegl1 libgl1 libfontconfig1
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Fabrication du programme
+        if: steps.ver.outputs.exists == 'no'
+        run: |
+          pyinstaller --noconfirm LiveCam.spec
+          cp linux/installer_raccourci.sh dist/LiveCam_F4GOP/
+          chmod 755 dist/LiveCam_F4GOP/LiveCam_F4GOP dist/LiveCam_F4GOP/installer_raccourci.sh
+
+      - name: Autotest
+        if: steps.ver.outputs.exists == 'no'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          timeout 300 dist/LiveCam_F4GOP/LiveCam_F4GOP --selftest "$RUNNER_TEMP/selftest.txt" || true
+          cat "$RUNNER_TEMP/selftest.txt"
+          grep -q "RÉSULTAT : OK" "$RUNNER_TEMP/selftest.txt"
+
+      - name: Archive
+        if: steps.ver.outputs.exists == 'no'
+        working-directory: dist
+        run: tar czf LiveCam_F4GOP_Linux.tar.gz LiveCam_F4GOP && ls -la LiveCam_F4GOP_Linux.tar.gz
+
+      - name: Essai de la mise à jour sous Linux (décompression, copie et redémarrage)
+        if: steps.ver.outputs.exists == 'no'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          app="$RUNNER_TEMP/mes programmes/LiveCam_F4GOP"
+          mkdir -p "$(dirname "$app")" && cp -a dist/LiveCam_F4GOP "$app"
+          echo x > "$app/_internal/ancien.txt"
+          sleep 3 & d=$!
+          python - "$d" "$app" <<'FIN'
+          import os, sys, tempfile
+          from stationlive import updater
+          out = tempfile.mkdtemp()
+          updater.extract("dist/LiveCam_F4GOP_Linux.tar.gz", out)
+          updater.install(os.path.join(out, "LiveCam_F4GOP"), pid=int(sys.argv[1]), app=sys.argv[2])
+          FIN
+          for i in $(seq 1 60); do
+            sleep 2
+            pgrep -f "$app/LiveCam_F4GOP" >/dev/null && break
+          done
+          pgrep -af "$app/LiveCam_F4GOP" || { echo "::error::LiveCam n'a pas redemarre"; exit 1; }
+          pkill -f "$app/LiveCam_F4GOP" || true
+          [ ! -e "$app/_internal/ancien.txt" ] || { echo "::error::_internal pas remplace"; exit 1; }
+          [ -x "$app/installer_raccourci.sh" ] || { echo "::error::script de raccourci absent"; exit 1; }
+          echo "Mise a jour sous Linux : OK"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ver.outputs.exists == 'no'
+        with:
+          name: linux
+          path: dist/LiveCam_F4GOP_Linux.tar.gz
+          retention-days: 3
+
+  release:
+    needs: [tests, linux]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -168,6 +248,12 @@ jobs:
           if (-not (Select-String -Path "$env:RUNNER_TEMP\selftest2.txt" -Pattern "RÉSULTAT : OK" -Quiet)) { throw "autotest (ancien nom) en échec" }
           Compress-Archive -Path StationLive_F4GOP -DestinationPath StationLive_F4GOP_Windows.zip
 
+      - uses: actions/download-artifact@v4
+        if: steps.ver.outputs.exists == 'no'
+        with:
+          name: linux
+          path: dist
+
       - name: Nouveautés (CHANGELOG.md)
         if: steps.ver.outputs.exists == 'no'
         shell: bash
@@ -186,7 +272,7 @@ jobs:
         if: steps.ver.outputs.exists == 'no'
         shell: bash
         run: |
-          gh release create "${{ steps.ver.outputs.tag }}" dist/LiveCam_F4GOP_Windows.zip dist/StationLive_F4GOP_Windows.zip \
+          gh release create "${{ steps.ver.outputs.tag }}" dist/LiveCam_F4GOP_Windows.zip dist/StationLive_F4GOP_Windows.zip dist/LiveCam_F4GOP_Linux.tar.gz \
             --target "$GITHUB_SHA" --title "$(cat title.txt)" --notes-file notes.md --latest
         env:
           GH_TOKEN: ${{ github.token }}

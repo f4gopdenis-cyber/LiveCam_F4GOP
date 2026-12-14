@@ -6,7 +6,7 @@ import os
 import sys
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -18,10 +18,10 @@ DEFAULT_CONFIG = {
     "rigctld_path": "",          # vide = recherche automatique de rigctld.exe (Hamlib)
     "rigs": [
         {"enabled": True, "label": "TS-990S", "brand": "Kenwood", "model": "TS-990S", "civ": "",
-         "host": "", "tcp": 0, "port": "COM3",
+         "host": "", "tcp": 0, "port": "COM3" if sys.platform == "win32" else "/dev/ttyUSB0",
          "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
         {"enabled": True, "label": "TS-890", "brand": "Kenwood", "model": "TS-890S", "civ": "",
-         "host": "", "tcp": 0, "port": "COM5",
+         "host": "", "tcp": 0, "port": "COM5" if sys.platform == "win32" else "/dev/ttyUSB1",
          "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
     ],
     # source : numero de webcam ("0", "1"...), adresse rtsp:// ou http://, ou "test"
@@ -62,7 +62,8 @@ DEFAULT_CONFIG = {
         "logo": {"enabled": False, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
-        "pause": {"active": False, "path": "", "logo": ""},
+        "pause": {"active": False, "path": "", "logo": "",
+                  "text1": "Je reviens dans quelques minutes", "text2": "73 et merci de votre patience"},
     },
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
@@ -146,6 +147,9 @@ def load_config():
         cfg["dual_layout"] = "side"
     if cfg.get("scene") not in [k for k, _ in SCENES]:     # ancienne scene retiree
         cfg["scene"] = "camera"
+    pz = cfg["images"]["pause"]
+    if pz.get("path") and not pz.get("logo"):   # 0.3.1 : « image entiere » -> logo ou image (avec texte)
+        pz["logo"], pz["path"] = pz["path"], ""
     lg = cfg["images"]["logo"]
     if not lg.get("path"):                 # 0.3.0 : plus de logo par defaut, il faut choisir son image
         lg["enabled"] = False
