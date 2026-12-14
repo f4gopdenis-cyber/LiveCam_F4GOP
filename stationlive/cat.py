@@ -129,6 +129,10 @@ class CatPoller(threading.Thread):
         _, _, info = find_model(rig_cfg.get("brand"), rig_cfg.get("model"))
         self.sm_cmd = info.get("sm_cmd", "SM;")
         self.modes = info.get("modes", KENWOOD_MODES)
+        # 0.7.3 (TS-990S) : l'émission arrive par Auto Information (TX… ; / RX;), pas par IF
+        self.tx_ai = bool(info.get("tx_ai"))
+        self.md_cmd = info.get("md_cmd", "MD;")
+        self.no_if = False            # le poste ne répond pas à IF; : lecture par FA; MD; (TQ;)
         self.buf = b""
 
     def log(self, msg):
@@ -154,10 +158,24 @@ class CatPoller(threading.Thread):
         self.state.set_connected(False)
 
     def loop(self, ser):
+        try:
+            self._loop(ser)
+        finally:
+            if self.tx_ai:                           # rend le poste comme on l'a trouvé
+                try:
+                    ser.write(b"AI0;")
+                except Exception:
+                    pass
+
+    def _loop(self, ser):
         silent = 0
         self.buf = b""
+        ai_sent = False
         while not self.stop_event.is_set():
-            got_if = self.query(ser, "IF;", "IF")
+            if self.tx_ai and not ai_sent:
+                self.send(ser, "AI2;")               # le poste dira lui-même TX / RX
+                ai_sent = True
+            got_if = self.read_status(ser)
             self.query(ser, self.sm_cmd, "SM")
             if got_if:
                 if silent >= 5 or not self.state.connected:
@@ -166,13 +184,37 @@ class CatPoller(threading.Thread):
                 self.state.set_connected(True)
             else:
                 silent += 1
+                ai_sent = False                      # poste rallumé : AI2 à redonner
                 if silent == 5:
                     self.log(tr("aucune reponse du poste (eteint ? mauvaise vitesse ?)"))
                     self.state.set_connected(False)
             self.stop_event.wait(self.poll)
 
-    def query(self, ser, cmd, prefix):
+    def read_status(self, ser):
+        """IF; d'abord ; si le poste n'y répond pas mais répond à FA;, lecture par FA; MD; (et TQ;
+        pour l'émission quand le poste ne la donne pas par Auto Information)."""
+        if not self.no_if:
+            if self.query(ser, "IF;", "IF"):
+                return True
+            if not self.query(ser, "FA;", "FA"):
+                return False
+            self.no_if = True
+            self.log(tr("pas de réponse à IF; : lecture par FA; / MD;"))
+            return True
+        if not self.query(ser, "FA;", "FA"):
+            return False
+        self.query(ser, self.md_cmd, "MD")
+        if not self.tx_ai:
+            self.query(ser, "TQ;", "TQ")
+        return True
+
+    def send(self, ser, cmd):
+        if self.debug:
+            self.log("-> %s" % cmd)
         ser.write(cmd.encode("ascii"))
+
+    def query(self, ser, cmd, prefix):
+        self.send(ser, cmd)
         deadline = time.time() + 0.5
         while time.time() < deadline:
             chunk = ser.read(ser.in_waiting or 1)
@@ -185,6 +227,8 @@ class CatPoller(threading.Thread):
                     self.handle(text)
                     if text.startswith(prefix):
                         return text
+                    if text == "?":                  # commande refusée : inutile d'attendre
+                        return None
         return None
 
     def handle(self, text):
@@ -195,10 +239,20 @@ class CatPoller(threading.Thread):
             # P1 freq(11) P2(5) P3 RIT/XIT(5) P4 P5 P6(1+1+1) P7(2) P8 TX/RX P9 mode
             if len(body) >= 28 and body[:11].isdigit():
                 self.state.update(freq=int(body[:11]),
-                                  tx=(body[26] == "1"),
+                                  tx=None if self.tx_ai else (body[26] == "1"),   # TS-990S : P8 toujours 0
                                   mode=self.modes.get(body[27], "?"))
         elif text.startswith("FA") and text[2:].isdigit():
             self.state.update(freq=int(text[2:]))
+        elif text.startswith("TX"):                  # Auto Information : passage en émission
+            self.state.update(tx=True)
+        elif text == "RX":                           # Auto Information : retour en réception
+            self.state.update(tx=False)
+        elif text.startswith("TQ") and text[2:3] in ("0", "1"):
+            self.state.update(tx=text[2] == "1")
+        elif text.startswith("MD") and len(text) >= 3:
+            if len(text) == 4 and text[2] == "1":   # TS-990S : MD1x = bande secondaire (Sub)
+                return
+            self.state.update(mode=self.modes.get(text[-1], "?"))
         elif text.startswith("SM"):
             digits = text[-4:]
             if digits.isdigit():

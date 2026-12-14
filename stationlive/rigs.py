@@ -25,7 +25,8 @@ _YA = lambda baud=38400: dict(proto="yaesu", s9=130, max=255, baud=baud)
 _YO = dict(proto="yaesu_old", s9=9, max=15, baud=4800)
 _CI = lambda addr, baud=19200: dict(proto="civ", civ=addr, s9=120, max=241, baud=baud)
 NATIVE = {
-    ("Kenwood", "TS-990S"): _KW("SM0;", 35, 70, 115200), ("Kenwood", "TS-890S"): _KW("SM;", 35, 70, 115200),
+    # 0.7.3 : TS-990S : pas d'état émission dans IF (P8 toujours 0) : émission par Auto Information (AI2)
+    ("Kenwood", "TS-990S"): _KW("SM0;", 35, 70, 115200, tx_ai=True, md_cmd="MD0;"), ("Kenwood", "TS-890S"): _KW("SM;", 35, 70, 115200),
     ("Kenwood", "TS-590S"): _KW("SM0;", 15, 30, 115200), ("Kenwood", "TS-590SG"): _KW("SM0;", 15, 30, 115200),
     ("Kenwood", "TS-2000"): _KW("SM0;", 15, 30, 57600), ("Kenwood", "TS-480"): _KW("SM0;", 15, 30, 57600),
     ("Kenwood", "TS-870S"): _KW("SM;", 15, 30, 57600),

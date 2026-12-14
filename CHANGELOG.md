@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.7.3 — TS-990S : ON AIR et lecture plus sûre
+
+- **ON AIR avec le TS-990S** : d'après la documentation Kenwood, la réponse `IF;` du TS-990S ne contient pas l'état émission (toujours 0). LiveCam demande maintenant au poste de l'annoncer lui-même (Auto Information `AI2;`) : `TX0;` au passage en émission, `RX;` au retour. LiveCam remet `AI0;` en se fermant.
+- **Kenwood qui ne répond pas à `IF;`** : LiveCam lit alors la fréquence par `FA;`, le mode par `MD;` et l'émission par `TQ;` (comme TxPix), au lieu de déclarer le poste hors ligne.
+- Mode `--debug` : le journal montre aussi ce que LiveCam envoie (`-> IF;`), pas seulement les réponses du poste.
+
+*English: ON AIR now works with the TS-990S (its IF; answer has no TX status: LiveCam uses Auto Information); Kenwood radios that refuse IF; are read with FA; / MD; / TQ;; --debug also shows what LiveCam sends.*
+
 ## Version 0.7.2 — FFmpeg fourni, liens de téléchargement directs
 
 - **FFmpeg est fourni dans LiveCam_F4GOP_Windows.zip** (comme dans la version Windows 7/8) : plus de `winget install Gyan.FFmpeg` à taper. On décompresse, on lance, ça marche.
