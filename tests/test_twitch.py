@@ -109,6 +109,15 @@ def main():
     assert cfg["stream"]["twitch"]["refresh"] == "" and cfg["stream"]["key"] == "live_123_NOUVELLE"
     print("5. jeton expiré : reconnexion demandée, la clé enregistrée sert toujours")
 
+    try:
+        import cv2  # noqa: F401
+        import PySide6  # noqa: F401
+    except ImportError:                                # essai de GitHub sans OpenCV ni Qt : 1 à 5 seulement
+        srv.shutdown()
+        print("6-8. sans OpenCV / PySide6 : fenêtres non essayées ici")
+        print("TWITCH OK")
+        return
+
     # 6. Station._twitch_key : messages du journal, réglages enregistrés, jamais d'exception
     from stationlive.core import Station
 
