@@ -293,6 +293,7 @@ class MainWindow(QMainWindow):
         for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
                                 ("logo", tr("Image"), tr("Afficher l'image fixe (logo, QSL...)")),
                                 ("slideshow", tr("Diapo"), tr("Faire défiler les images du dossier choisi")),
+                                ("ticker", tr("Bandeau"), tr("Bandeau de texte défilant")),
                                 ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
             b = QPushButton(label)
             b.setCheckable(True)
@@ -520,6 +521,8 @@ class MainWindow(QMainWindow):
     def _extra_cfg(self, key):
         if key == "weather":
             return self.cfg["weather"]
+        if key == "ticker":
+            return self.cfg.setdefault("ticker", {})
         return self.cfg["images"][key]
 
     def toggle_extra(self, key, on):
@@ -530,6 +533,11 @@ class MainWindow(QMainWindow):
         if on and key == "slideshow" and not c.get("folder"):
             QMessageBox.information(self, APP_NAME, tr("Choisissez d'abord le dossier dans Réglages > Météo et images."))
             on = False
+        if on and key == "ticker":
+            from .extras import ticker_messages
+            if not ticker_messages(c):
+                QMessageBox.information(self, APP_NAME, tr("Écrivez d'abord un message dans Réglages > Bandeau défilant."))
+                on = False
         c["active" if key == "pause" else "enabled"] = on
         if key == "weather" and on and getattr(self.station, "weather", None):
             self.station.weather.refresh_now()
@@ -1082,6 +1090,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self.tab_audio(), tr("Son"))
         tabs.addTab(self.tab_twitch(), tr("Twitch"))
         tabs.addTab(self.tab_extras(), tr("Météo et images"))
+        tabs.addTab(self.tab_ticker(), tr("Bandeau défilant"))
         tabs.addTab(self.tab_appearance(), tr("Apparence"))
         info = QLabel(tr("Fichier de réglages : ") + config_path())
         info.setProperty("role", "hint")
@@ -1647,6 +1656,93 @@ class SettingsDialog(QDialog):
         col2.addStretch(1)
         return w
 
+    def tab_ticker(self):
+        """0.9.0 : bandeau de texte defilant, une couleur par message."""
+        tc = self.cfg.setdefault("ticker", {})
+        self.tk = {"bg": tc.get("bg", "#101820"), "sep_color": tc.get("sep_color", "#3DDC97")}
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.tk_enabled = QCheckBox(tr("Afficher le bandeau défilant sur la vidéo"))
+        self.tk_enabled.setChecked(bool(tc.get("enabled")))
+        v.addWidget(self.tk_enabled)
+
+        def swatch(btn, col):
+            btn.setStyleSheet("QPushButton { background:%s; color:%s; border:1px solid #888; border-radius:4px;"
+                              " padding:3px 10px; }" % (col, best_text(col)))
+            btn.setText(col.upper())
+            btn.setProperty("color", col)
+
+        def pick(btn):
+            col = QColorDialog.getColor(QColor(btn.property("color") or "#FFFFFF"), self, tr("Choisir une couleur"))
+            if col.isValid():
+                swatch(btn, col.name())
+
+        g = QGroupBox(tr("Messages (ils défilent les uns après les autres)"))
+        grid = QGridLayout(g)
+        grid.addWidget(QLabel(tr("Afficher")), 0, 0)
+        grid.addWidget(QLabel(tr("Texte")), 0, 1)
+        grid.addWidget(QLabel(tr("Couleur")), 0, 2)
+        msgs = list(tc.get("messages") or [])
+        defaults = ("#FFFFFF", "#FFBF00", "#3DDC97", "#5AB4FF", "#FF6B6B")
+        self.tk_rows = []
+        for i in range(5):
+            m = msgs[i] if i < len(msgs) else {}
+            on = QCheckBox()
+            on.setChecked(bool(m.get("on", True)))
+            ed = QLineEdit(m.get("text", ""))
+            ed.setPlaceholderText(tr("Message %d, par ex. « QRV 20 m FT8 ce soir »") % (i + 1) if i == 0
+                                  else tr("Message %d") % (i + 1))
+            b = QPushButton()
+            swatch(b, m.get("color") or defaults[i])
+            b.clicked.connect(lambda _=False, bb=b: pick(bb))
+            grid.addWidget(on, i + 1, 0, Qt.AlignCenter)
+            grid.addWidget(ed, i + 1, 1)
+            grid.addWidget(b, i + 1, 2)
+            self.tk_rows.append((on, ed, b))
+        grid.setColumnStretch(1, 1)
+        v.addWidget(g)
+
+        g = QGroupBox(tr("Présentation"))
+        f = QFormLayout(g)
+        self.tk_pos = QComboBox()
+        self.tk_pos.addItem(tr("En bas, au-dessus du bandeau des postes"), "bas")
+        self.tk_pos.addItem(tr("En haut de l'image"), "haut")
+        self.tk_pos.setCurrentIndex(max(0, self.tk_pos.findData(tc.get("position", "bas"))))
+        f.addRow(tr("Emplacement"), self.tk_pos)
+        self.tk_bg = QPushButton()
+        swatch(self.tk_bg, self.tk["bg"])
+        self.tk_bg.clicked.connect(lambda: pick(self.tk_bg))
+        f.addRow(tr("Couleur du fond"), self.tk_bg)
+        self.tk_opacity = QSpinBox()
+        self.tk_opacity.setRange(0, 100)
+        self.tk_opacity.setSuffix(" %")
+        self.tk_opacity.setValue(int(tc.get("opacity", 80)))
+        f.addRow(tr("Opacité du fond"), self.tk_opacity)
+        self.tk_sep = QPushButton()
+        swatch(self.tk_sep, self.tk["sep_color"])
+        self.tk_sep.clicked.connect(lambda: pick(self.tk_sep))
+        f.addRow(tr("Couleur du séparateur ◆ et du filet"), self.tk_sep)
+        self.tk_size = QSpinBox()
+        self.tk_size.setRange(16, 80)
+        self.tk_size.setSuffix(" px")
+        self.tk_size.setValue(int(tc.get("size", 34)))
+        f.addRow(tr("Taille du texte (en 1080p)"), self.tk_size)
+        self.tk_speed = QComboBox()
+        for k, lab in (("lent", tr("Lente")), ("normal", tr("Normale")), ("rapide", tr("Rapide"))):
+            self.tk_speed.addItem(lab, k)
+        self.tk_speed.setCurrentIndex(max(0, self.tk_speed.findData(tc.get("speed", "normal"))))
+        f.addRow(tr("Vitesse"), self.tk_speed)
+        self.tk_bold = QCheckBox(tr("Texte en gras"))
+        self.tk_bold.setChecked(bool(tc.get("bold", True)))
+        f.addRow(self.tk_bold)
+        v.addWidget(g)
+        tip = QLabel(tr("Le bouton Bandeau de la fenêtre principale affiche ou retire le bandeau, même pendant le direct."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+        v.addStretch(1)
+        return w
+
     def _w_search(self):
         name = self.w_place.text().strip()
         if not name:
@@ -1927,6 +2023,12 @@ class SettingsDialog(QDialog):
         ic["pause"]["logo"] = self.p_logo.text().strip()
         ic["pause"]["text1"] = self.p_text1.text().strip()
         ic["pause"]["text2"] = self.p_text2.text().strip()
+        cfg["ticker"] = {"enabled": self.tk_enabled.isChecked(), "position": self.tk_pos.currentData(),
+                         "bg": self.tk_bg.property("color"), "opacity": self.tk_opacity.value(),
+                         "sep_color": self.tk_sep.property("color"), "size": self.tk_size.value(),
+                         "speed": self.tk_speed.currentData(), "bold": self.tk_bold.isChecked(),
+                         "messages": [{"text": ed.text().strip(), "color": b.property("color"),
+                                       "on": on.isChecked()} for on, ed, b in self.tk_rows]}
         super().accept()
 
 

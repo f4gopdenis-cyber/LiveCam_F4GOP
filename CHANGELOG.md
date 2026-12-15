@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.9.0 — bandeau défilant
+
+- **Bandeau de texte défilant** dans le direct (Réglages → **Bandeau défilant**) : jusqu'à **5 messages**, chacun avec **sa couleur** et une case pour l'afficher ou non ; ils défilent de droite à gauche, séparés par ◆.
+- Réglages : **en bas** (juste au-dessus du bandeau des postes) ou **en haut** de l'image, **couleur et opacité du fond**, couleur du séparateur et du filet, **taille** du texte, **vitesse** (lente, normale, rapide), gras.
+- Bouton **Bandeau** dans la fenêtre principale, à côté de Météo / Image / Diapo / Pause : l'affiche ou le retire pendant le direct. Il reste visible pendant l'écran de pause.
+- La météo, l'image fixe et le diaporama se placent tout seuls à côté du bandeau défilant, sans être cachés.
+
+*English: scrolling text banner with up to 5 messages, each in its own colour; bottom or top position, background colour and opacity, size and speed; "Ticker" button in the main window.*
+
 ## Version 0.8.3 — retour à 2 caméras
 
 - La **3e caméra est retirée** : trois webcams USB demandent plus de débit que la plupart des PC n'en donnent, et Windows refuse d'ouvrir la troisième (« impossible d'ouvrir la source »). LiveCam revient à **2 caméras** (côte à côte ou incrustation, *Inverser*).

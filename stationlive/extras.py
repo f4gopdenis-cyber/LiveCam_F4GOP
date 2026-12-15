@@ -25,6 +25,9 @@ def _font(px, bold=False):
     return f
 
 
+TOP_RESERVE = [0]        # 0.9.0 : hauteur du bandeau defilant quand il est en haut (rien ne se pose dessous)
+
+
 def place(corner, w, h, W, H, band, s, pos=None):
     """Position (x, y) d'un element w x h : dans un coin, ou la ou il a ete pose a la souris
     (pos = [x, y] en fraction de l'image). Jamais sur le bandeau ni hors de l'image."""
@@ -36,9 +39,9 @@ def place(corner, w, h, W, H, band, s, pos=None):
         corner = "haut-gauche"
     m = int(36 * s)
     bottom = H - band - m
-    top = m + (int(90 * s) if corner == "haut-droite" else 0)     # sous le badge ON AIR
+    top = m + TOP_RESERVE[0] + (int(90 * s) if corner == "haut-droite" else 0)     # sous le badge ON AIR
     if corner == "haut-gauche":
-        return m, m
+        return m, m + TOP_RESERVE[0]
     if corner == "haut-droite":
         return W - w - m, top
     if corner == "bas-gauche":
@@ -323,3 +326,91 @@ def pause_frame(picture, callsign, W, H, call_color=None, locator="", area=None,
     p.end()
     arr = np.frombuffer(out.constBits(), np.uint8).reshape(H, out.bytesPerLine())[:, :W * 3].reshape(H, W, 3)
     return np.ascontiguousarray(arr[:, :, ::-1])      # RGB -> BGR
+
+
+# ---------------------------------------------------------------- 0.9.0 : bandeau defilant
+TICKER_SPEEDS = {"lent": 70, "normal": 120, "rapide": 190}     # pixels par seconde en 1080p
+TICKER_SEP = "   ◆   "
+
+
+def ticker_messages(tc):
+    """Messages a afficher : [(texte, couleur)] (cases cochees et texte non vide)."""
+    out = []
+    for m in tc.get("messages", []):
+        t = str(m.get("text", "")).strip()
+        if t and m.get("on", True):
+            out.append((t, m.get("color") or "#FFFFFF"))
+    return out
+
+
+class _Slice:
+    """Morceau du ruban defilant, pose comme un Patch (memes champs x, y, src, inv)."""
+    __slots__ = ("x", "y", "src", "inv")
+
+    def __init__(self, x, y, src, inv):
+        self.x, self.y, self.src, self.inv = x, y, src, inv
+
+    blend = Patch.blend
+
+
+class Ticker:
+    """Bandeau de texte qui defile de droite a gauche, chaque message avec sa couleur.
+    Le ruban est dessine une seule fois ; chaque image n'en decoupe que la partie visible."""
+
+    def __init__(self):
+        self.key = None
+        self.strip = None          # (src, inv) du ruban repete, largeur >= periode + W
+        self.period = 1
+        self.h = 0
+        self.t0 = time.monotonic()
+
+    def _build(self, tc, W, s):
+        msgs = ticker_messages(tc)
+        px = max(12, int(int(tc.get("size", 34)) * s))
+        self.h = int(px * 1.55)
+        bg = QColor(tc.get("bg") or "#101820")
+        bg.setAlpha(int(255 * max(0, min(100, int(tc.get("opacity", 80)))) / 100))
+        font = _font(px, bool(tc.get("bold", True)))
+        from PySide6.QtGui import QFontMetrics
+        fm = QFontMetrics(font)
+        sep_col = QColor(tc.get("sep_color") or "#3DDC97")
+        parts = []
+        for t, c in msgs:
+            parts.append((t, QColor(c)))
+            parts.append((TICKER_SEP, sep_col))
+        period = max(1, sum(fm.horizontalAdvance(t) for t, _ in parts))
+        reps = 1 + (W + period - 1) // period
+        img = QImage(period * reps, self.h, QImage.Format_RGBA8888_Premultiplied)
+        img.fill(bg)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.TextAntialiasing)
+        p.setFont(font)
+        base = (self.h + fm.ascent() - fm.descent()) // 2
+        x = 0
+        for _ in range(reps):
+            for t, c in parts:
+                p.setPen(c)
+                p.drawText(x, base, t)
+                x += fm.horizontalAdvance(t)
+        # filet fin en haut du bandeau, couleur du separateur
+        p.fillRect(0, 0, img.width(), max(1, int(2 * s)), sep_col)
+        p.end()
+        whole = Patch(0, 0, img)
+        self.strip = (whole.src, whole.inv)
+        self.period = period
+
+    def patch(self, tc, W, H, band, s, now=None):
+        """Morceau visible a cet instant (ou None si rien a afficher)."""
+        if not tc.get("enabled") or not ticker_messages(tc):
+            return None
+        key = (str(tc.get("messages")), tc.get("size"), tc.get("bg"), tc.get("opacity"), tc.get("bold"),
+               tc.get("sep_color"), W, round(s, 3))
+        if key != self.key:
+            self.key = key
+            self._build(tc, W, s)
+        now = time.monotonic() if now is None else now
+        speed = TICKER_SPEEDS.get(tc.get("speed", "normal"), 120) * s
+        off = int((now - self.t0) * speed) % self.period
+        y = 0 if tc.get("position") == "haut" else max(0, H - band - self.h)
+        src, inv = self.strip
+        return _Slice(0, y, src[:, off:off + W], inv[:, off:off + W])

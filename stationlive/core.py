@@ -297,6 +297,7 @@ class Compositor(threading.Thread):
         self.full_cache = {}           # image du diaporama deja mise a l'ecran (cle : fichier)
         self.fade = (None, None, 0.0)  # (image precedente, fichier courant, debut du fondu)
         self.slides = extras.Slideshow()
+        self.ticker = extras.Ticker()          # 0.9.0 : bandeau defilant
         self.img_cache = {}
         self.pause_cache = (None, None)
 
@@ -361,6 +362,14 @@ class Compositor(threading.Thread):
         st, cfg = self.st, self.st.cfg
         W, H, s = st.W, st.H, st.H / 1080.0
         band = self.patches[0].src.shape[0] if self.patches else 0
+        # 0.9.0 : bandeau defilant en bas -> meteo et images posees au-dessus de lui
+        tc = cfg.get("ticker") or {}
+        th = int(max(12, int(int(tc.get("size", 34)) * s)) * 1.55) \
+            if tc.get("enabled") and extras.ticker_messages(tc) else 0
+        top_res = th if tc.get("position") == "haut" else 0
+        extras.TOP_RESERVE[0] = top_res
+        if tc.get("position") != "haut":
+            band += th
         wcfg, icfg = cfg.get("weather", {}), cfg.get("images", {})
         logo, slide = icfg.get("logo", {}), icfg.get("slideshow", {})
         slide_file = self.slides.current(slide.get("folder", ""), int(slide.get("interval", 10))) \
@@ -372,7 +381,7 @@ class Compositor(threading.Thread):
         if self.slide_full:
             slide_file = None                 # pas de petit encadre en double
         wx = getattr(st, "weather", None)
-        key = (self.slide_full is not None, band, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
+        key = (self.slide_full is not None, band, top_res, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
                str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), str(logo), slide_file, str(slide))
         if key == self.extra_key:
             return
@@ -478,6 +487,7 @@ class Compositor(threading.Thread):
             out = self._pause()
             if getattr(self, "weather_p", None):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
+            self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
             for p in self.patches:
                 p.blend(out)
             return out
@@ -554,10 +564,25 @@ class Compositor(threading.Thread):
                         if i:
                             out[y0 - 1:y0 + 1, sw:] = FOND
 
-        for p in self.extra_patches + self.patches:   # bandeau et ON AIR toujours au-dessus
+        for p in self.extra_patches:
+            p.blend(out)
+        self._ticker(out, band)
+        for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
             p.blend(out)
         self.pip_boxes = boxes_pip
         return out
+
+    def _ticker(self, out, band):
+        """0.9.0 : bandeau defilant (une erreur ne doit pas gacher l'image)."""
+        try:
+            st = self.st
+            tp = self.ticker.patch(st.cfg.get("ticker") or {}, st.W, st.H, band, st.H / 1080.0)
+            if tp is not None:
+                tp.blend(out)
+        except Exception as e:
+            if not getattr(self, "_ticker_err", False):
+                self._ticker_err = True
+                st.journal.write(tr("Bandeau défilant : erreur %s") % e)
 
     def boxes(self):
         """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""

@@ -23,6 +23,7 @@ Live streaming of your radio station to **Twitch**, **without OBS**, in a single
 - banner with **1 to 3 radios** read by CAT (frequency, mode, S-meter, **ON AIR**): **Kenwood, Elecraft, FlexRadio, Yaesu (recent and FT-817/857/897), Icom, Xiegu**, and all the others through **Hamlib (rigctld)** or **flrig**
 - radio audio (USB sound card) and microphone, with level meter, volume and mute
 - local weather, still image, slideshow and pause screen, all placeable with the mouse
+- **scrolling text banner**: up to 5 messages, each in its own colour (background, opacity, size and speed adjustable)
 - automatic encoder choice: NVENC, AMF, QuickSync, or x264 on the processor
 - automatic reconnection, automatic updates
 - **languages: Français, English, Deutsch, Español, Italiano** (Settings → Station → Language; the system language by default)

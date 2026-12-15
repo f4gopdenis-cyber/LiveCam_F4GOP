@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.8.3"
+VERSION = "0.9.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -70,6 +70,11 @@ DEFAULT_CONFIG = {
         "corner": "haut-gauche", "pos": None, "scale": 100, "opacity": 100, "refresh_min": 15,
         "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
     },
+    # 0.9.0 : bandeau defilant ; position "bas" (au-dessus du bandeau des postes) ou "haut"
+    "ticker": {"enabled": False, "position": "bas", "bg": "#101820", "opacity": 80, "size": 34,
+               "speed": "normal", "bold": True, "sep_color": "#3DDC97",
+               "messages": [{"text": "", "color": c, "on": True}
+                            for c in ("#FFFFFF", "#FFBF00", "#3DDC97", "#5AB4FF", "#FF6B6B")]},
     "images": {
         "logo": {"enabled": False, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,

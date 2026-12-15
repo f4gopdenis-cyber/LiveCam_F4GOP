@@ -22,6 +22,7 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 - capture de l'écran du PC, en entier ou une zone (cascade de WSJT-X ou d'un SDR…)
 - bandeau de **1 à 3 postes** lus par CAT (fréquence, mode, S-mètre, **ON AIR**) : **Kenwood, Elecraft, FlexRadio, Yaesu (récents et FT-817/857/897), Icom, Xiegu**, et tous les autres via **Hamlib (rigctld)** ou **flrig**
 - son des postes (carte son USB) et micro, avec vumètre, volume et coupure
+- **bandeau de texte défilant** : jusqu'à 5 messages, chacun dans sa couleur (fond, opacité, taille, vitesse réglables)
 - encodage automatique : NVENC, AMF, QuickSync, ou x264 sur le processeur
 - reconnexion automatique si la connexion est coupée
 - **langues : français, English, Deutsch, Español, Italiano** (Réglages → Station → Langue ; par défaut, celle du système)
@@ -133,6 +134,8 @@ Tu peux changer de scène pendant le direct.
 - **Image fixe** : logo, carte QSL, photo… (PNG transparent possible), emplacement, taille et opacité.
 - **Diaporama** : fait défiler les images d'un dossier (par exemple tes cartes QSL), toutes les X secondes. **Quand aucune caméra n'est activée**, le diaporama passe en plein écran (images entières, avec un fondu) ; sans diaporama, c'est l'écran « Je reviens dans quelques minutes ».
 - **Écran de pause** : ton image en plein écran, ou l'écran « Je reviens dans quelques minutes ».
+
+**Réglages → Bandeau défilant** : jusqu'à 5 messages (par exemple « QRV 20 m FT8 ce soir », « QSL via eQSL »), chacun avec **sa couleur** et une case pour l'afficher ou non. Ils défilent de droite à gauche, séparés par ◆. Réglages : en bas (au-dessus du bandeau des postes) ou en haut de l'image, couleur et opacité du fond, couleur du séparateur, taille du texte, vitesse, gras. Le bouton **Bandeau** de la fenêtre principale l'affiche ou le retire pendant le direct.
 
 Dans la fenêtre principale, les boutons **Météo**, **Image**, **Diapo** et **Pause** affichent ou retirent chaque élément, même pendant le direct.
 
