@@ -11,6 +11,8 @@
  "%s : mode demo (poste simule)": "%s: modo demo (equipo simulado)",
  "%s : ouverte (%dx%d)": "%s: abierta (%dx%d)",
  "%s : plus d'image, reconnexion": "%s: sin imagen, reconectando",
+ "%s : « %s » introuvable (débranchée ?)": "%s: «%s» no encontrada (¿desconectada?)",
+ "%s : « %s » retrouvée sur le numéro %d": "%s: «%s» encontrada de nuevo con el número %d",
  "%s indisponible (%s) - nouvel essai toutes les 3 s": "%s no disponible (%s) - reintento cada 3 s",
  "%s v%s - réglages : %s": "%s v%s - ajustes: %s",
  "%s, adresse CI-V %02Xh": "%s, dirección CI-V %02Xh",

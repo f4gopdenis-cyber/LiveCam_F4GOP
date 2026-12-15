@@ -1885,10 +1885,13 @@ class SettingsDialog(QDialog):
         cfg["rigctld_path"] = self.rigctld_edit.text().strip()
         for cam, d in zip(cfg["cameras"], self.cam_w):
             src = d["source"].currentText().strip()
+            dev = cam.get("device_name", "")
             if " - " in src and src.split(" - ")[0].isdigit():
-                src = src.split(" - ")[0]
+                src, dev = src.split(" - ", 1)            # 0.8.2 : on retient aussi le nom de la webcam
+            elif not src.isdigit():
+                dev = ""
             cw, ch = d["res"].currentText().split("x")
-            cam.update({"name": d["name"].text().strip() or cam["name"], "source": src,
+            cam.update({"device_name": dev, "name": d["name"].text().strip() or cam["name"], "source": src,
                         "width": int(cw), "height": int(ch), "fps": int(d["fps"].currentText()),
                         "mirror": d["mirror"].isChecked()})
         sc = cfg["screen"]

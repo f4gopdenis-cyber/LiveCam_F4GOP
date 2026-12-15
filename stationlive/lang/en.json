@@ -11,6 +11,8 @@
  "%s : mode demo (poste simule)": "%s: demo mode (simulated radio)",
  "%s : ouverte (%dx%d)": "%s: open (%dx%d)",
  "%s : plus d'image, reconnexion": "%s: no more picture, reconnecting",
+ "%s : « %s » introuvable (débranchée ?)": "%s: \"%s\" not found (unplugged?)",
+ "%s : « %s » retrouvée sur le numéro %d": "%s: \"%s\" found again as number %d",
  "%s indisponible (%s) - nouvel essai toutes les 3 s": "%s unavailable (%s) - retrying every 3 s",
  "%s v%s - réglages : %s": "%s v%s - settings: %s",
  "%s, adresse CI-V %02Xh": "%s, CI-V address %02Xh",

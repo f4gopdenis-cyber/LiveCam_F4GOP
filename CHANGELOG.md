@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.8.2 — webcams retrouvées par leur nom
+
+- Windows numérote les webcams (0, 1, 2…) et **change ces numéros** quand on branche une caméra de plus ou qu'on change de prise : « Caméra 2 : impossible d'ouvrir la source '1' ». LiveCam retient maintenant **le nom de chaque webcam** et la retrouve au démarrage, même si son numéro a changé : « Caméra 2 : « HD Pro Webcam C920 » retrouvée sur le numéro 2 ».
+- Deux webcams identiques gardent chacune un numéro différent ; une webcam débranchée est signalée dans le journal. Les caméras IP (rtsp://…) et la mire ne sont pas concernées.
+- Anciens réglages : le nom de la webcam est retenu tout seul au premier démarrage.
+
+*English: webcams are now remembered by name and found again at startup even when Windows renumbers them (new camera plugged in, other USB port).*
+
 ## Version 0.8.1 — plusieurs webcams sur le même PC
 
 - Chaque webcam est redemandée en **MJPG** (format compressé, bien moins gourmand en USB) après le choix de la résolution : avec certaines webcams, Windows oubliait la première demande. Le journal donne maintenant le format obtenu : « Caméra 3 : ouverte (1280x720), MJPG ».

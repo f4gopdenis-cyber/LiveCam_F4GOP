@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from .encoder import NO_WINDOW, find_ffmpeg
+from .i18n import tr
 
 
 def _linux_cameras():
@@ -56,6 +57,46 @@ def list_cameras():
                 if m:
                     names.append(m.group(1))
     return list(enumerate(names))
+
+
+def resolve_cameras(cams, journal=None, found=None):
+    """0.8.2 : retrouve chaque webcam par son nom. Windows renumérote les webcams (0, 1, 2...) quand on
+    en branche une ou qu'on change de prise : le numéro enregistré peut alors désigner une autre caméra,
+    ou aucune. Met à jour cam["source"] (et cam["device_name"] s'il manquait). -> True si changé."""
+    wanted = [c for c in cams if str(c.get("source", "")).strip().isdigit()]
+    if not wanted:
+        return False
+    if found is None:
+        found = list_cameras()
+    if not found:
+        return False
+    by_index = dict(found)
+    changed, used = False, set()
+    # d'abord celles dont le numéro donne toujours le bon nom (elles gardent leur numéro)
+    for c in wanted:
+        i, name = int(c["source"]), c.get("device_name")
+        if name and by_index.get(i) == name:
+            used.add(i)
+    for c in wanted:
+        i, name = int(c["source"]), c.get("device_name")
+        if not name:
+            if i in by_index:                       # anciens réglages : on retient le nom actuel
+                c["device_name"] = by_index[i]
+                used.add(i)
+                changed = True
+            continue
+        if by_index.get(i) == name:
+            continue
+        free = [k for k, n in found if n == name and k not in used]
+        if free:
+            c["source"] = str(free[0])
+            used.add(free[0])
+            changed = True
+            if journal:
+                journal.write(tr("%s : « %s » retrouvée sur le numéro %d") % (c.get("name", "?"), name, free[0]))
+        elif journal:
+            journal.write(tr("%s : « %s » introuvable (débranchée ?)") % (c.get("name", "?"), name))
+    return changed
 
 
 def list_monitors():

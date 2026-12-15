@@ -99,6 +99,14 @@ class Station:
                 poller.start()
                 self.pollers.append(poller)
 
+        # 0.8.2 : webcams retrouvées par leur nom (Windows peut les avoir renumérotées)
+        try:
+            from .devices import resolve_cameras
+            if not cfg.get("_test_no_resolve") and resolve_cameras(cfg["cameras"], self.journal):
+                from .config import save_config
+                save_config(cfg)
+        except Exception as e:
+            self.journal.write("Caméras : %s" % e)
         self.cameras = [make_camera(c, self.journal) for c in cfg["cameras"]]
         for c in self.cameras:
             if c:
