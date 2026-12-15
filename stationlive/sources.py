@@ -43,12 +43,30 @@ class FrameSource(threading.Thread):
         self.stop_event.set()
 
 
+def fourcc_text(v):
+    """Code FOURCC lu sur la camera -> « MJPG », « YUY2 »... (vide si inconnu)."""
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        return ""
+    s = "".join(chr((v >> (8 * i)) & 0xFF) for i in range(4))
+    return s if v and s.isprintable() and s.strip() else ""
+
+
 class CameraSource(FrameSource):
     """Webcam USB, carte de capture, camera virtuelle (numero) ou camera IP (adresse)."""
+
+    LOW = (640, 480, 15)      # 0.8.1 : repli quand la prise USB est saturee
 
     def __init__(self, cam_cfg, journal):
         super().__init__(cam_cfg["name"], journal)
         self.cfg = cam_cfg
+        self.low = False
+
+    def size(self):
+        if self.low:
+            return self.LOW
+        return int(self.cfg["width"]), int(self.cfg["height"]), int(self.cfg["fps"])
 
     def open(self):
         src = str(self.cfg["source"]).strip()
@@ -58,11 +76,17 @@ class CameraSource(FrameSource):
             backend = cv2.CAP_DSHOW if sys.platform == "win32" else (
                 cv2.CAP_V4L2 if sys.platform.startswith("linux") else cv2.CAP_ANY)
             cap = cv2.VideoCapture(int(src), backend)
-            # MJPG : indispensable pour le 720p/1080p a 30 i/s sur la plupart des webcams USB
-            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, int(self.cfg["width"]))
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(self.cfg["height"]))
-            cap.set(cv2.CAP_PROP_FPS, int(self.cfg["fps"]))
+            # MJPG : indispensable pour le 720p/1080p a 30 i/s sur la plupart des webcams USB, et
+            # plusieurs webcams sur la meme prise USB (format compresse). 0.8.1 : redemande apres la
+            # resolution, car avec certaines webcams DirectShow l'oublie en changeant de taille.
+            mjpg = cv2.VideoWriter_fourcc(*"MJPG")
+            w, h, fps = self.size()
+            cap.set(cv2.CAP_PROP_FOURCC, mjpg)
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+            cap.set(cv2.CAP_PROP_FPS, fps)
+            if int(cap.get(cv2.CAP_PROP_FOURCC)) != mjpg:
+                cap.set(cv2.CAP_PROP_FOURCC, mjpg)
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         else:
             cap = cv2.VideoCapture(src, cv2.CAP_FFMPEG)
@@ -82,19 +106,30 @@ class CameraSource(FrameSource):
                 continue
             w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            self.journal.write(tr("%s : ouverte (%dx%d)") % (self.name, w, h))
+            fmt = fourcc_text(cap.get(cv2.CAP_PROP_FOURCC))
+            self.journal.write((tr("%s : ouverte (%dx%d)") % (self.name, w, h))
+                               + (", %s" % fmt if fmt else ""))
             warned = False
             fails = 0
+            got = False
+            opened = time.time()
             while not self.stop_event.is_set():
                 ok, img = cap.read()
                 if not ok or img is None:
                     fails += 1
-                    if fails > 30:
+                    if not got and not self.low and w * h > 640 * 480 and time.time() - opened > 5:
+                        # ouverte mais aucune image : souvent la prise USB saturee (plusieurs webcams)
+                        self.journal.write(tr("%s : aucune image - prise USB saturée ? Caméra passée en "
+                                              "640x480 15 i/s (autre prise USB conseillée)") % self.name)
+                        self.low = True
+                        break
+                    if fails > 30 and (got or time.time() - opened > 5):
                         self.journal.write(tr("%s : plus d'image, reconnexion") % self.name)
                         break
                     time.sleep(0.03)
                     continue
                 fails = 0
+                got = True
                 if self.cfg.get("mirror"):
                     img = cv2.flip(img, 1)
                 self.publish(img)

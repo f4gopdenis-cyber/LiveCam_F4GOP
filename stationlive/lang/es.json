@@ -6,6 +6,7 @@
  " (pilote Hamlib « %s »)": " (controlador Hamlib «%s»)",
  " (test de bande passante)": " (prueba de ancho de banda)",
  "%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s": "%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  velocidad %.2fx  |  %s",
+ "%s : aucune image - prise USB saturée ? Caméra passée en 640x480 15 i/s (autre prise USB conseillée)": "%s: sin imagen - ¿puerto USB saturado? Cámara pasada a 640x480 15 fps (se recomienda otro puerto USB)",
  "%s : impossible d'ouvrir la source '%s' - nouvel essai toutes les 5 s": "%s: no se puede abrir la fuente '%s' - reintento cada 5 s",
  "%s : mode demo (poste simule)": "%s: modo demo (equipo simulado)",
  "%s : ouverte (%dx%d)": "%s: abierta (%dx%d)",

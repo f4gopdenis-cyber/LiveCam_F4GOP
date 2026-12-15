@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.8.1 — plusieurs webcams sur le même PC
+
+- Chaque webcam est redemandée en **MJPG** (format compressé, bien moins gourmand en USB) après le choix de la résolution : avec certaines webcams, Windows oubliait la première demande. Le journal donne maintenant le format obtenu : « Caméra 3 : ouverte (1280x720), MJPG ».
+- Une caméra qui s'ouvre mais **ne donne aucune image** pendant 5 s (souvent la prise USB saturée par plusieurs webcams) repasse **toute seule en 640x480 15 i/s**, et le journal le dit, en conseillant une autre prise USB.
+
+*English: webcams are asked again for MJPG after the resolution is set, the log shows the format obtained, and a camera that opens without any picture (USB port overloaded) falls back to 640x480 15 fps by itself.*
+
 ## Version 0.8.0 — 3 postes et 3 caméras
 
 - **3e poste** : Réglages → Postes, un onglet par poste (Poste 1, 2, 3), avec « Utiliser ce poste ». Bandeau du direct, S-mètre, ON AIR et son (ligne « Poste 3 ») pour chacun.
