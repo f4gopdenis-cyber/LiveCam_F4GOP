@@ -113,7 +113,7 @@ def mono(size=10, bold=False):
 class PreviewLabel(QLabel):
     """Apercu video. Glisser = deplacer la meteo / l'image ; molette = taille ;
     double-clic = retour au coin d'origine."""
-    ORDER = ("weather", "slideshow", "logo", "pip")      # du dessus vers le dessous
+    ORDER = ("weather", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
 
     def __init__(self, win):
         super().__init__()
@@ -151,8 +151,8 @@ class PreviewLabel(QLabel):
         return None
 
     def elem_cfg(self, key):
-        if key == "pip":
-            return self.win.cfg.setdefault("pip", {"pos": None, "size": 30})
+        if key in ("pip", "pip2"):
+            return self.win.cfg.setdefault(key, {"pos": None, "size": 30 if key == "pip" else 24})
         return self.win.cfg["weather"] if key == "weather" else self.win.cfg["images"][key]
 
     # --- souris
@@ -170,7 +170,7 @@ class PreviewLabel(QLabel):
             st = self.win.station
             if f:
                 c = self.elem_cfg(key)
-                if key != "pip":
+                if key not in ("pip", "pip2"):
                     c["corner"] = "libre"
                 c["pos"] = [round((ex + f[0] - start[0]) / st.W, 4), round((ey + f[1] - start[1]) / st.H, 4)]
             return
@@ -191,7 +191,7 @@ class PreviewLabel(QLabel):
         key = self.element_at(ev.position())
         if key:
             c = self.elem_cfg(key)
-            if key != "pip":
+            if key not in ("pip", "pip2"):
                 c["corner"] = DEFAULT_CORNER[key]
             c["pos"] = None
             save_config(self.win.cfg)
@@ -204,7 +204,7 @@ class PreviewLabel(QLabel):
         c = self.elem_cfg(key)
         if key == "weather":
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
-        elif key == "pip":
+        elif key in ("pip", "pip2"):
             c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
         else:
             c["size"] = max(3, min(90, int(c.get("size", 15)) + step))
@@ -312,13 +312,13 @@ class MainWindow(QMainWindow):
         self.dual_side = QRadioButton(tr("Côte à côte"))
         self.dual_pip = QRadioButton(tr("Incrustation"))
         self.dual_swap = QPushButton(tr("Inverser"))
-        self.dual_swap.setToolTip(tr("Échange les deux caméras (grande / petite, gauche / droite)"))
+        self.dual_swap.setToolTip(tr("Met la caméra suivante en grand (grande / petites, gauche / droite)"))
         self.dual_side.toggled.connect(lambda on: on and self.set_dual("side"))
         self.dual_pip.toggled.connect(lambda on: on and self.set_dual("pip"))
         self.dual_swap.clicked.connect(self.swap_cameras)
         for wdg in (self.dual_side, self.dual_pip, self.dual_swap):
             dual.addWidget(wdg)
-        self.dual_label = QLabel(tr("Les deux caméras activées :"))
+        self.dual_label = QLabel(tr("Plusieurs caméras activées :"))
         self.dual_label.setProperty("role", "hint")
         v.addWidget(self.dual_label)
         v.addLayout(dual)
@@ -566,13 +566,17 @@ class MainWindow(QMainWindow):
         self.cfg["dual_layout"] = layout
 
     def swap_cameras(self):
-        self.cfg["dual_swap"] = not self.cfg.get("dual_swap", False)
+        """0.8.0 : la camera suivante passe en grand (2 cameras : echange ; 3 : tour a tour)."""
+        n = max(1, len(self.cfg.get("active_cameras", [])))
+        self.cfg["cam_rotate"] = (int(self.cfg.get("cam_rotate", 0) or 0) + 1) % n
 
     def refresh_camera_buttons(self):
         active = set(self.cfg.get("active_cameras", []))
         both = len(active) >= 2
         for wdg in (self.dual_side, self.dual_pip, self.dual_swap, self.dual_label):
             wdg.setEnabled(both)
+        self.dual_swap.setText(tr("Tourner") if len(active) >= 3 else tr("Inverser"))
+        self.dual_side.setText(tr("1 grande + 2 petites") if len(active) >= 3 else tr("Côte à côte"))
         self.dual_side.blockSignals(True)
         self.dual_pip.blockSignals(True)
         (self.dual_pip if self.cfg.get("dual_layout") == "pip" else self.dual_side).setChecked(True)
@@ -1120,8 +1124,8 @@ class SettingsDialog(QDialog):
         return w
 
     def tab_rigs(self):
-        w = QWidget()
-        h = QHBoxLayout(w)
+        w = QTabWidget()                    # 0.8.0 : un onglet par poste (3 postes)
+        w.setDocumentMode(True)
         self.rig_w = []
         for i, rig in enumerate(self.cfg["rigs"]):
             g = QGroupBox(tr("Poste %d") % (i + 1))
@@ -1193,7 +1197,12 @@ class SettingsDialog(QDialog):
                 lambda _i, dd=d: self._rig_model(dd, dd["model"].currentData(), apply_defaults=True))
             d["force"].toggled.connect(lambda _on, dd=d: self._rig_force(dd))
             self._rig_model(d, model, apply_defaults=False)
-            h.addWidget(g)
+            page = QWidget()
+            pv = QVBoxLayout(page)
+            pv.addWidget(g)
+            pv.addStretch(1)
+            w.addTab(page, "%s · %s" % (tr("Poste %d") % (i + 1), rig["label"]) if rig.get("enabled")
+                     else tr("Poste %d") % (i + 1))
             self.rig_w.append(d)
         outer = QWidget()
         v = QVBoxLayout(outer)
@@ -1315,6 +1324,8 @@ class SettingsDialog(QDialog):
         if not found:
             found = ["0", "1", "2"]
         self.cam_w = []
+        cols = QHBoxLayout()                # 0.8.0 : 3 cameras cote a cote
+        v.addLayout(cols)
         for cam in self.cfg["cameras"]:
             g = QGroupBox(cam["name"])
             f = QFormLayout(g)
@@ -1335,8 +1346,9 @@ class SettingsDialog(QDialog):
             f.addRow(tr("Résolution"), d["res"])
             f.addRow(tr("Images/s"), d["fps"])
             f.addRow(d["mirror"])
-            v.addWidget(g)
+            cols.addWidget(g)
             self.cam_w.append(d)
+        v.addStretch(1)
         return w
 
     def tab_screen(self):
@@ -1679,7 +1691,8 @@ class SettingsDialog(QDialog):
                    "freq_in_window": ap.get("freq_in_window", True),
                    "freq_in_stream": ap.get("freq_in_stream", True),
                    "call_color": ap.get("call_color", ""),
-                   "loc_color": ap.get("loc_color", "")}
+                   "loc_color": ap.get("loc_color", ""),
+                   "band_active_only": ap.get("band_active_only", False)}
         w = QWidget()
         h = QHBoxLayout(w)
         left = QVBoxLayout()
@@ -1742,6 +1755,12 @@ class SettingsDialog(QDialog):
         self.ap_loc_btn.setFixedWidth(160)
         self.ap_loc_btn.clicked.connect(lambda: self._ap_pick("loc"))
         f.addRow(tr("Couleur du locator"), self.ap_loc_btn)
+        self.ap_one_rig = QCheckBox(tr("Bandeau du direct : seulement le poste actif"))
+        self.ap_one_rig.setToolTip(tr("Avec 2 ou 3 postes : une seule ligne (le poste qui émet ou qui vient de "
+                                      "changer), pour laisser plus de place à l'image"))
+        self.ap_one_rig.setChecked(bool(self.ap.get("band_active_only")))
+        self.ap_one_rig.toggled.connect(lambda on: self.ap.__setitem__("band_active_only", on))
+        f.addRow(self.ap_one_rig)
         left.addWidget(g)
         reset = QPushButton(tr("Revenir aux couleurs d'origine"))
         reset.clicked.connect(self._ap_reset)

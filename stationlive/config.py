@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.7.3"
+VERSION = "0.8.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -24,17 +24,24 @@ DEFAULT_CONFIG = {
         {"enabled": True, "label": "TS-890", "brand": "Kenwood", "model": "TS-890S", "civ": "",
          "host": "", "tcp": 0, "port": "COM5" if sys.platform == "win32" else "/dev/ttyUSB1",
          "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
+        # 0.8.0 : 3e poste, pas utilisé au départ
+        {"enabled": False, "label": "IC-7300", "brand": "Icom", "model": "IC-7300", "civ": "",
+         "host": "", "tcp": 0, "port": "COM7" if sys.platform == "win32" else "/dev/ttyUSB2",
+         "baud": 19200, "rtscts": False, "s9_raw": 120, "max_raw": 241},
     ],
     # source : numero de webcam ("0", "1"...), adresse rtsp:// ou http://, ou "test"
     "cameras": [
         {"name": tr("Caméra 1"), "source": "0", "width": 1280, "height": 720, "fps": 30, "mirror": False},
         {"name": tr("Caméra 2"), "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
+        {"name": tr("Caméra 3"), "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
     ],
     "active_cameras": [0],       # cameras activees (0, 1 ou les 2)
     "dual_layout": "side",       # 2 cameras : "side" = cote a cote, "pip" = incrustation
     "language": "auto",                       # auto = langue du systeme ; fr, en, de, es, it
     "dual_swap": False,
     "pip": {"pos": None, "size": 30},          # camera incrustee : position (fraction) et largeur en %
+    "pip2": {"pos": None, "size": 24},         # 0.8.0 : 2e camera incrustee (3 cameras)
+    "cam_rotate": 0,                           # 0.8.0 : « Tourner » : camera mise en grand
     "meter_rig": None,                         # poste du grand vu-metre (None = automatique)          # True = camera 2 en grand / a gauche
     # monitor : numero d'ecran (1 = principal) ou "test" ; crop = [x, y, largeur, hauteur], 0 = tout
     "screen": {"enabled": True, "monitor": 1, "crop": [0, 0, 0, 0], "fps": 15},
@@ -42,8 +49,10 @@ DEFAULT_CONFIG = {
     "audio": {
         "channels": [
             # peripheriques de la station F4GOP (ignores s'ils n'existent pas sur le PC)
-            {"label": tr("Poste 1"), "device": "TS-890 (2- USB AUDIO  CODEC)", "gain": 1.0, "muted": False},
-            {"label": tr("Poste 2"), "device": "TS-990 (USB Audio CODEC )", "gain": 1.0, "muted": False},
+            # 0.8.0 : Poste 1 = TS-990S et Poste 2 = TS-890, comme les postes (c'était inversé)
+            {"label": tr("Poste 1"), "device": "TS-990 (USB Audio CODEC )", "gain": 1.0, "muted": False},
+            {"label": tr("Poste 2"), "device": "TS-890 (2- USB AUDIO  CODEC)", "gain": 1.0, "muted": False},
+            {"label": tr("Poste 3"), "device": "", "gain": 1.0, "muted": False},
             {"label": tr("Micro"), "device": "Microphone (NewEye 62)", "gain": 1.0, "muted": False},
         ]
     },
@@ -55,6 +64,7 @@ DEFAULT_CONFIG = {
         "freq_in_stream": True,
         "call_color": "",              # vide = blanc d'origine
         "loc_color": "",               # vide = gris d'origine
+        "band_active_only": False,     # 0.8.0 : bandeau du direct : seulement le poste actif
     },
     # meteo Open-Meteo ; lat/lon vides = calcul depuis le locator
     "weather": {
@@ -139,6 +149,10 @@ def load_config():
     try:
         with open(config_path(), encoding="utf-8") as f:
             saved = json.load(f)
+        # 0.8.0 : 3 sons (Poste 1, Poste 2, Micro) -> « Poste 3 » glissé avant le micro
+        chans = (saved.get("audio") or {}).get("channels")
+        if isinstance(chans, list) and len(chans) == 3:
+            chans.insert(2, copy.deepcopy(DEFAULT_CONFIG["audio"]["channels"][2]))
         cfg = _merge(cfg, saved)
     except (OSError, ValueError):
         pass
@@ -149,6 +163,9 @@ def load_config():
     cfg.pop("active_camera", None)
     cfg["active_cameras"] = sorted({int(i) for i in cfg.get("active_cameras", [])
                                     if 0 <= int(i) < len(cfg["cameras"])})
+    if "cam_rotate" not in saved and saved.get("dual_swap"):      # 0.8.0 : « Inverser » -> « Tourner »
+        cfg["cam_rotate"] = 1
+    cfg.pop("dual_swap", None)
     if cfg.get("dual_layout") not in ("side", "pip"):
         cfg["dual_layout"] = "side"
     if cfg.get("scene") not in [k for k, _ in SCENES]:     # ancienne scene retiree

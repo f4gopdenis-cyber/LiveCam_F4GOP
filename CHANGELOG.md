@@ -1,5 +1,16 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.8.0 — 3 postes et 3 caméras
+
+- **3e poste** : Réglages → Postes, un onglet par poste (Poste 1, 2, 3), avec « Utiliser ce poste ». Bandeau du direct, S-mètre, ON AIR et son (ligne « Poste 3 ») pour chacun.
+- **3e caméra** : ligne « Caméra 3 » dans la fenêtre principale, réglages des 3 caméras côte à côte. Avec 3 caméras : **1 grande + 2 petites** (la grande à gauche, deux petites l'une sur l'autre), ou **incrustation** avec deux petites caméras déplaçables à la souris (molette = taille, double-clic = place d'origine). Scène « Écran et caméras » : les 3 caméras l'une au-dessus de l'autre à droite.
+- **Tourner** (anciennement *Inverser*) : la caméra suivante passe en grand.
+- Réglages → Apparence : **« Bandeau du direct : seulement le poste actif »**, pour garder plus de place à l'image avec 2 ou 3 postes.
+- Les réglages existants sont gardés : le 3e poste et la 3e caméra arrivent non utilisés.
+- Réglages de son d'origine : « Poste 1 » et « Poste 2 » remis dans l'ordre des postes (TS-990S puis TS-890) ; ils étaient inversés.
+
+*English: up to 3 radios and 3 cameras (1 large + 2 small, or picture-in-picture with two movable insets), "Rotate" button, option to show only the active radio in the stream banner.*
+
 ## Version 0.7.3 — TS-990S : ON AIR et lecture plus sûre
 
 - **ON AIR avec le TS-990S** : d'après la documentation Kenwood, la réponse `IF;` du TS-990S ne contient pas l'état émission (toujours 0). LiveCam demande maintenant au poste de l'annoncer lui-même (Auto Information `AI2;`) : `TX0;` au passage en émission, `RX;` au retour. LiveCam remet `AI0;` en se fermant.

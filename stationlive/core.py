@@ -175,9 +175,8 @@ class Station:
         for idx in self.cfg.get("active_cameras", []):
             if 0 <= idx < len(self.cameras) and self.cameras[idx]:
                 frames.append(self.cameras[idx].read())
-        if self.cfg.get("dual_swap") and len(frames) == 2:
-            frames.reverse()
-        return frames
+        r = int(self.cfg.get("cam_rotate", 0) or 0) % max(1, len(frames))
+        return frames[r:] + frames[:r]           # 0.8.0 : « Tourner » met la camera suivante en grand
 
     def screen_frame(self):
         return self.screen.read() if self.screen else None
@@ -323,6 +322,10 @@ class Compositor(threading.Thread):
             return
         self.last_overlay = now
         state = self.st.rig_state()
+        ap = self.st.cfg.get("appearance", {})
+        if ap.get("band_active_only") and len(state["rigs"]) > 1:      # 0.8.0 : un seul poste au bandeau
+            a = state["active"] if state["active"] is not None else 0
+            state = dict(state, rigs=[state["rigs"][a]], active=0)
         blink = int(now * 1.6) % 2 == 0
         key = (str([(r["connected"], r["freq"], r["mode"], r["tx"], round(r["segments"]))
                     for r in state["rigs"]]), state["active"], blink, state["callsign"], state["locator"])
@@ -471,7 +474,7 @@ class Compositor(threading.Thread):
                 p.blend(out)
             return out
 
-        pip_box = None
+        boxes_pip = {}
 
         def cam_box(img, w, h, cover):
             return fit(img, w, h, cover) if img is not None else placeholder(w, h, tr("Camera non disponible"))
@@ -487,29 +490,42 @@ class Compositor(threading.Thread):
             elif len(cams) == 1:
                 out = fit(cams[0], W, H, cover=True)
             elif st.cfg.get("dual_layout") == "pip":
-                # B : grande camera + petite camera, en bas a droite par defaut, deplacable a la souris
+                # B : grande camera + petite(s) camera(s), en bas a droite par defaut, deplacables a la souris
                 out = cam_box(cams[0], W, H, True)
-                pc = st.cfg.get("pip") or {}
-                pw = int(W * max(10, min(60, int(pc.get("size", 30)))) / 100)
-                ph = int(pw * 9 / 16)
                 m = int(H * 0.035)
                 b = max(2, H // 360)
-                pos = pc.get("pos")
-                if pos:
-                    x0, y0 = int(pos[0] * W), int(pos[1] * H)
-                else:
-                    x0, y0 = W - pw - m, top_h - ph - m
-                x0 = max(b, min(W - pw - b, x0))
-                y0 = max(b, min(max(b, top_h - ph - b), y0))
-                pip_box = (x0, y0, pw, ph)
-                out[y0 - b:y0 + ph + b, x0 - b:x0 + pw + b] = (151, 220, 61)
-                out[y0:y0 + ph, x0:x0 + pw] = cam_box(cams[1], pw, ph, True)
-            else:
+                right = W - m                                     # bord droit de la petite suivante
+                for key, img in zip(("pip", "pip2"), cams[1:3]):
+                    pc = st.cfg.get(key) or {}
+                    pw = int(W * max(10, min(60, int(pc.get("size", 30 if key == "pip" else 24)))) / 100)
+                    ph = int(pw * 9 / 16)
+                    pos = pc.get("pos")
+                    if pos:
+                        x0, y0 = int(pos[0] * W), int(pos[1] * H)
+                    else:
+                        x0, y0 = right - pw, top_h - ph - m
+                    right = x0 - m
+                    x0 = max(b, min(W - pw - b, x0))
+                    y0 = max(b, min(max(b, top_h - ph - b), y0))
+                    boxes_pip[key] = (x0, y0, pw, ph)
+                    out[y0 - b:y0 + ph + b, x0 - b:x0 + pw + b] = (151, 220, 61)
+                    out[y0:y0 + ph, x0:x0 + pw] = cam_box(img, pw, ph, True)
+            elif len(cams) == 2:
                 # A : cote a cote 50/50, chaque image remplit sa moitie
                 out = np.empty((H, W, 3), np.uint8)
                 out[:, :W // 2] = cam_box(cams[0], W // 2, H, True)
                 out[:, W // 2:] = cam_box(cams[1], W - W // 2, H, True)
                 out[:, W // 2 - 1:W // 2 + 1] = (24, 18, 14)
+            else:
+                # A (3 cameras) : une grande a gauche (2/3), deux petites l'une sur l'autre a droite
+                out = np.empty((H, W, 3), np.uint8)
+                bw = W * 2 // 3
+                hh = H // 2
+                out[:, :bw] = cam_box(cams[0], bw, H, True)
+                out[:hh, bw:] = cam_box(cams[1], W - bw, hh, True)
+                out[hh:, bw:] = cam_box(cams[2], W - bw, H - hh, True)
+                out[:, bw - 1:bw + 1] = (24, 18, 14)
+                out[hh - 1:hh + 1, bw:] = (24, 18, 14)
         else:
             # ecran a gauche ; a droite 0, 1 ou 2 cameras (C : l'une au-dessus de l'autre)
             out = np.empty((H, W, 3), np.uint8)
@@ -522,19 +538,21 @@ class Compositor(threading.Thread):
                 if len(cams) == 1:
                     out[:top_h, sw:] = cam_box(cams[0], W - sw, top_h, False)
                 else:
-                    hh = top_h // 2
-                    out[:hh, sw:] = cam_box(cams[0], W - sw, hh, True)
-                    out[hh:top_h, sw:] = cam_box(cams[1], W - sw, top_h - hh, True)
-                    out[hh - 1:hh + 1, sw:] = FOND
+                    # 2 ou 3 cameras l'une au-dessus de l'autre
+                    n = len(cams)
+                    for i, img in enumerate(cams):
+                        y0, y1 = top_h * i // n, top_h * (i + 1) // n
+                        out[y0:y1, sw:] = cam_box(img, W - sw, y1 - y0, True)
+                        if i:
+                            out[y0 - 1:y0 + 1, sw:] = FOND
 
         for p in self.extra_patches + self.patches:   # bandeau et ON AIR toujours au-dessus
             p.blend(out)
-        self.pip_box = pip_box
+        self.pip_boxes = boxes_pip
         return out
 
     def boxes(self):
         """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""
         b = dict(self.hit_boxes)
-        if getattr(self, "pip_box", None):
-            b["pip"] = self.pip_box
+        b.update(getattr(self, "pip_boxes", None) or {})
         return b
