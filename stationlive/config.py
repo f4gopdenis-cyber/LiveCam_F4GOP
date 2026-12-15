@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -33,14 +33,12 @@ DEFAULT_CONFIG = {
     "cameras": [
         {"name": tr("Caméra 1"), "source": "0", "width": 1280, "height": 720, "fps": 30, "mirror": False},
         {"name": tr("Caméra 2"), "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
-        {"name": tr("Caméra 3"), "source": "", "width": 1280, "height": 720, "fps": 30, "mirror": False},
     ],
     "active_cameras": [0],       # cameras activees (0, 1 ou les 2)
     "dual_layout": "side",       # 2 cameras : "side" = cote a cote, "pip" = incrustation
     "language": "auto",                       # auto = langue du systeme ; fr, en, de, es, it
     "dual_swap": False,
     "pip": {"pos": None, "size": 30},          # camera incrustee : position (fraction) et largeur en %
-    "pip2": {"pos": None, "size": 24},         # 0.8.0 : 2e camera incrustee (3 cameras)
     "cam_rotate": 0,                           # 0.8.0 : « Tourner » : camera mise en grand
     "meter_rig": None,                         # poste du grand vu-metre (None = automatique)          # True = camera 2 en grand / a gauche
     # monitor : numero d'ecran (1 = principal) ou "test" ; crop = [x, y, largeur, hauteur], 0 = tout
@@ -161,6 +159,9 @@ def load_config():
         old = int(saved.get("active_camera", 0))
         cfg["active_cameras"] = [old] if old >= 0 else []
     cfg.pop("active_camera", None)
+    # 0.8.3 : retour a 2 cameras (3 webcams saturent l'USB) ; _merge a deja ignore la « Caméra 3 »
+    cfg.pop("pip2", None)
+    cfg["cam_rotate"] = int(cfg.get("cam_rotate", 0) or 0) % len(cfg["cameras"])
     cfg["active_cameras"] = sorted({int(i) for i in cfg.get("active_cameras", [])
                                     if 0 <= int(i) < len(cfg["cameras"])})
     if "cam_rotate" not in saved and saved.get("dual_swap"):      # 0.8.0 : « Inverser » -> « Tourner »

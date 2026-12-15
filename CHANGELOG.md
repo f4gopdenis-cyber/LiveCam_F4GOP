@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.8.3 — retour à 2 caméras
+
+- La **3e caméra est retirée** : trois webcams USB demandent plus de débit que la plupart des PC n'en donnent, et Windows refuse d'ouvrir la troisième (« impossible d'ouvrir la source »). LiveCam revient à **2 caméras** (côte à côte ou incrustation, *Inverser*).
+- Le **3e poste reste** : bandeau, S-mètre, ON AIR et son « Poste 3 » sont inchangés.
+- Réglages existants gardés : la Caméra 3 disparaît simplement ; les webcams restent retrouvées par leur nom (0.8.2).
+
+*English: the third camera is removed (three USB webcams exceed the USB bandwidth of most PCs); back to 2 cameras. The third radio stays.*
+
 ## Version 0.8.2 — webcams retrouvées par leur nom
 
 - Windows numérote les webcams (0, 1, 2…) et **change ces numéros** quand on branche une caméra de plus ou qu'on change de prise : « Caméra 2 : impossible d'ouvrir la source '1' ». LiveCam retient maintenant **le nom de chaque webcam** et la retrouve au démarrage, même si son numéro a changé : « Caméra 2 : « HD Pro Webcam C920 » retrouvée sur le numéro 2 ».

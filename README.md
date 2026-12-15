@@ -18,7 +18,7 @@ FFmpeg et Hamlib sont fournis : décompresse, lance **LiveCam_F4GOP.exe**, c'est
 
 Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un seul programme :
 
-- **jusqu'à 3 caméras** de tous types : webcam USB, carte de capture, caméra IP/Wi-Fi (RTSP ou HTTP), caméra virtuelle ; côte à côte (1 grande + 2 petites) ou en incrustation, déplaçables à la souris
+- caméras de tous types : webcam USB, carte de capture, caméra IP/Wi-Fi (RTSP ou HTTP), caméra virtuelle ; deux caméras à la fois (côte à côte ou en incrustation, déplaçable à la souris)
 - capture de l'écran du PC, en entier ou une zone (cascade de WSJT-X ou d'un SDR…)
 - bandeau de **1 à 3 postes** lus par CAT (fréquence, mode, S-mètre, **ON AIR**) : **Kenwood, Elecraft, FlexRadio, Yaesu (récents et FT-817/857/897), Icom, Xiegu**, et tous les autres via **Hamlib (rigctld)** ou **flrig**
 - son des postes (carte son USB) et micro, avec vumètre, volume et coupure
@@ -90,7 +90,7 @@ Depuis les sources : `pip install -r requirements.txt`, puis `python station_liv
 | Onglet | Quoi faire |
 |---|---|
 | **Postes** | Jusqu'à 3 postes (un onglet chacun). **Marque** et **Modèle** du poste (la vitesse, l'adresse CI-V Icom/Xiegu et l'échelle du S-mètre se remplissent toutes seules), port COM et vitesse : les ports présents sont en tête de liste (✓ avec leur description), puis COM1 à COM99. Décoche un poste inutilisé. |
-| **Caméras** | Jusqu'à 3 caméras. Choisis la source dans la liste, ou tape l'adresse `rtsp://…` d'une caméra IP. Dans la fenêtre principale, un bouton **ACTIVÉE / désactivée** par caméra. Avec plusieurs caméras : **Côte à côte** (avec 3 : 1 grande + 2 petites) ou **Incrustation**, et **Inverser / Tourner** pour mettre la suivante en grand. |
+| **Caméras** | 2 caméras. Choisis la source dans la liste, ou tape l'adresse `rtsp://…` d'une caméra IP : LiveCam retient le nom de chaque webcam et la retrouve même si Windows change les numéros. Dans la fenêtre principale, un bouton **ACTIVÉE / désactivée** par caméra. Les deux peuvent être activées : choisis alors **Côte à côte** ou **Incrustation**, et **Inverser** pour les échanger. |
 | **Écran** | L'écran à capturer, et une zone si tu ne veux qu'une fenêtre. |
 | **Son** | Le son de chaque poste (« USB Audio CODEC ») et le micro. **Retard du son** : à augmenter si les lèvres bougent après la voix (100 ms par défaut). |
 | **Apparence** | Thème du programme (Système, Sombre, Clair, Bleu Kenwood, Néon style TxPix, Personnalisé) couleur de la fréquence (dans la fenêtre et/ou dans le direct), et couleurs de l'indicatif et du locator (bandeau et écran de pause). Les textes sont toujours ajustés pour rester lisibles sur le fond. Aperçu immédiat. |
