@@ -14,7 +14,7 @@ from .encoder import Encoder, detect_encoders, ffmpeg_version, find_ffmpeg
 from .overlay import OverlayRenderer
 from .sources import make_camera, make_screen
 from .weather import Weather
-from . import emotes, extras
+from . import cadres, emotes, extras
 from .i18n import tr
 
 FOND = (28, 22, 18)   # BGR
@@ -299,6 +299,7 @@ class Compositor(threading.Thread):
         self.slides = extras.Slideshow()
         self.ticker = extras.Ticker()          # 0.9.0 : bandeau defilant
         self.reactions = emotes.Reactions()    # 0.10.0 : reactions animees
+        self.frame = cadres.Frame()            # 0.11.0 : contour decoratif
         self.img_cache = {}
         self.pause_cache = (None, None)
 
@@ -486,6 +487,7 @@ class Compositor(threading.Thread):
 
         if st.cfg.get("images", {}).get("pause", {}).get("active"):
             out = self._pause()
+            self._cadre(out, band)
             if getattr(self, "weather_p", None):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
@@ -566,6 +568,7 @@ class Compositor(threading.Thread):
                         if i:
                             out[y0 - 1:y0 + 1, sw:] = FOND
 
+        self._cadre(out, band)
         for p in self.extra_patches:
             p.blend(out)
         self._ticker(out, band)
@@ -586,6 +589,28 @@ class Compositor(threading.Thread):
             if not getattr(self, "_ticker_err", False):
                 self._ticker_err = True
                 st.journal.write(tr("Bandeau défilant : erreur %s") % e)
+
+    def _cadre(self, out, band):
+        """0.11.0 : contour decoratif autour de l'image (sous la meteo, les images et les bandeaux)."""
+        try:
+            st = self.st
+            fc = st.cfg.get("frame") or {}
+            if not fc.get("enabled"):
+                return
+            tc = st.cfg.get("ticker") or {}
+            top, bottom = 0, st.H - band
+            if tc.get("enabled") and extras.ticker_messages(tc):
+                th = int(max(12, int(int(tc.get("size", 34)) * st.H / 1080.0)) * 1.55)
+                if tc.get("position") == "haut":
+                    top = th
+                else:
+                    bottom -= th
+            for p in self.frame.patches(fc, st.W, st.H, top, bottom, st.H / 1080.0, st.cfg.get("callsign", "")):
+                p.blend(out)
+        except Exception as e:
+            if not getattr(self, "_frame_err", False):
+                self._frame_err = True
+                st.journal.write(tr("Contour : erreur %s") % e)
 
     def _reactions(self, out, band):
         """0.10.0 : emoticones animees lancees par les boutons de reaction."""
