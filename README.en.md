@@ -24,6 +24,7 @@ Live streaming of your radio station to **Twitch**, **without OBS**, in a single
 - radio audio (USB sound card) and microphone, with level meter, volume and mute
 - local weather, still image, slideshow and pause screen, all placeable with the mouse
 - **scrolling text banner**: up to 5 messages, each in its own colour (background, opacity, size and speed adjustable)
+- **animated reactions**: one click sends an animated emoticon up the picture (smile, laugh, wink, heart, thumbs up, star, 73)
 - automatic encoder choice: NVENC, AMF, QuickSync, or x264 on the processor
 - automatic reconnection, automatic updates
 - **languages: Français, English, Deutsch, Español, Italiano** (Settings → Station → Language; the system language by default)

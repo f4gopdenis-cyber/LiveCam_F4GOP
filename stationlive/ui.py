@@ -23,6 +23,7 @@ from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
 from .extras import CORNERS, DEFAULT_CORNER
+from . import emotes
 from . import weather as weather_mod
 from . import updater
 from . import twitch
@@ -302,6 +303,22 @@ class MainWindow(QMainWindow):
             extra_row.addWidget(b)
             self.extra_buttons[key] = b
         v.addLayout(extra_row)
+        # 0.10.0 : reactions animees : un clic fait monter l'emoticone sur l'image du direct
+        # (dans le groupe Scene, pour ne pas allonger la colonne sur les petits ecrans)
+        row = QHBoxLayout()
+        row.setSpacing(3)
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+        for n, (key, label) in enumerate(emotes.EMOTES):
+            b = QPushButton()
+            b.setIcon(QIcon(emotes.icon(key, 56)))
+            b.setIconSize(QSize(22, 22))
+            b.setFixedHeight(30)
+            b.setToolTip(tr("%s : faire monter l'émoticône sur l'image (Ctrl+%d)") % (label, n + 1))
+            b.clicked.connect(lambda _=False, k=key: self.fire_emote(k))
+            row.addWidget(b)
+            QShortcut(QKeySequence("Ctrl+%d" % (n + 1)), self, activated=lambda k=key: self.fire_emote(k))
+        v.addLayout(row)
         right.addWidget(g)
 
         g = QGroupBox(tr("Caméra"))
@@ -542,6 +559,12 @@ class MainWindow(QMainWindow):
         if key == "weather" and on and getattr(self.station, "weather", None):
             self.station.weather.refresh_now()
         self.refresh_extra_buttons()
+
+    def fire_emote(self, kind):
+        """0.10.0 : lance une reaction animee sur l'image (apercu et direct)."""
+        comp = getattr(self.station, "compositor", None) if self.station else None
+        if comp is not None:
+            comp.reactions.fire(kind, self.cfg.get("emotes"))
 
     def refresh_extra_buttons(self):
         c = getattr(self, "colors", None) or {}
@@ -1091,6 +1114,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self.tab_twitch(), tr("Twitch"))
         tabs.addTab(self.tab_extras(), tr("Météo et images"))
         tabs.addTab(self.tab_ticker(), tr("Bandeau défilant"))
+        tabs.addTab(self.tab_emotes(), tr("Réactions"))
         tabs.addTab(self.tab_appearance(), tr("Apparence"))
         info = QLabel(tr("Fichier de réglages : ") + config_path())
         info.setProperty("role", "hint")
@@ -1743,6 +1767,45 @@ class SettingsDialog(QDialog):
         v.addStretch(1)
         return w
 
+    def tab_emotes(self):
+        """0.10.0 : reactions animees (boutons de la fenetre principale)."""
+        ec = self.cfg.setdefault("emotes", {})
+        w = QWidget()
+        v = QVBoxLayout(w)
+        g = QGroupBox(tr("Réactions animées"))
+        f = QFormLayout(g)
+        self.em_side = QComboBox()
+        for k, lab in emotes.SIDES:
+            self.em_side.addItem(lab, k)
+        self.em_side.setCurrentIndex(max(0, self.em_side.findData(ec.get("side", "droite"))))
+        f.addRow(tr("Elles montent"), self.em_side)
+        self.em_size = QSpinBox()
+        self.em_size.setRange(30, 300)
+        self.em_size.setSingleStep(10)
+        self.em_size.setSuffix(" %")
+        self.em_size.setValue(int(ec.get("size", 100)))
+        f.addRow(tr("Taille"), self.em_size)
+        self.em_count = QSpinBox()
+        self.em_count.setRange(1, 10)
+        self.em_count.setValue(int(ec.get("count", 3)))
+        f.addRow(tr("Émoticônes par clic"), self.em_count)
+        v.addWidget(g)
+        icons = QHBoxLayout()
+        for key, label in emotes.EMOTES:
+            lab = QLabel()
+            lab.setPixmap(emotes.icon(key, 40))
+            lab.setToolTip(label)
+            icons.addWidget(lab)
+        icons.addStretch(1)
+        v.addLayout(icons)
+        tip = QLabel(tr("Dans la fenêtre principale, un clic sur un bouton d'émoticône (sous Météo, Image…, ou Ctrl+1 à Ctrl+7) "
+                        "fait monter l'émoticône sur l'image pendant 4 secondes, en aperçu comme en direct."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+        v.addStretch(1)
+        return w
+
     def _w_search(self):
         name = self.w_place.text().strip()
         if not name:
@@ -2029,6 +2092,8 @@ class SettingsDialog(QDialog):
                          "speed": self.tk_speed.currentData(), "bold": self.tk_bold.isChecked(),
                          "messages": [{"text": ed.text().strip(), "color": b.property("color"),
                                        "on": on.isChecked()} for on, ed, b in self.tk_rows]}
+        cfg.setdefault("emotes", {}).update({"side": self.em_side.currentData(), "size": self.em_size.value(),
+                                             "count": self.em_count.value()})
         super().accept()
 
 

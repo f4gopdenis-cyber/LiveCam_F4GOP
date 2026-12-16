@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.10.0 — réactions animées
+
+- **Émoticônes animées dans le direct** : une ligne de 7 boutons dans la fenêtre principale, sous Météo / Image / Diapo / Bandeau / Pause : **sourire, rire, clin d'œil, cœur, pouce levé, étoile et « 73 »**. Un clic fait monter l'émoticône sur l'image : elle apparaît en grossissant, ondule en montant, s'anime (clin d'œil, cœur qui bat, étoile qui tourne, ondes autour du 73) et s'efface au bout de 4 secondes. Raccourcis **Ctrl+1 à Ctrl+7**.
+- Visible dans l'aperçu comme dans le direct, aussi pendant l'écran de pause ; elles ne passent jamais sur le bandeau des postes ni sur le bandeau défilant.
+- Réglages → **Réactions** : côté où elles montent (droite, centre, gauche), taille, nombre d'émoticônes par clic.
+- Dessinées par LiveCam (aucune police d'emoji nécessaire) : même rendu sous Windows 7, 10, 11 et Linux.
+
+*English: animated reactions: 7 buttons in the main window (smile, laugh, wink, heart, thumbs up, star, "73") send an animated emoticon up the live picture for 4 seconds; Ctrl+1 to Ctrl+7; side, size and count in Settings → Reactions.*
+
 ## Version 0.9.0 — bandeau défilant
 
 - **Bandeau de texte défilant** dans le direct (Réglages → **Bandeau défilant**) : jusqu'à **5 messages**, chacun avec **sa couleur** et une case pour l'afficher ou non ; ils défilent de droite à gauche, séparés par ◆.

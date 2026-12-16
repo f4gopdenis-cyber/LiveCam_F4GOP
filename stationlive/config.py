@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -75,6 +75,8 @@ DEFAULT_CONFIG = {
                "speed": "normal", "bold": True, "sep_color": "#3DDC97",
                "messages": [{"text": "", "color": c, "on": True}
                             for c in ("#FFFFFF", "#FFBF00", "#3DDC97", "#5AB4FF", "#FF6B6B")]},
+    # 0.10.0 : reactions animees (boutons de la fenetre principale)
+    "emotes": {"side": "droite", "size": 100, "count": 3},
     "images": {
         "logo": {"enabled": False, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
