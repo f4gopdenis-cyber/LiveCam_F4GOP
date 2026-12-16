@@ -236,7 +236,7 @@
  "Module pyserial absent : pas de lecture CAT": "pyserial module missing: no CAT reading",
  "Module sounddevice indisponible : pas de son.": "sounddevice module unavailable: no audio.",
  "Modèle": "Model",
- "Molette : zoom de la caméra · glisser pour se déplacer dans l'image agrandie · double-clic pour revenir à 100 %": "Wheel: camera zoom · drag to move around the enlarged picture · double-click to go back to 100 %",
+ "Molette : zoom de la caméra · glisser pour se déplacer dans l'image agrandie ou placer l'image réduite · double-clic pour revenir à 100 %": "Wheel: camera zoom · drag to move around the enlarged picture or place the reduced picture · double-click to go back to 100 %",
  "Morse (votre indicatif)": "Morse (your callsign)",
  "Muet": "Mute",
  "Méthode : Hamlib, modèle n° %s - rigctld est lancé automatiquement%s": "Method: Hamlib, model no. %s - rigctld is started automatically%s",

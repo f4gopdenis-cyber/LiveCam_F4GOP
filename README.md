@@ -142,7 +142,7 @@ Dans la fenêtre principale, les boutons **Météo**, **Image**, **Diapo** et **
 
 **Placer à la souris** : dans l'aperçu, fais glisser la météo, l'image ou le diaporama où tu veux. La **molette** au-dessus d'un élément change sa taille ; un **double-clic** le remet à son coin d'origine.
 
-**Zoom de la caméra** : la **molette** au-dessus de l'image de la caméra l'agrandit (jusqu'à 400 %) ou la réduit (jusqu'à 50 %), autour du point visé ; quand elle est agrandie, fais-la **glisser** pour choisir la partie montrée ; un **double-clic** la remet à 100 %. Pour une caméra en incrustation, c'est **Ctrl + molette** (la molette seule change sa taille). Le zoom est gardé pour chaque caméra.
+**Zoom de la caméra** : la **molette** au-dessus de l'image de la caméra l'agrandit (jusqu'à 400 %) ou la réduit (jusqu'à 50 %), autour du point visé ; quand elle est agrandie, fais-la **glisser** pour choisir la partie montrée ; quand elle est réduite, fais-la **glisser** pour la placer où tu veux ; un **double-clic** la remet à 100 %. Pour une caméra en incrustation, c'est **Ctrl + molette** (la molette seule change sa taille). Le zoom est gardé pour chaque caméra.
 
 ## 8. Prochaines étapes
 

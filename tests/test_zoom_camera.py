@@ -37,6 +37,9 @@ def main():
     assert v.shape == img.shape and tuple(v[0, 0]) == core.FOND and v[360, 900].min() == 255
     assert core.zoom_value({"z": 99}) == core.ZOOM_MAX and core.zoom_value({"z": "x"}) == 1.0
     assert core.zoom_center({"cx": 0, "cy": 1}, 4) == (0.125, 0.875)
+    v = core.zoom_view(img, {"z": 0.5, "cx": 0.0, "cy": 1.0})         # 0.12.1 : reduite, placee en bas a gauche
+    assert tuple(v[0, 0]) == core.FOND and v[719, 0].max() == 0 and v[719, 330].min() == 255
+    assert core.zoom_center({"cx": 0, "cy": 1}, 0.5) == (0.25, 0.75)
 
     # --- fenetre : molette, glisser, double-clic sur l'apercu
     from stationlive.ui import MainWindow
@@ -94,6 +97,12 @@ def main():
     for _ in range(60):
         wheel(-120)
     assert zc()["z"] == core.ZOOM_MIN
+    c0 = (zc()["cx"], zc()["cy"])
+    mouse(QMouseEvent.MouseButtonPress, pt)                # image reduite : on la place ou l'on veut
+    mouse(QMouseEvent.MouseMove, pt + QPointF(-60, 40))
+    mouse(QMouseEvent.MouseButtonRelease, pt + QPointF(-60, 40))
+    assert zc()["cx"] < c0[0] and zc()["cy"] > c0[1]
+    assert config.load_config()["cameras"][0]["zoom"]["cx"] == zc()["cx"]
     for _ in range(8):
         wheel(120)
     assert zc()["z"] == 1.0                              # on s'arrete a 100 % en passant

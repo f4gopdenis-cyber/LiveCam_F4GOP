@@ -236,7 +236,7 @@
  "Module pyserial absent : pas de lecture CAT": "Falta el módulo pyserial: sin lectura CAT",
  "Module sounddevice indisponible : pas de son.": "Módulo sounddevice no disponible: sin audio.",
  "Modèle": "Modelo",
- "Molette : zoom de la caméra · glisser pour se déplacer dans l'image agrandie · double-clic pour revenir à 100 %": "Rueda: zoom de la cámara · arrastrar para moverse por la imagen ampliada · doble clic para volver al 100 %",
+ "Molette : zoom de la caméra · glisser pour se déplacer dans l'image agrandie ou placer l'image réduite · double-clic pour revenir à 100 %": "Rueda: zoom de la cámara · arrastrar para moverse por la imagen ampliada o colocar la imagen reducida · doble clic para volver al 100 %",
  "Morse (votre indicatif)": "Morse (su indicativo)",
  "Muet": "Silencio",
  "Méthode : Hamlib, modèle n° %s - rigctld est lancé automatiquement%s": "Método: Hamlib, modelo n.º %s - rigctld se inicia automáticamente%s",

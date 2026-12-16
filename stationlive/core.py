@@ -50,11 +50,12 @@ def zoom_value(zc):
 
 
 def zoom_center(zc, z):
-    """Centre (fractions 0..1) de la partie agrandie, garde dans l'image."""
+    """Centre (fractions 0..1) : z > 1 = centre de la partie agrandie, gardee dans l'image ;
+    z < 1 = place de l'image reduite (0.12.1 : deplacable ou l'on veut), gardee dans le cadre."""
     zc = zc or {}
-    if z <= 1:
+    if abs(z - 1) < 1e-3:
         return 0.5, 0.5
-    half = 0.5 / z
+    half = 0.5 / z if z > 1 else z / 2
     try:
         cx, cy = float(zc.get("cx", 0.5)), float(zc.get("cy", 0.5))
     except (TypeError, ValueError):
@@ -64,7 +65,7 @@ def zoom_center(zc, z):
 
 def zoom_view(img, zc):
     """0.12.0 : zoom de la camera a la souris. z > 1 agrandit (recadre autour du centre choisi),
-    z < 1 reduit (l'image entiere, plus petite, sur le fond). Garde les proportions de l'image."""
+    z < 1 reduit (l'image entiere, plus petite, sur le fond, a la place choisie). Garde les proportions de l'image."""
     if img is None or not zc:
         return img
     z = zoom_value(zc)
@@ -80,7 +81,9 @@ def zoom_view(img, zc):
     nw, nh = max(2, int(iw * z)), max(2, int(ih * z))
     out = np.empty_like(img)
     out[:] = FOND
-    x0, y0 = (iw - nw) // 2, (ih - nh) // 2
+    cx, cy = zoom_center(zc, z)
+    x0 = max(0, min(iw - nw, int(round(cx * iw - nw / 2))))
+    y0 = max(0, min(ih - nh, int(round(cy * ih - nh / 2))))
     out[y0:y0 + nh, x0:x0 + nw] = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
     return out
 
