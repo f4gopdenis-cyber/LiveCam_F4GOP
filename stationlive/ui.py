@@ -12,13 +12,13 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QRadioButton, QSlider, QSpinBox, QTabWidget,
-                               QVBoxLayout, QWidget, QColorDialog, QFileDialog, QDoubleSpinBox)
+                               QVBoxLayout, QWidget, QColorDialog, QFileDialog, QDoubleSpinBox, QToolTip)
 
 from . import audio as audio_mod
 from .cat import BAUDS
 from . import rigs
 from .config import APP_NAME, SCENES, VERSION, config_path, log_exception, save_config
-from .core import Station
+from .core import Station, ZOOM_MAX, ZOOM_MIN, zoom_center, zoom_value
 from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
@@ -113,7 +113,9 @@ def mono(size=10, bold=False):
 # =============================================================================
 class PreviewLabel(QLabel):
     """Apercu video. Glisser = deplacer la meteo / l'image ; molette = taille ;
-    double-clic = retour au coin d'origine."""
+    double-clic = retour au coin d'origine.
+    0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
+    dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee."""
     ORDER = ("weather", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
 
     def __init__(self, win):
@@ -122,6 +124,8 @@ class PreviewLabel(QLabel):
         self.setMouseTracking(True)
         self.drag = None
         self.hover = None
+        self.pan = None
+        self.hover_cam = None
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -151,6 +155,63 @@ class PreviewLabel(QLabel):
                 return key
         return None
 
+    def camera_at(self, pt):
+        f = self.to_frame(pt)
+        comp = self.win.station.compositor if self.win.station else None
+        if not f or not comp or not hasattr(comp, "camera_at"):
+            return None
+        hit = comp.camera_at(*f)
+        return (hit[0], hit[1], f) if hit else None
+
+    def zoom_cfg(self, idx):
+        cams = self.win.cfg.get("cameras", [])
+        if not 0 <= idx < len(cams):
+            return None
+        zc = cams[idx].get("zoom")
+        if not isinstance(zc, dict):
+            zc = cams[idx]["zoom"] = {"z": 1.0, "cx": 0.5, "cy": 0.5}
+        return zc
+
+    def _zoom_tip(self, pt, z):
+        QToolTip.showText(self.mapToGlobal(pt.toPoint()), tr("Zoom caméra : %d %%") % round(z * 100), self)
+
+    def zoom_camera(self, pt, steps):
+        """Molette sur une camera : agrandit / reduit en gardant le point sous la souris."""
+        hit = self.camera_at(pt)
+        if not hit:
+            return False
+        idx, r, f = hit
+        zc = self.zoom_cfg(idx)
+        if zc is None:
+            return False
+        z0 = zoom_value(zc)
+        z1 = z0 * (1.1 ** steps)
+        if (z0 - 1) * (z1 - 1) < 0:          # on passe par 100 % : on s'y arrete
+            z1 = 1.0
+        z1 = round(max(ZOOM_MIN, min(ZOOM_MAX, z1)), 3)
+        u = min(1.0, max(0.0, (f[0] - r[0]) / max(1, r[2])))
+        v = min(1.0, max(0.0, (f[1] - r[1]) / max(1, r[3])))
+        c0 = zoom_center(zc, z0)
+        px = min(1.0, max(0.0, c0[0] + (u - 0.5) / z0))     # point de l'image sous la souris
+        py = min(1.0, max(0.0, c0[1] + (v - 0.5) / z0))
+        zc["z"] = z1
+        zc["cx"], zc["cy"] = (round(c, 4) for c in zoom_center({"cx": px - (u - 0.5) / z1,
+                                                                "cy": py - (v - 0.5) / z1}, z1))
+        save_config(self.win.cfg)
+        self._zoom_tip(pt, z1)
+        self._hover_camera(pt)
+        return True
+
+    def _hover_camera(self, pt):
+        hit = self.camera_at(pt)
+        zoomed = bool(hit) and zoom_value(self.zoom_cfg(hit[0])) > 1.001
+        state = (hit[0], zoomed) if hit else None
+        if state != self.hover_cam:
+            self.hover_cam = state
+            self.setCursor(Qt.OpenHandCursor if zoomed else Qt.ArrowCursor)
+            self.setToolTip(tr("Molette : zoom de la caméra · glisser pour se déplacer dans l'image "
+                               "agrandie · double-clic pour revenir à 100 %") if hit else "")
+
     def elem_cfg(self, key):
         if key in ("pip", "pip2"):
             return self.win.cfg.setdefault(key, {"pos": None, "size": 30 if key == "pip" else 24})
@@ -163,8 +224,25 @@ class PreviewLabel(QLabel):
             box = self.win.station.compositor.boxes()[key]
             self.drag = (key, self.to_frame(ev.position()), box[0], box[1])
             self.setCursor(Qt.ClosedHandCursor)
+            return
+        hit = self.camera_at(ev.position()) if ev.button() == Qt.LeftButton and not key else None
+        if hit:
+            zc = self.zoom_cfg(hit[0])
+            z = zoom_value(zc)
+            if z > 1.001:
+                self.pan = (hit[0], hit[1], hit[2], zoom_center(zc, z), z)
+                self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, ev):
+        if self.pan:
+            idx, r, start, c0, z = self.pan
+            f = self.to_frame(ev.position())
+            if f:
+                zc = self.zoom_cfg(idx)
+                cx = c0[0] - (f[0] - start[0]) / (max(1, r[2]) * z)
+                cy = c0[1] - (f[1] - start[1]) / (max(1, r[3]) * z)
+                zc["cx"], zc["cy"] = (round(c, 4) for c in zoom_center({"cx": cx, "cy": cy}, z))
+            return
         if self.drag:
             key, start, ex, ey = self.drag
             f = self.to_frame(ev.position())
@@ -178,11 +256,22 @@ class PreviewLabel(QLabel):
         key = self.element_at(ev.position())
         if key != self.hover:
             self.hover = key
+            self.hover_cam = None
             self.setCursor(Qt.OpenHandCursor if key else Qt.ArrowCursor)
-            self.setToolTip(tr("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin")
-                            if key else "")
+            tip = tr("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin") if key else ""
+            if key in ("pip", "pip2"):
+                tip += " · " + tr("Ctrl + molette : zoom de la caméra")
+            self.setToolTip(tip)
+        if not key:
+            self._hover_camera(ev.position())
 
     def mouseReleaseEvent(self, ev):
+        if self.pan:
+            self.pan = None
+            self.hover_cam = None
+            self._hover_camera(ev.position())
+            save_config(self.win.cfg)
+            return
         if self.drag:
             self.drag = None
             self.setCursor(Qt.OpenHandCursor if self.element_at(ev.position()) else Qt.ArrowCursor)
@@ -196,12 +285,28 @@ class PreviewLabel(QLabel):
                 c["corner"] = DEFAULT_CORNER[key]
             c["pos"] = None
             save_config(self.win.cfg)
+            return
+        hit = self.camera_at(ev.position())
+        if hit:
+            zc = self.zoom_cfg(hit[0])
+            if zc is not None:
+                zc.update({"z": 1.0, "cx": 0.5, "cy": 0.5})
+                save_config(self.win.cfg)
+                self._zoom_tip(ev.position(), 1.0)
+                self.hover_cam = None
+                self._hover_camera(ev.position())
 
     def wheelEvent(self, ev):
-        key = self.element_at(ev.position())
-        if not key:
+        if not ev.angleDelta().y():
             return super().wheelEvent(ev)
         step = 1 if ev.angleDelta().y() > 0 else -1
+        key = self.element_at(ev.position())
+        ctrl = bool(ev.modifiers() & Qt.ControlModifier)
+        if not key or (ctrl and key in ("pip", "pip2")):
+            if self.zoom_camera(ev.position(), step):
+                ev.accept()
+                return
+            return super().wheelEvent(ev)
         c = self.elem_cfg(key)
         if key == "weather":
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
@@ -214,6 +319,7 @@ class PreviewLabel(QLabel):
 
     def leaveEvent(self, ev):
         self.hover = None
+        self.hover_cam = None
 
 
 # =============================================================================
