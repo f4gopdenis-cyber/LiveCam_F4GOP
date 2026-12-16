@@ -44,6 +44,29 @@ def smeter(raw, s9_raw, max_raw):
     return 9 + db / 10, ("S9+%d" % step) if step else "S9"
 
 
+def fmt_power(watts):
+    """0.13.0 : puissance affichée : « 100 W », « 5 W », « 0.5 W »."""
+    if watts is None or watts <= 0:
+        return ""
+    return "%g W" % (round(watts) if watts >= 10 else round(watts, 1))
+
+
+class PowerTimer:
+    """0.13.0 : lecture de la puissance toutes les 2 s, abandonnée si le poste ne la donne pas."""
+
+    def __init__(self, enabled, every=2.0):
+        self.enabled, self.every = bool(enabled), every
+        self.next = 0.0
+        self.fails = 0
+
+    def due(self):
+        return self.enabled and self.fails < 3 and time.time() >= self.next
+
+    def done(self, ok):
+        self.next = time.time() + self.every
+        self.fails = 0 if ok else self.fails + 1
+
+
 class Journal:
     """Journal partage entre les fils et la fenetre."""
 
@@ -80,6 +103,12 @@ class RigState:
         self.tx = False
         self.raw = 0
         self.last_change = 0.0
+        # 0.13.0 : puissance et antenne affichées dans le bandeau
+        self.antenna = str(rig_cfg.get("antenna") or "").strip()
+        self.power_auto = bool(rig_cfg.get("power_auto", True))
+        self.power_manual = float(rig_cfg.get("power") or 0)
+        self.power_max = float(rig_cfg.get("power_max") or 100)
+        self.power_read = None
 
     def set_connected(self, value):
         with self.lock:
@@ -87,9 +116,11 @@ class RigState:
             if not value:
                 self.tx = False
 
-    def update(self, freq=None, mode=None, tx=None, raw=None):
+    def update(self, freq=None, mode=None, tx=None, raw=None, power=None):
         with self.lock:
             now = time.time()
+            if power is not None and power >= 0:
+                self.power_read = power
             if freq is not None and freq != self.freq:
                 self.freq, self.last_change = freq, now
             if mode is not None and mode != self.mode:
@@ -113,7 +144,25 @@ class RigState:
                 "segments": round(segs, 2),
                 "s_text": text,
                 "last_change": self.last_change,
+                "power": self.power(),
+                "antenna": self.antenna,
             }
+
+    def power(self):
+        """Puissance à afficher (W) : lue sur le poste si possible, sinon celle tapée ; None = rien."""
+        if self.power_auto and self.power_read:
+            return self.power_read
+        return self.power_manual or None
+
+
+def parse_kenwood_power(text):
+    """« PC100 » -> 100 W ; Elecraft K4 « PC050L » = dixièmes de watt (5.0 W)."""
+    body = text[2:]
+    digits = body[:3]
+    if len(digits) < 3 or not digits.isdigit():
+        return None
+    w = int(digits)
+    return w / 10.0 if body[3:4] == "L" else w
 
 
 class CatPoller(threading.Thread):
@@ -134,6 +183,7 @@ class CatPoller(threading.Thread):
         self.md_cmd = info.get("md_cmd", "MD;")
         self.no_if = False            # le poste ne répond pas à IF; : lecture par FA; MD; (TQ;)
         self.buf = b""
+        self.pw = PowerTimer(rig_cfg.get("power_auto", True))       # 0.13.0 : PC; = puissance en W
 
     def log(self, msg):
         self.journal.write("%s : %s" % (self.cfg["label"], msg))
@@ -177,6 +227,9 @@ class CatPoller(threading.Thread):
                 ai_sent = True
             got_if = self.read_status(ser)
             self.query(ser, self.sm_cmd, "SM")
+            if got_if and self.pw.due():
+                ans = self.query(ser, "PC;", "PC")
+                self.pw.done(bool(ans) and parse_kenwood_power(ans) is not None)
             if got_if:
                 if silent >= 5 or not self.state.connected:
                     self.log(tr("poste en ligne"))
@@ -253,6 +306,10 @@ class CatPoller(threading.Thread):
             if len(text) == 4 and text[2] == "1":   # TS-990S : MD1x = bande secondaire (Sub)
                 return
             self.state.update(mode=self.modes.get(text[-1], "?"))
+        elif text.startswith("PC"):
+            w = parse_kenwood_power(text)
+            if w is not None:
+                self.state.update(power=w)
         elif text.startswith("SM"):
             digits = text[-4:]
             if digits.isdigit():
@@ -281,5 +338,6 @@ class DemoPoller(threading.Thread):
                 if random.random() < 0.01:
                     freq += random.choice([-500, 500])
                 raw = int(14 + 6 * math.sin(t / 3) + random.randint(-2, 2))
-            self.state.update(freq=freq, mode=mode, tx=tx, raw=max(0, raw))
+            self.state.update(freq=freq, mode=mode, tx=tx, raw=max(0, raw),
+                              power=100 if self.index == 0 else 50)
             self.stop_event.wait(0.2)

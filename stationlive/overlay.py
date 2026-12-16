@@ -4,6 +4,7 @@ import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 from .i18n import tr
+from .cat import fmt_power
 
 VERT = QColor(61, 220, 151)
 ORANGE = QColor(255, 159, 28)
@@ -15,6 +16,8 @@ TRAIT = QColor(255, 255, 255, 23)
 SEG_OFF = QColor(255, 255, 255, 26)
 SEG_TX = QColor(255, 59, 59, 56)
 NB_SEG = 15
+PW_FOND = QColor(255, 159, 28, 60)       # 0.13.0 : pastille puissance
+ANT_FOND = QColor(61, 220, 151, 50)      # 0.13.0 : pastille antenne
 
 
 class Patch:
@@ -102,27 +105,34 @@ class OverlayRenderer:
         x0 = 34 * s + sw + 34 * s
         n = max(1, len(rigs))
         rh = (bh - 3 * s) / n
+        extra = any(r.get("power") or r.get("antenna") for r in rigs)   # 0.13.0 : puissance / antenne
         for i, r in enumerate(rigs):
             y = 3 * s + i * rh
             if i:
                 p.fillRect(QRectF(x0 - 34 * s, y, W, 1), TRAIT)
             self._rig_row(p, r, x0, y, W - x0 - 34 * s, rh,
-                          active=(i == state["active"]), idle=(n > 1 and i != state["active"]))
+                          active=(i == state["active"]), idle=(n > 1 and i != state["active"]), extra=extra)
         p.end()
         return Patch(0, self.H - bh, img)
 
-    def _rig_row(self, p, r, x, y, w, h, active, idle):
+    def _rig_row(self, p, r, x, y, w, h, active, idle, extra=False):
         s = self.s
         p.setOpacity(0.42 if idle else 1.0)
         gap = 24 * s
         c_name, c_freq, c_mode, c_s = 180 * s, 340 * s, 140 * s, 140 * s
-        c_meter = max(50 * s, w - c_name - c_freq - c_mode - c_s - 4 * gap)
+        # 0.13.0 : poste, puissance, antenne, fréquence, mode, S-mètre
+        c_pw, c_ant = (110 * s, 230 * s) if extra else (0, 0)
+        c_extra = c_pw + c_ant + 1.6 * gap if extra else 0
+        c_meter = max(50 * s, w - c_name - c_extra - c_freq - c_mode - c_s - 4 * gap)
         tx = r["connected"] and r["tx"]
 
         p.setFont(_font(24 * s))
         p.setPen(ROUGE if tx else (VERT if active else TEXTE))
         p.drawText(QRectF(x, y, c_name, h), Qt.AlignLeft | Qt.AlignVCenter, r["label"])
         xf = x + c_name + gap
+        if extra:
+            self._pills(p, r, xf, y, h, c_pw, c_ant, tx and r.get("power"))
+            xf += c_extra
 
         if not r["connected"]:
             p.setPen(GRIS)
@@ -163,6 +173,31 @@ class OverlayRenderer:
         p.drawText(QRectF(xs + c_meter + gap, y, c_s, h), Qt.AlignLeft | Qt.AlignVCenter,
                    "TX" if tx else r["s_text"])
         p.setOpacity(1.0)
+
+    def _pills(self, p, r, x, y, h, c_pw, c_ant, tx):
+        """Pastilles puissance (rouge en émission) et antenne."""
+        s = self.s
+        f = _font(21 * s)
+        p.setFont(f)
+        top, ph = y + h / 2 - 17 * s, 34 * s
+        pw = fmt_power(r.get("power"))
+        if pw:
+            box = QRectF(x, top, c_pw, ph)
+            p.setPen(Qt.NoPen)
+            p.setBrush(ROUGE if tx else PW_FOND)
+            p.drawRoundedRect(box, ph / 2, ph / 2)
+            p.setPen(QColor(255, 255, 255) if tx else ORANGE)
+            p.drawText(box, Qt.AlignCenter, pw)
+        ant = r.get("antenna") or ""
+        if ant:
+            box = QRectF(x + c_pw + 0.6 * 24 * s, top, c_ant, ph)
+            p.setPen(Qt.NoPen)
+            p.setBrush(ANT_FOND)
+            p.drawRoundedRect(box, ph / 2, ph / 2)
+            p.setPen(VERT)
+            text = QFontMetricsF(f).elidedText(ant, Qt.ElideRight, c_ant - 24 * s)
+            p.drawText(box, Qt.AlignCenter, text)
+        p.setBrush(Qt.NoBrush)
 
     # ------------------------------------------------------------------ ON AIR
     def _onair(self, label, blink):

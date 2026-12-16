@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.13.0 — puissance et antenne dans le bandeau des postes
+
+- Le bandeau des postes affiche maintenant, juste après le nom du poste, **la puissance** (pastille orange, qui passe **au rouge en émission**) et **l'antenne** (pastille verte). Ordre : poste, puissance, antenne, fréquence, mode, S-mètre.
+- **La puissance est lue sur le poste** quand il la donne : Kenwood, Elecraft, FlexRadio et Yaesu récents (commande PC), Icom et Xiegu (CI-V), Hamlib et flrig. Sinon, on tape la puissance à la main.
+- Réglages → **Postes**, pour chaque poste : **Antenne** (texte libre, ex. « Dipôle 40 m »), **Puissance** (« Lue sur le poste », sinon valeur tapée) et **Puissance max du poste** (sert aux Icom et à Hamlib, qui donnent la puissance en %).
+- Sans antenne ni puissance réglées, le bandeau reste exactement comme avant.
+
+*English: the stations banner now shows the transmit power (orange, red while transmitting) and the antenna right after the radio name; power is read from the radio when possible (Kenwood/Elecraft/Flex/Yaesu PC, Icom CI-V, Hamlib, flrig), otherwise typed in Settings → Radios, where the antenna is also set.*
+
 ## Version 0.12.1 — image de la caméra réduite, placée où l'on veut
 
 - Quand l'image de la caméra est **réduite** (molette vers l'arrière, moins de 100 %), on la **fait glisser à la souris** pour la mettre où l'on veut dans sa zone (en haut à droite, à gauche…). La molette réduit ou agrandit autour du point visé ; un double-clic la remet à 100 %, en plein cadre.

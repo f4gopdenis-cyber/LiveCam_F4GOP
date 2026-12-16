@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.12.1"
+VERSION = "0.13.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -20,14 +20,18 @@ DEFAULT_CONFIG = {
     "rigs": [
         {"enabled": True, "label": "TS-990S", "brand": "Kenwood", "model": "TS-990S", "civ": "",
          "host": "", "tcp": 0, "port": "COM3" if sys.platform == "win32" else "/dev/ttyUSB0",
-         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
+         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70,
+         "antenna": "", "power_auto": True, "power": 0, "power_max": 200},
         {"enabled": True, "label": "TS-890", "brand": "Kenwood", "model": "TS-890S", "civ": "",
          "host": "", "tcp": 0, "port": "COM5" if sys.platform == "win32" else "/dev/ttyUSB1",
-         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70},
+         "baud": 115200, "rtscts": False, "s9_raw": 35, "max_raw": 70,
+         "antenna": "", "power_auto": True, "power": 0, "power_max": 100},
         # 0.8.0 : 3e poste, pas utilisé au départ
         {"enabled": False, "label": "IC-7300", "brand": "Icom", "model": "IC-7300", "civ": "",
          "host": "", "tcp": 0, "port": "COM7" if sys.platform == "win32" else "/dev/ttyUSB2",
-         "baud": 19200, "rtscts": False, "s9_raw": 120, "max_raw": 241},
+         "baud": 19200, "rtscts": False, "s9_raw": 120, "max_raw": 241,
+         # 0.13.0 : antenne et puissance dans le bandeau (power = W tapés, power_max = pour les %)
+         "antenna": "", "power_auto": True, "power": 0, "power_max": 100},
     ],
     # source : numero de webcam ("0", "1"...), adresse rtsp:// ou http://, ou "test"
     "cameras": [
