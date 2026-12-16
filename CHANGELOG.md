@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.12.1 — image de la caméra réduite, placée où l'on veut
+
+- Quand l'image de la caméra est **réduite** (molette vers l'arrière, moins de 100 %), on la **fait glisser à la souris** pour la mettre où l'on veut dans sa zone (en haut à droite, à gauche…). La molette réduit ou agrandit autour du point visé ; un double-clic la remet à 100 %, en plein cadre.
+- La place est gardée pour chaque caméra et se voit dans le direct comme dans l'aperçu.
+
+*English: a reduced camera picture (below 100 %) can now be dragged anywhere with the mouse; its place is kept per camera.*
+
 ## Version 0.12.0 — zoom de la caméra à la souris
 
 - **Agrandir ou réduire l'image de la caméra avec la molette**, directement dans l'aperçu : molette vers l'avant = zoom (jusqu'à 400 %), vers l'arrière = image réduite (jusqu'à 50 %, sur le fond). Le zoom se fait autour du point visé par la souris et s'arrête un instant à 100 % en passant.

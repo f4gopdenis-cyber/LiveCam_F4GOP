@@ -192,11 +192,18 @@ class PreviewLabel(QLabel):
         u = min(1.0, max(0.0, (f[0] - r[0]) / max(1, r[2])))
         v = min(1.0, max(0.0, (f[1] - r[1]) / max(1, r[3])))
         c0 = zoom_center(zc, z0)
-        px = min(1.0, max(0.0, c0[0] + (u - 0.5) / z0))     # point de l'image sous la souris
-        py = min(1.0, max(0.0, c0[1] + (v - 0.5) / z0))
+        # point de l'image sous la souris, garde sous la souris apres le zoom
+        if z0 > 1:
+            px, py = c0[0] + (u - 0.5) / z0, c0[1] + (v - 0.5) / z0
+        else:
+            px, py = (u - c0[0]) / z0 + 0.5, (v - c0[1]) / z0 + 0.5
+        px, py = min(1.0, max(0.0, px)), min(1.0, max(0.0, py))
+        if z1 > 1:
+            nc = {"cx": px - (u - 0.5) / z1, "cy": py - (v - 0.5) / z1}
+        else:
+            nc = {"cx": u - (px - 0.5) * z1, "cy": v - (py - 0.5) * z1}
         zc["z"] = z1
-        zc["cx"], zc["cy"] = (round(c, 4) for c in zoom_center({"cx": px - (u - 0.5) / z1,
-                                                                "cy": py - (v - 0.5) / z1}, z1))
+        zc["cx"], zc["cy"] = (round(c, 4) for c in zoom_center(nc, z1))
         save_config(self.win.cfg)
         self._zoom_tip(pt, z1)
         self._hover_camera(pt)
@@ -204,13 +211,13 @@ class PreviewLabel(QLabel):
 
     def _hover_camera(self, pt):
         hit = self.camera_at(pt)
-        zoomed = bool(hit) and zoom_value(self.zoom_cfg(hit[0])) > 1.001
+        zoomed = bool(hit) and abs(zoom_value(self.zoom_cfg(hit[0])) - 1) > 0.001
         state = (hit[0], zoomed) if hit else None
         if state != self.hover_cam:
             self.hover_cam = state
             self.setCursor(Qt.OpenHandCursor if zoomed else Qt.ArrowCursor)
-            self.setToolTip(tr("Molette : zoom de la caméra · glisser pour se déplacer dans l'image "
-                               "agrandie · double-clic pour revenir à 100 %") if hit else "")
+            self.setToolTip(tr("Molette : zoom de la caméra · glisser pour se déplacer dans l'image agrandie "
+                               "ou placer l'image réduite · double-clic pour revenir à 100 %") if hit else "")
 
     def elem_cfg(self, key):
         if key in ("pip", "pip2"):
@@ -229,7 +236,7 @@ class PreviewLabel(QLabel):
         if hit:
             zc = self.zoom_cfg(hit[0])
             z = zoom_value(zc)
-            if z > 1.001:
+            if abs(z - 1) > 0.001:             # agrandie : se deplacer dedans ; reduite : la placer
                 self.pan = (hit[0], hit[1], hit[2], zoom_center(zc, z), z)
                 self.setCursor(Qt.ClosedHandCursor)
 
@@ -239,8 +246,12 @@ class PreviewLabel(QLabel):
             f = self.to_frame(ev.position())
             if f:
                 zc = self.zoom_cfg(idx)
-                cx = c0[0] - (f[0] - start[0]) / (max(1, r[2]) * z)
-                cy = c0[1] - (f[1] - start[1]) / (max(1, r[3]) * z)
+                if z > 1:
+                    cx = c0[0] - (f[0] - start[0]) / (max(1, r[2]) * z)
+                    cy = c0[1] - (f[1] - start[1]) / (max(1, r[3]) * z)
+                else:                               # 0.12.1 : l'image reduite suit la souris
+                    cx = c0[0] + (f[0] - start[0]) / max(1, r[2])
+                    cy = c0[1] + (f[1] - start[1]) / max(1, r[3])
                 zc["cx"], zc["cy"] = (round(c, 4) for c in zoom_center({"cx": cx, "cy": cy}, z))
             return
         if self.drag:
