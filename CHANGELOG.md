@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.12.0 — zoom de la caméra à la souris
+
+- **Agrandir ou réduire l'image de la caméra avec la molette**, directement dans l'aperçu : molette vers l'avant = zoom (jusqu'à 400 %), vers l'arrière = image réduite (jusqu'à 50 %, sur le fond). Le zoom se fait autour du point visé par la souris et s'arrête un instant à 100 % en passant.
+- Quand l'image est agrandie, **glisser à la souris** pour choisir la partie montrée ; **double-clic** pour revenir à 100 %. Le pourcentage s'affiche près de la souris.
+- Marche dans toutes les dispositions (plein écran, côte à côte, écran + caméra) ; pour une caméra en incrustation, **Ctrl + molette** zoome dedans (la molette seule change toujours sa taille).
+- Le zoom est gardé pour chaque caméra et se voit dans le direct comme dans l'aperçu.
+
+*English: camera zoom with the mouse: wheel over the camera picture zooms in (up to 400 %) or out (down to 50 %) around the pointer, drag to pan when zoomed, double-click for 100 %; Ctrl + wheel for a picture-in-picture camera; kept per camera.*
+
 ## Version 0.11.0 — contours décoratifs
 
 - **Contour autour de l'image du direct**, 8 styles : **filet simple, double filet, néon lumineux, coins de viseur** (avec point rouge « REC »), **cadre doré, coins arrondis, Morse** (votre indicatif écrit en points et traits tout autour) et **guirlande de Noël** (sapin en festons, boules de couleur qui clignotent, nœud rouge à chaque coin).

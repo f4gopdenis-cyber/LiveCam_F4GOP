@@ -38,6 +38,53 @@ def fit(img, w, h, cover):
     return out
 
 
+ZOOM_MIN, ZOOM_MAX = 0.5, 4.0
+
+
+def zoom_value(zc):
+    """Facteur de zoom d'une camera (1 = image normale)."""
+    try:
+        return max(ZOOM_MIN, min(ZOOM_MAX, float((zc or {}).get("z", 1.0))))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def zoom_center(zc, z):
+    """Centre (fractions 0..1) de la partie agrandie, garde dans l'image."""
+    zc = zc or {}
+    if z <= 1:
+        return 0.5, 0.5
+    half = 0.5 / z
+    try:
+        cx, cy = float(zc.get("cx", 0.5)), float(zc.get("cy", 0.5))
+    except (TypeError, ValueError):
+        cx, cy = 0.5, 0.5
+    return max(half, min(1 - half, cx)), max(half, min(1 - half, cy))
+
+
+def zoom_view(img, zc):
+    """0.12.0 : zoom de la camera a la souris. z > 1 agrandit (recadre autour du centre choisi),
+    z < 1 reduit (l'image entiere, plus petite, sur le fond). Garde les proportions de l'image."""
+    if img is None or not zc:
+        return img
+    z = zoom_value(zc)
+    if abs(z - 1) < 1e-3:
+        return img
+    ih, iw = img.shape[:2]
+    if z > 1:
+        cw, ch = max(2, int(round(iw / z))), max(2, int(round(ih / z)))
+        cx, cy = zoom_center(zc, z)
+        x0 = max(0, min(iw - cw, int(round(cx * iw - cw / 2))))
+        y0 = max(0, min(ih - ch, int(round(cy * ih - ch / 2))))
+        return img[y0:y0 + ch, x0:x0 + cw]
+    nw, nh = max(2, int(iw * z)), max(2, int(ih * z))
+    out = np.empty_like(img)
+    out[:] = FOND
+    x0, y0 = (iw - nw) // 2, (ih - nh) // 2
+    out[y0:y0 + nh, x0:x0 + nw] = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+    return out
+
+
 def placeholder(w, h, text):
     out = np.empty((h, w, 3), np.uint8)
     out[:] = FOND
@@ -179,12 +226,16 @@ class Station:
     def camera_frames(self):
         """Images des cameras activees, dans l'ordre d'affichage (inverse si demande).
         Une camera activee mais sans image donne None a sa place."""
-        frames = []
+        items = []
+        cams_cfg = self.cfg.get("cameras", [])
         for idx in self.cfg.get("active_cameras", []):
             if 0 <= idx < len(self.cameras) and self.cameras[idx]:
-                frames.append(self.cameras[idx].read())
-        r = int(self.cfg.get("cam_rotate", 0) or 0) % max(1, len(frames))
-        return frames[r:] + frames[:r]           # 0.8.0 : « Tourner » met la camera suivante en grand
+                zc = cams_cfg[idx].get("zoom") if idx < len(cams_cfg) else None
+                items.append((idx, zoom_view(self.cameras[idx].read(), zc)))   # 0.12.0 : zoom
+        r = int(self.cfg.get("cam_rotate", 0) or 0) % max(1, len(items))
+        items = items[r:] + items[:r]            # 0.8.0 : « Tourner » met la camera suivante en grand
+        self.shown_cams = [idx for idx, _ in items]
+        return [f for _, f in items]
 
     def screen_frame(self):
         return self.screen.read() if self.screen else None
@@ -494,9 +545,11 @@ class Compositor(threading.Thread):
             self._reactions(out, band)
             for p in self.patches:
                 p.blend(out)
+            self.cam_rects = []
             return out
 
         boxes_pip = {}
+        cam_rects = []           # 0.12.0 : zone de chaque camera, dans l'ordre de cams (zoom a la souris)
 
         def cam_box(img, w, h, cover):
             return fit(img, w, h, cover) if img is not None else placeholder(w, h, tr("Camera non disponible"))
@@ -511,9 +564,11 @@ class Compositor(threading.Thread):
                 out = placeholder(W, H, no_cam)
             elif len(cams) == 1:
                 out = fit(cams[0], W, H, cover=True)
+                cam_rects = [(0, 0, W, H)]
             elif st.cfg.get("dual_layout") == "pip":
                 # B : grande camera + petite(s) camera(s), en bas a droite par defaut, deplacables a la souris
                 out = cam_box(cams[0], W, H, True)
+                cam_rects = [(0, 0, W, H)]
                 m = int(H * 0.035)
                 b = max(2, H // 360)
                 right = W - m                                     # bord droit de la petite suivante
@@ -530,6 +585,7 @@ class Compositor(threading.Thread):
                     x0 = max(b, min(W - pw - b, x0))
                     y0 = max(b, min(max(b, top_h - ph - b), y0))
                     boxes_pip[key] = (x0, y0, pw, ph)
+                    cam_rects.append((x0, y0, pw, ph))
                     out[y0 - b:y0 + ph + b, x0 - b:x0 + pw + b] = (151, 220, 61)
                     out[y0:y0 + ph, x0:x0 + pw] = cam_box(img, pw, ph, True)
             elif len(cams) == 2:
@@ -538,6 +594,7 @@ class Compositor(threading.Thread):
                 out[:, :W // 2] = cam_box(cams[0], W // 2, H, True)
                 out[:, W // 2:] = cam_box(cams[1], W - W // 2, H, True)
                 out[:, W // 2 - 1:W // 2 + 1] = (24, 18, 14)
+                cam_rects = [(0, 0, W // 2, H), (W // 2, 0, W - W // 2, H)]
             else:
                 # A (3 cameras) : une grande a gauche (2/3), deux petites l'une sur l'autre a droite
                 out = np.empty((H, W, 3), np.uint8)
@@ -548,6 +605,7 @@ class Compositor(threading.Thread):
                 out[hh:, bw:] = cam_box(cams[2], W - bw, H - hh, True)
                 out[:, bw - 1:bw + 1] = (24, 18, 14)
                 out[hh - 1:hh + 1, bw:] = (24, 18, 14)
+                cam_rects = [(0, 0, bw, H), (bw, 0, W - bw, hh), (bw, hh, W - bw, H - hh)]
         else:
             # ecran a gauche ; a droite 0, 1 ou 2 cameras (C : l'une au-dessus de l'autre)
             out = np.empty((H, W, 3), np.uint8)
@@ -559,12 +617,14 @@ class Compositor(threading.Thread):
                 out[:top_h, :sw] = fit(scr, sw, top_h, cover=False)
                 if len(cams) == 1:
                     out[:top_h, sw:] = cam_box(cams[0], W - sw, top_h, False)
+                    cam_rects = [(sw, 0, W - sw, top_h)]
                 else:
                     # 2 ou 3 cameras l'une au-dessus de l'autre
                     n = len(cams)
                     for i, img in enumerate(cams):
                         y0, y1 = top_h * i // n, top_h * (i + 1) // n
                         out[y0:y1, sw:] = cam_box(img, W - sw, y1 - y0, True)
+                        cam_rects.append((sw, y0, W - sw, y1 - y0))
                         if i:
                             out[y0 - 1:y0 + 1, sw:] = FOND
 
@@ -576,6 +636,8 @@ class Compositor(threading.Thread):
         for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
             p.blend(out)
         self.pip_boxes = boxes_pip
+        shown = getattr(st, "shown_cams", None) or []
+        self.cam_rects = [(idx, r) for idx, r in zip(shown, cam_rects)]
         return out
 
     def _ticker(self, out, band):
@@ -633,3 +695,10 @@ class Compositor(threading.Thread):
         b = dict(self.hit_boxes)
         b.update(getattr(self, "pip_boxes", None) or {})
         return b
+
+    def camera_at(self, x, y):
+        """0.12.0 : numero de la camera sous le point (x, y) de l'image, et sa zone (la plus au-dessus)."""
+        for idx, r in reversed(getattr(self, "cam_rects", None) or []):
+            if r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3]:
+                return idx, r
+        return None
