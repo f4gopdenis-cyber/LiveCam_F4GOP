@@ -43,6 +43,8 @@ jobs:
         run: python tests/test_cameras_nom.py | tee camnom.log && grep -q "CAMERAS NOM OK" camnom.log
       - name: TS-990S (ON AIR par Auto Information, poste qui refuse IF;)
         run: python tests/test_ts990.py | tee ts990.log && grep -q "TS-990 OK" ts990.log
+      - name: Puissance et antenne dans le bandeau (faux postes)
+        run: python tests/test_puissance_antenne.py | tee puissance.log && grep -q "PUISSANCE ANTENNE OK" puissance.log
       - name: Mise à jour automatique (faux GitHub)
         run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
       - name: Langues (tous les textes traduits)

@@ -1322,6 +1322,7 @@ class SettingsDialog(QDialog):
                 d[k].setValue(int(rig[k]))
             f.addRow(d["enabled"])
             f.addRow(tr("Nom affiché"), d["label"])
+            self._rig_power_rows(f, d, rig)              # 0.13.0 : antenne et puissance dans le bandeau
             f.addRow(tr("Marque"), d["brand"])
             f.addRow(tr("Modèle"), d["model"])
             f.addRow(d["method"])
@@ -1383,6 +1384,39 @@ class SettingsDialog(QDialog):
         tip.setWordWrap(True)
         v.addWidget(tip)
         return outer
+
+    def _rig_power_rows(self, f, d, rig):
+        d["antenna"] = QLineEdit(rig.get("antenna") or "")
+        d["antenna"].setMaxLength(30)
+        d["antenna"].setPlaceholderText(tr("ex. Dipôle 40 m (vide = pas affichée)"))
+        f.addRow(tr("Antenne"), d["antenna"])
+        d["power_auto"] = QCheckBox(tr("Lue sur le poste"))
+        d["power_auto"].setChecked(bool(rig.get("power_auto", True)))
+        d["power"] = QSpinBox()
+        d["power"].setRange(0, 2000)
+        d["power"].setSuffix(" W")
+        d["power"].setSpecialValueText(tr("pas affichée"))
+        d["power"].setValue(int(float(rig.get("power") or 0)))
+        d["power"].setToolTip(tr("Puissance affichée si le poste ne la donne pas"))
+        row = QHBoxLayout()
+        row.addWidget(d["power_auto"])
+        hint = QLabel(tr("sinon :"))
+        hint.setProperty("role", "hint")
+        row.addWidget(hint)
+        row.addWidget(d["power"])
+        row.addStretch(1)
+        f.addRow(tr("Puissance"), row)
+        d["power_max"] = QSpinBox()
+        d["power_max"].setRange(1, 2000)
+        d["power_max"].setSuffix(" W")
+        d["power_max"].setValue(int(float(rig.get("power_max") or 100)))
+        row = QHBoxLayout()
+        row.addWidget(d["power_max"])
+        hint = QLabel(tr("pour les Icom et Hamlib, qui donnent la puissance en %"))
+        hint.setProperty("role", "hint")
+        hint.setWordWrap(True)
+        row.addWidget(hint, 1)
+        f.addRow(tr("Puissance max du poste"), row)
 
     def _fill_models(self, d, brand, current=None):
         d["model"].blockSignals(True)
@@ -2241,7 +2275,9 @@ class SettingsDialog(QDialog):
                         "host": d["host"].text().strip(), "tcp": d["tcp"].value(),
                         "port": port_name(d["port"].currentText()),
                         "baud": int(d["baud"].currentText()), "rtscts": d["rtscts"].isChecked(),
-                        "s9_raw": d["s9_raw"].value(), "max_raw": d["max_raw"].value()})
+                        "s9_raw": d["s9_raw"].value(), "max_raw": d["max_raw"].value(),
+                        "antenna": d["antenna"].text().strip(), "power_auto": d["power_auto"].isChecked(),
+                        "power": d["power"].value(), "power_max": d["power_max"].value()})
         cfg["rigctld_path"] = self.rigctld_edit.text().strip()
         for cam, d in zip(cfg["cameras"], self.cam_w):
             src = d["source"].currentText().strip()

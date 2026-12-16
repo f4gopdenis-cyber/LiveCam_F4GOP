@@ -110,6 +110,22 @@ class RigPoller(threading.Thread):
         _, _, self.info = find_model(rig_cfg.get("brand"), rig_cfg.get("model"), rig_cfg.get("force_hamlib"))
         self.host = rig_cfg.get("host") or self.info.get("host", "127.0.0.1")
         self.tcp = int(rig_cfg.get("tcp") or self.info.get("tcp", 0) or 0)
+        self.pw = cat.PowerTimer(rig_cfg.get("power_auto", True))       # 0.13.0 : puissance d'émission
+        self.power_max = float(rig_cfg.get("power_max") or 100)
+
+    def read_power(self):
+        """Puissance réglée sur le poste, en W (None = le poste ne la donne pas)."""
+        return None
+
+    def poll_power(self):
+        if self.pw.due():
+            try:
+                w = self.read_power()
+            except Exception:
+                w = None
+            self.pw.done(w is not None)
+            if w is not None:
+                self.state.update(power=w)
 
     def log(self, msg):
         self.journal.write("%s : %s" % (self.cfg["label"], msg))
@@ -137,6 +153,7 @@ class RigPoller(threading.Thread):
                 silent = 0
                 while not self.stop_event.is_set():
                     if self.read_rig():
+                        self.poll_power()
                         if silent >= 5 or not self.state.connected:
                             self.log(tr("poste en ligne"))
                         silent = 0
@@ -212,6 +229,10 @@ class YaesuPoller(SerialPoller):
                           raw=int(sm[-3:]) if sm and sm[-3:].isdigit() else None,
                           tx=(tx[:1] in ("1", "2")) if tx else None)
         return True
+
+    def read_power(self):
+        pc = self.query("PC;", "PC")                # « PC100 » (FTDX101 : « PC1100 ») : 3 derniers chiffres
+        return int(pc[-3:]) if pc and pc[-3:].isdigit() else None
 
 
 # ============================================================================ Yaesu FT-817/857/897
@@ -328,6 +349,13 @@ class CivPoller(SerialPoller):
             self.state.update(tx=(t[0] == 0x01))
         return True
 
+    def read_power(self):
+        """14 0A : réglage RF POWER de 0000 à 0255 (BCD) -> W selon la puissance max du poste."""
+        p = self.ask(0x14, b"\x0a")
+        if not p or len(p) < 2 or not p[:2].hex().isdigit():
+            return None
+        return round(min(255, int(p[:2].hex())) / 255.0 * self.power_max, 1)
+
 
 # ============================================================================ Hamlib (rigctld)
 class HamlibPoller(RigPoller):
@@ -361,6 +389,15 @@ class HamlibPoller(RigPoller):
         self.state.update(freq=int(f), mode=mode or "?", raw=max(0, raw) if raw is not None else None,
                           tx=(ptt == "1") if ptt in ("0", "1") else None)
         return True
+
+    def read_power(self):
+        """l RFPOWER : réglage de 0.0 à 1.0 -> W selon la puissance max du poste."""
+        v = self.ask("l RFPOWER")[0]
+        try:
+            f = float(v)
+        except ValueError:
+            return None
+        return round(max(0.0, min(1.0, f)) * self.power_max, 1) if not v.startswith("RPRT") else None
 
 
 # ============================================================================ Hamlib automatique
@@ -474,6 +511,9 @@ class FlrigPoller(RigPoller):
             tx = None
         self.state.update(freq=freq, mode=mode, raw=raw, tx=tx)
         return True
+
+    def read_power(self):
+        return float(self.rpc.rig.get_power())
 
 
 def make_poller(rig_cfg, state, journal, stop_event, poll_ms, debug=False):
