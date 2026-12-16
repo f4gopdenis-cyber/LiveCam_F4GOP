@@ -1,5 +1,15 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.11.0 — contours décoratifs
+
+- **Contour autour de l'image du direct**, 8 styles : **filet simple, double filet, néon lumineux, coins de viseur** (avec point rouge « REC »), **cadre doré, coins arrondis, Morse** (votre indicatif écrit en points et traits tout autour) et **guirlande de Noël** (sapin en festons, boules de couleur qui clignotent, nœud rouge à chaque coin).
+- Le contour entoure l'image au-dessus du bandeau des postes et laisse la place au bandeau défilant ; la météo, les images et les réactions passent par-dessus.
+- Réglages → **Contour** : style, couleur, épaisseur, opacité, avec un aperçu immédiat.
+- Bouton **Contour** dans la fenêtre principale, à côté de Météo / Image / Diapo / Bandeau / Pause : l'affiche ou le retire pendant le direct.
+- Dessiné par LiveCam : même rendu sous Windows 7, 10, 11 et Linux.
+
+*English: decorative frame around the live picture, 8 styles (single line, double line, neon, viewfinder corners, gold frame, rounded corners, Morse callsign, blinking Christmas garland); Settings → Frame and a "Frame" button in the main window.*
+
 ## Version 0.10.0 — réactions animées
 
 - **Émoticônes animées dans le direct** : une ligne de 7 boutons dans la fenêtre principale, sous Météo / Image / Diapo / Bandeau / Pause : **sourire, rire, clin d'œil, cœur, pouce levé, étoile et « 73 »**. Un clic fait monter l'émoticône sur l'image : elle apparaît en grossissant, ondule en montant, s'anime (clin d'œil, cœur qui bat, étoile qui tourne, ondes autour du 73) et s'efface au bout de 4 secondes. Raccourcis **Ctrl+1 à Ctrl+7**.

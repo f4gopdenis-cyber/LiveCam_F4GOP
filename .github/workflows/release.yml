@@ -35,6 +35,8 @@ jobs:
         run: python tests/test_bandeau.py | tee bandeau.log && grep -q "BANDEAU OK" bandeau.log
       - name: Réactions animées
         run: python tests/test_reactions.py | tee reactions.log && grep -q "REACTIONS OK" reactions.log
+      - name: Contours décoratifs
+        run: python tests/test_contours.py | tee contours.log && grep -q "CONTOURS OK" contours.log
       - name: Webcams retrouvées par leur nom (renumérotation de Windows)
         run: python tests/test_cameras_nom.py | tee camnom.log && grep -q "CAMERAS NOM OK" camnom.log
       - name: TS-990S (ON AIR par Auto Information, poste qui refuse IF;)

@@ -23,7 +23,7 @@ from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
 from .extras import CORNERS, DEFAULT_CORNER
-from . import emotes
+from . import cadres, emotes
 from . import weather as weather_mod
 from . import updater
 from . import twitch
@@ -290,15 +290,19 @@ class MainWindow(QMainWindow):
             v.addWidget(b)
             self.scene_buttons[key] = b
         extra_row = QHBoxLayout()
+        extra_row.setSpacing(3)                  # 0.11.0 : 6 boutons sur la ligne
         self.extra_buttons = {}
         for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
                                 ("logo", tr("Image"), tr("Afficher l'image fixe (logo, QSL...)")),
                                 ("slideshow", tr("Diapo"), tr("Faire défiler les images du dossier choisi")),
                                 ("ticker", tr("Bandeau"), tr("Bandeau de texte défilant")),
+                                ("frame", tr("Contour"), tr("Contour décoratif autour de l'image")),
                                 ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setToolTip(tip)
+            b.setMinimumWidth(10)
+            b.setStyleSheet("QPushButton { padding:3px 2px; }")
             b.clicked.connect(lambda on, k=key: self.toggle_extra(k, on))
             extra_row.addWidget(b)
             self.extra_buttons[key] = b
@@ -540,6 +544,8 @@ class MainWindow(QMainWindow):
             return self.cfg["weather"]
         if key == "ticker":
             return self.cfg.setdefault("ticker", {})
+        if key == "frame":
+            return self.cfg.setdefault("frame", {})
         return self.cfg["images"][key]
 
     def toggle_extra(self, key, on):
@@ -576,9 +582,9 @@ class MainWindow(QMainWindow):
             if on:
                 col = c.get("danger", "#FF3B3B") if key == "pause" else acc
                 b.setStyleSheet("QPushButton { background:%s; color:%s; font-weight:bold; border:1px solid %s;"
-                                " border-radius:4px; padding:3px; }" % (col, best_text(col), col))
+                                " border-radius:4px; padding:3px 2px; }" % (col, best_text(col), col))
             else:
-                b.setStyleSheet("")
+                b.setStyleSheet("QPushButton { padding:3px 2px; }")
 
     def set_scene(self, key):
         self.cfg["scene"] = key
@@ -1115,6 +1121,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self.tab_extras(), tr("Météo et images"))
         tabs.addTab(self.tab_ticker(), tr("Bandeau défilant"))
         tabs.addTab(self.tab_emotes(), tr("Réactions"))
+        tabs.addTab(self.tab_frame(), tr("Contour"))
         tabs.addTab(self.tab_appearance(), tr("Apparence"))
         info = QLabel(tr("Fichier de réglages : ") + config_path())
         info.setProperty("role", "hint")
@@ -1806,6 +1813,83 @@ class SettingsDialog(QDialog):
         v.addStretch(1)
         return w
 
+    def tab_frame(self):
+        """0.11.0 : contour decoratif autour de l'image du direct."""
+        from .config import DEFAULT_CONFIG
+        fc = dict(DEFAULT_CONFIG["frame"], **(self.cfg.get("frame") or {}))
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.fr_enabled = QCheckBox(tr("Afficher un contour autour de l'image du direct"))
+        self.fr_enabled.setChecked(bool(fc.get("enabled")))
+        v.addWidget(self.fr_enabled)
+
+        def swatch(btn, col):
+            btn.setStyleSheet("QPushButton { background:%s; color:%s; border:1px solid #888; border-radius:4px;"
+                              " padding:3px 10px; }" % (col, best_text(col)))
+            btn.setText(col.upper())
+            btn.setProperty("color", col)
+
+        def pick(btn):
+            col = QColorDialog.getColor(QColor(btn.property("color") or "#FFFFFF"), self, tr("Choisir une couleur"))
+            if col.isValid():
+                swatch(btn, col.name())
+                self._fr_preview()
+
+        g = QGroupBox(tr("Contour"))
+        f = QFormLayout(g)
+        self.fr_style = QComboBox()
+        for k, lab in cadres.STYLES:
+            self.fr_style.addItem(lab, k)
+        self.fr_style.setCurrentIndex(max(0, self.fr_style.findData(fc.get("style", "filet"))))
+        f.addRow(tr("Style"), self.fr_style)
+        self.fr_color = QPushButton()
+        swatch(self.fr_color, fc.get("color") or "#3DDC97")
+        self.fr_color.clicked.connect(lambda: pick(self.fr_color))
+        f.addRow(tr("Couleur (sauf cadre doré et guirlande)"), self.fr_color)
+        self.fr_bg = QPushButton()
+        swatch(self.fr_bg, fc.get("bg") or "#0A1018")
+        self.fr_bg.clicked.connect(lambda: pick(self.fr_bg))
+        f.addRow(tr("Couleur des coins (coins arrondis)"), self.fr_bg)
+        self.fr_size = QSpinBox()
+        self.fr_size.setRange(20, 300)
+        self.fr_size.setSingleStep(10)
+        self.fr_size.setSuffix(" %")
+        self.fr_size.setValue(int(fc.get("size", 100)))
+        f.addRow(tr("Épaisseur"), self.fr_size)
+        self.fr_opacity = QSpinBox()
+        self.fr_opacity.setRange(10, 100)
+        self.fr_opacity.setSingleStep(10)
+        self.fr_opacity.setSuffix(" %")
+        self.fr_opacity.setValue(int(fc.get("opacity", 100)))
+        f.addRow(tr("Opacité"), self.fr_opacity)
+        v.addWidget(g)
+        self.fr_prev = QLabel()
+        self.fr_prev.setFixedSize(320, 180)
+        v.addWidget(self.fr_prev)
+        for sig in (self.fr_style.currentIndexChanged, self.fr_size.valueChanged, self.fr_opacity.valueChanged):
+            sig.connect(lambda *_: self._fr_preview())
+        self._fr_preview()
+        tip = QLabel(tr("Le contour entoure l'image au-dessus du bandeau des postes. Le style Morse écrit votre "
+                        "indicatif en points et traits tout autour. Le bouton Contour de la fenêtre principale "
+                        "l'affiche ou le retire, même pendant le direct."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+        v.addStretch(1)
+        return w
+
+    def _frame_values(self):
+        return {"style": self.fr_style.currentData(), "color": self.fr_color.property("color"),
+                "bg": self.fr_bg.property("color"), "size": self.fr_size.value(),
+                "opacity": self.fr_opacity.value()}
+
+    def _fr_preview(self):
+        try:
+            self.fr_prev.setPixmap(cadres.preview(self._frame_values(), 320, 180,
+                                                  self.cfg.get("callsign") or "73"))
+        except Exception:
+            pass
+
     def _w_search(self):
         name = self.w_place.text().strip()
         if not name:
@@ -2094,6 +2178,7 @@ class SettingsDialog(QDialog):
                                        "on": on.isChecked()} for on, ed, b in self.tk_rows]}
         cfg.setdefault("emotes", {}).update({"side": self.em_side.currentData(), "size": self.em_size.value(),
                                              "count": self.em_count.value()})
+        cfg.setdefault("frame", {}).update(self._frame_values(), enabled=self.fr_enabled.isChecked())
         super().accept()
 
 
