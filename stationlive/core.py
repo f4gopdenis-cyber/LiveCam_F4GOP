@@ -14,7 +14,7 @@ from .encoder import Encoder, detect_encoders, ffmpeg_version, find_ffmpeg
 from .overlay import OverlayRenderer
 from .sources import make_camera, make_screen
 from .weather import Weather
-from . import extras
+from . import emotes, extras
 from .i18n import tr
 
 FOND = (28, 22, 18)   # BGR
@@ -298,6 +298,7 @@ class Compositor(threading.Thread):
         self.fade = (None, None, 0.0)  # (image precedente, fichier courant, debut du fondu)
         self.slides = extras.Slideshow()
         self.ticker = extras.Ticker()          # 0.9.0 : bandeau defilant
+        self.reactions = emotes.Reactions()    # 0.10.0 : reactions animees
         self.img_cache = {}
         self.pause_cache = (None, None)
 
@@ -488,6 +489,7 @@ class Compositor(threading.Thread):
             if getattr(self, "weather_p", None):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
+            self._reactions(out, band)
             for p in self.patches:
                 p.blend(out)
             return out
@@ -567,6 +569,7 @@ class Compositor(threading.Thread):
         for p in self.extra_patches:
             p.blend(out)
         self._ticker(out, band)
+        self._reactions(out, band)
         for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
             p.blend(out)
         self.pip_boxes = boxes_pip
@@ -583,6 +586,22 @@ class Compositor(threading.Thread):
             if not getattr(self, "_ticker_err", False):
                 self._ticker_err = True
                 st.journal.write(tr("Bandeau défilant : erreur %s") % e)
+
+    def _reactions(self, out, band):
+        """0.10.0 : emoticones animees lancees par les boutons de reaction."""
+        if not self.reactions.busy():
+            return
+        try:
+            st = self.st
+            tc = st.cfg.get("ticker") or {}
+            if tc.get("enabled") and tc.get("position") != "haut" and extras.ticker_messages(tc):
+                band += self.ticker.h                # elles partent au-dessus du bandeau defilant
+            for p in self.reactions.patches(st.cfg.get("emotes"), st.W, st.H, band, st.H / 1080.0):
+                p.blend(out)
+        except Exception as e:
+            if not getattr(self, "_emote_err", False):
+                self._emote_err = True
+                st.journal.write(tr("Réactions : erreur %s") % e)
 
     def boxes(self):
         """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""

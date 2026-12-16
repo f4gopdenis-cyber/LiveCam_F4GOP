@@ -23,6 +23,7 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 - bandeau de **1 à 3 postes** lus par CAT (fréquence, mode, S-mètre, **ON AIR**) : **Kenwood, Elecraft, FlexRadio, Yaesu (récents et FT-817/857/897), Icom, Xiegu**, et tous les autres via **Hamlib (rigctld)** ou **flrig**
 - son des postes (carte son USB) et micro, avec vumètre, volume et coupure
 - **bandeau de texte défilant** : jusqu'à 5 messages, chacun dans sa couleur (fond, opacité, taille, vitesse réglables)
+- **réactions animées** : un clic fait monter une émoticône animée sur l'image (sourire, rire, clin d'œil, cœur, pouce, étoile, 73)
 - encodage automatique : NVENC, AMF, QuickSync, ou x264 sur le processeur
 - reconnexion automatique si la connexion est coupée
 - **langues : français, English, Deutsch, Español, Italiano** (Réglages → Station → Langue ; par défaut, celle du système)
