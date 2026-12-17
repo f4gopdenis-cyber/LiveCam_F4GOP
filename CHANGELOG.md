@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.14.0 — coller une image sur la vidéo (Ctrl+V)
+
+- On copie une image (navigateur, Paint, capture d'écran, ou un fichier image dans l'explorateur) puis **Ctrl+V** dans LiveCam : l'image arrive au milieu de la vidéo. Le **clic droit** sur l'aperçu propose aussi « Coller une image ».
+- On la **fait glisser** pour la placer où l'on veut, et on **tire le petit carré orange** du coin en bas à droite pour l'agrandir ou la réduire (la molette marche aussi). Le cadre pointillé et le carré ne se voient que dans l'aperçu, pas dans le direct.
+- **Clic droit** sur l'image pour la retirer. Une nouvelle image collée remplace l'ancienne. L'image et sa place sont gardées au prochain démarrage.
+- Le coin à tirer marche aussi pour l'image fixe (logo) et le diaporama.
+
+*English: paste an image with Ctrl+V onto the video, drag it to place it and pull its corner to resize it (right-click to remove); the corner handle also works for the logo and slideshow images.*
+
 ## Version 0.13.0 — puissance et antenne dans le bandeau des postes
 
 - Le bandeau des postes affiche maintenant, juste après le nom du poste, **la puissance** (pastille orange, qui passe **au rouge en émission**) et **l'antenne** (pastille verte). Ordre : poste, puissance, antenne, fréquence, mode, S-mètre.

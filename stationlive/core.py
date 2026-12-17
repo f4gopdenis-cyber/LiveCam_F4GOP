@@ -428,6 +428,7 @@ class Compositor(threading.Thread):
             band += th
         wcfg, icfg = cfg.get("weather", {}), cfg.get("images", {})
         logo, slide = icfg.get("logo", {}), icfg.get("slideshow", {})
+        colle = icfg.get("colle") or {}
         slide_file = self.slides.current(slide.get("folder", ""), int(slide.get("interval", 10))) \
             if slide.get("enabled") and slide.get("folder") else None
         # aucune camera activee (scene camera, ou ecran indisponible) : le diaporama prend tout l'ecran
@@ -438,7 +439,8 @@ class Compositor(threading.Thread):
             slide_file = None                 # pas de petit encadre en double
         wx = getattr(st, "weather", None)
         key = (self.slide_full is not None, band, top_res, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
-               str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), str(logo), slide_file, str(slide))
+               str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), str(logo), slide_file, str(slide),
+               str(colle))
         if key == self.extra_key:
             return
         self.extra_key = key
@@ -465,6 +467,13 @@ class Compositor(threading.Thread):
             out.append(sp)
             if sp:
                 hits["slideshow"] = sp
+        if colle.get("enabled") and colle.get("path"):     # 0.14.0 : image collee (Ctrl+V)
+            cp = extras.image_patch(self._qimage(colle["path"]), colle.get("corner", "centre"),
+                                    int(colle.get("size", 30)), int(colle.get("opacity", 100)), W, H, band, s,
+                                    frame=False, pos=colle.get("pos"))
+            out.append(cp)
+            if cp:
+                hits["colle"] = cp
         out.append(self.weather_p)            # la meteo par-dessus les images
         self.extra_patches = [p for p in out if p is not None]
         # zones (x, y, largeur, hauteur) pour les deplacer a la souris dans l'apercu

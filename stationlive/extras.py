@@ -15,7 +15,7 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
 CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut à droite")),
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
-DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche"}
+DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre"}
 
 
 def _font(px, bold=False):
