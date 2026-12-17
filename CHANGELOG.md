@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.15.1 — guide PDF mis à jour
+
+- Le **guide PDF** (bouton **Guide (PDF)**) devient « Guide d'installation et d'utilisation » et explique toutes les nouveautés depuis la 0.8 : 3 postes, webcams retrouvées par leur nom, bandeau défilant, réactions animées, contours et guirlande de Noël, zoom de la caméra à la souris, image réduite déplaçable, puissance et antenne dans le bandeau, coller une image (Ctrl+V), couleur de l'écriture de la météo.
+- Nouvelles captures d'écran, un tableau « Souris et clavier » et de nouvelles lignes dans « En cas de problème ».
+
+*English: the PDF guide (Guide button) now covers every feature added since 0.8, with new screenshots and a mouse and keyboard summary.*
+
 ## Version 0.15.0 — couleur de l'écriture de la météo
 
 - Réglages → **Météo et images** → **Couleur de l'écriture** : on choisit la couleur du texte de l'encadré météo (lieu, température et détails). Le bouton **D'origine** remet le blanc et le bleu clair d'avant.
