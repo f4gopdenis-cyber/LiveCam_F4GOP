@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
