@@ -439,7 +439,7 @@ class Compositor(threading.Thread):
             slide_file = None                 # pas de petit encadre en double
         wx = getattr(st, "weather", None)
         key = (self.slide_full is not None, band, top_res, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
-               str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), str(logo), slide_file, str(slide),
+               str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), wcfg.get("text_color"), str(logo), slide_file, str(slide),
                str(colle))
         if key == self.extra_key:
             return
@@ -450,7 +450,8 @@ class Compositor(threading.Thread):
             self.weather_p = extras.weather_patch(wx.data, wcfg.get("show", {}), wcfg.get("corner", "haut-gauche"),
                                                   W, H, band, s, wcfg.get("pos"),
                                                   int(wcfg.get("scale", 100)) / 100.0,
-                                                  int(wcfg.get("opacity", 100)))
+                                                  int(wcfg.get("opacity", 100)),
+                                                  wcfg.get("text_color", ""))
         hits = {}
         if self.weather_p:
             hits["weather"] = self.weather_p

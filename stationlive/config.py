@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -72,6 +72,7 @@ DEFAULT_CONFIG = {
     "weather": {
         "enabled": True, "place": "Flers", "lat": 48.7489, "lon": -0.5694,
         "corner": "haut-gauche", "pos": None, "scale": 100, "opacity": 100, "refresh_min": 15,
+        "text_color": "",              # 0.15.0 : couleur de l'ecriture ; vide = couleurs d'origine
         "show": {"sky": True, "temp": True, "wind": True, "pressure": True, "humidity": False},
     },
     # 0.9.0 : bandeau defilant ; position "bas" (au-dessus du bandeau des postes) ou "haut"
