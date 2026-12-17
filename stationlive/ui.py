@@ -22,7 +22,7 @@ from .core import Station, ZOOM_MAX, ZOOM_MIN, zoom_center, zoom_value
 from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
-from .extras import CORNERS, DEFAULT_CORNER
+from .extras import CORNERS, DEFAULT_CORNER, IMG_EXT
 from . import cadres, emotes
 from . import weather as weather_mod
 from . import updater
@@ -111,12 +111,34 @@ def mono(size=10, bold=False):
 # =============================================================================
 # Apercu : meteo et images deplacables a la souris
 # =============================================================================
+def clipboard_image():
+    """0.14.0 : image du presse-papiers (copie d'image, capture d'ecran, ou fichier image copie), ou None."""
+    mime = QApplication.clipboard().mimeData()
+    if mime is None:
+        return None
+    if mime.hasImage():
+        img = QImage(QApplication.clipboard().image())
+        if not img.isNull():
+            return img
+    if mime.hasUrls():
+        for url in mime.urls():
+            path = url.toLocalFile()
+            if path and path.lower().endswith(IMG_EXT) and os.path.isfile(path):
+                img = QImage(path)
+                if not img.isNull():
+                    return img
+    return None
+
+
 class PreviewLabel(QLabel):
     """Apercu video. Glisser = deplacer la meteo / l'image ; molette = taille ;
     double-clic = retour au coin d'origine.
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
-    dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee."""
-    ORDER = ("weather", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
+    dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
+    0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
+    ORDER = ("weather", "colle", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
+    RESIZABLE = ("colle", "logo", "slideshow")      # taille = largeur en % de la video
+    GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
         super().__init__()
@@ -126,6 +148,8 @@ class PreviewLabel(QLabel):
         self.hover = None
         self.pan = None
         self.hover_cam = None
+        self.resizing = None
+        self.grip_key = None
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -154,6 +178,42 @@ class PreviewLabel(QLabel):
             if box and box[0] <= f[0] <= box[0] + box[2] and box[1] <= f[1] <= box[1] + box[3]:
                 return key
         return None
+
+    def box_on_screen(self, key):
+        """Zone d'un element dans le widget (x, y, largeur, hauteur), ou None."""
+        g = self._geom()
+        comp = self.win.station.compositor if self.win.station else None
+        box = comp.boxes().get(key) if (g and comp) else None
+        if not box:
+            return None
+        ox, oy, k, st = g
+        return ox + box[0] * k, oy + box[1] * k, box[2] * k, box[3] * k
+
+    def grip_at(self, pt):
+        """0.14.0 : image dont la poignee (coin bas-droit) est sous la souris."""
+        for key in self.RESIZABLE:
+            r = self.box_on_screen(key)
+            if r and abs(pt.x() - (r[0] + r[2])) <= self.GRIP and abs(pt.y() - (r[1] + r[3])) <= self.GRIP:
+                return key
+        return None
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        key = (self.resizing[0] if self.resizing else None) or (self.drag[0] if self.drag else None) or self.hover
+        if key not in self.RESIZABLE:
+            return
+        r = self.box_on_screen(key)
+        if not r:
+            return
+        p = QPainter(self)                            # dessine dans l'apercu seulement, pas dans le direct
+        p.setPen(QPen(QColor(255, 159, 26), 1, Qt.DashLine))
+        p.setBrush(Qt.NoBrush)
+        p.drawRect(QRectF(r[0], r[1], r[2], r[3]))
+        g = self.GRIP - 4
+        p.setPen(QPen(QColor(30, 30, 30), 1))
+        p.setBrush(QColor(255, 159, 26))
+        p.drawRect(QRectF(r[0] + r[2] - g / 2, r[1] + r[3] - g / 2, g, g))
+        p.end()
 
     def camera_at(self, pt):
         f = self.to_frame(pt)
@@ -226,6 +286,13 @@ class PreviewLabel(QLabel):
 
     # --- souris
     def mousePressEvent(self, ev):
+        grip = self.grip_at(ev.position()) if ev.button() == Qt.LeftButton else None
+        if grip:                                       # 0.14.0 : tirer le coin = changer la taille
+            g = self._geom()
+            box = self.win.station.compositor.boxes()[grip]
+            self.resizing = (grip, box, ev.position().x(), g[2])
+            self.setCursor(Qt.SizeFDiagCursor)
+            return
         key = self.element_at(ev.position())
         if ev.button() == Qt.LeftButton and key:
             box = self.win.station.compositor.boxes()[key]
@@ -241,6 +308,18 @@ class PreviewLabel(QLabel):
                 self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, ev):
+        if self.resizing:
+            key, box, x0, k = self.resizing
+            st = self.win.station
+            c = self.elem_cfg(key)
+            w = box[2] + (ev.position().x() - x0) / k
+            c["size"] = max(3, min(90, int(round(w * 100 / st.W))))
+            c["corner"] = "libre"                       # le coin haut-gauche reste en place
+            c["pos"] = [round(box[0] / st.W, 4), round(box[1] / st.H, 4)]
+            QToolTip.showText(self.mapToGlobal(ev.position().toPoint()),
+                              tr("Taille : %d %% de la largeur") % c["size"], self)
+            self.update()
+            return
         if self.pan:
             idx, r, start, c0, z = self.pan
             f = self.to_frame(ev.position())
@@ -264,6 +343,16 @@ class PreviewLabel(QLabel):
                     c["corner"] = "libre"
                 c["pos"] = [round((ex + f[0] - start[0]) / st.W, 4), round((ey + f[1] - start[1]) / st.H, 4)]
             return
+        grip = self.grip_at(ev.position())
+        if grip != self.grip_key:
+            self.grip_key = grip
+            self.hover = None                           # recalcule le curseur ci-dessous
+        if grip:
+            self.setCursor(Qt.SizeFDiagCursor)
+            self.setToolTip(tr("Tirer le coin pour agrandir ou réduire l'image"))
+            self.hover = grip
+            self.update()
+            return
         key = self.element_at(ev.position())
         if key != self.hover:
             self.hover = key
@@ -272,11 +361,23 @@ class PreviewLabel(QLabel):
             tip = tr("Glisser pour déplacer · molette pour la taille · double-clic pour revenir au coin") if key else ""
             if key in ("pip", "pip2"):
                 tip += " · " + tr("Ctrl + molette : zoom de la caméra")
+            if key in self.RESIZABLE:
+                tip += " · " + tr("tirer le coin pour la taille")
+            if key == "colle":
+                tip += " · " + tr("clic droit pour la retirer")
             self.setToolTip(tip)
+            self.update()
         if not key:
             self._hover_camera(ev.position())
 
     def mouseReleaseEvent(self, ev):
+        if self.resizing:
+            self.resizing = None
+            self.grip_key = None
+            self.hover = None
+            save_config(self.win.cfg)
+            self.mouseMoveEvent(ev)
+            return
         if self.pan:
             self.pan = None
             self.hover_cam = None
@@ -328,9 +429,26 @@ class PreviewLabel(QLabel):
         save_config(self.win.cfg)
         ev.accept()
 
+    def contextMenuEvent(self, ev):
+        """0.14.0 : clic droit = coller une image / retirer l'image collee."""
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        a_paste = m.addAction(tr("Coller une image (Ctrl+V)"))
+        a_paste.setEnabled(clipboard_image() is not None)
+        a_del = None
+        if self.win.cfg["images"].get("colle", {}).get("enabled"):
+            a_del = m.addAction(tr("Retirer l'image collée"))
+        a = m.exec(ev.globalPos())
+        if a is a_paste:
+            self.win.paste_image()
+        elif a is not None and a is a_del:
+            self.win.remove_pasted_image()
+
     def leaveEvent(self, ev):
         self.hover = None
         self.hover_cam = None
+        self.grip_key = None
+        self.update()
 
 
 # =============================================================================
@@ -440,6 +558,8 @@ class MainWindow(QMainWindow):
             row.addWidget(b)
             QShortcut(QKeySequence("Ctrl+%d" % (n + 1)), self, activated=lambda k=key: self.fire_emote(k))
         v.addLayout(row)
+        # 0.14.0 : Ctrl+V colle une image sur la video (les zones de texte gardent leur propre Ctrl+V)
+        QShortcut(QKeySequence.Paste, self, activated=self.paste_image)
         right.addWidget(g)
 
         g = QGroupBox(tr("Caméra"))
@@ -664,6 +784,43 @@ class MainWindow(QMainWindow):
         if key == "frame":
             return self.cfg.setdefault("frame", {})
         return self.cfg["images"][key]
+
+    def paste_image(self):
+        """0.14.0 : colle l'image du presse-papiers au milieu de la video (remplace l'image collee d'avant)."""
+        img = clipboard_image()
+        if img is None:
+            self.journal.write(tr("Coller : le presse-papiers ne contient pas d'image"))
+            return False
+        folder = os.path.dirname(config_path())
+        path = os.path.join(folder, "image_collee_%d.png" % int(time.time() * 1000))
+        if not img.save(path, "PNG"):
+            self.journal.write(tr("Coller : impossible d'enregistrer l'image (%s)") % path)
+            return False
+        c = self.cfg["images"].setdefault("colle", {})
+        self._forget_pasted(c.get("path"))
+        c.update({"enabled": True, "path": path, "corner": "centre", "pos": None,
+                  "size": int(c.get("size") or 30), "opacity": int(c.get("opacity") or 100)})
+        save_config(self.cfg)
+        self.journal.write(tr("Image collée : glissez-la pour la placer, tirez son coin pour la taille "
+                              "(clic droit pour la retirer)"))
+        return True
+
+    def remove_pasted_image(self):
+        c = self.cfg["images"].setdefault("colle", {})
+        self._forget_pasted(c.get("path"))
+        c.update({"enabled": False, "path": ""})
+        save_config(self.cfg)
+        self.journal.write(tr("Image collée retirée"))
+
+    @staticmethod
+    def _forget_pasted(path):
+        """Efface l'ancien fichier d'image collee (seulement ceux que LiveCam a crees)."""
+        if path and os.path.basename(path).startswith("image_collee_") and \
+                os.path.dirname(os.path.abspath(path)) == os.path.dirname(os.path.abspath(config_path())):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     def toggle_extra(self, key, on):
         c = self._extra_cfg(key)
