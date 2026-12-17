@@ -102,11 +102,11 @@ def run(lang):
             pix = pix.copy(int(ox), int(oy + h * 0.80), int(w), int(h * 0.20))
         else:
             pix = pix.copy(int(ox), int(oy), int(w), int(h))
-        pix.save(os.path.join(IMG, "%s_%s.png" % (lang, name)))
+        pix.save(os.path.join(IMG, "%s_%s.jpg" % (lang, name)), "JPG", 90)     # photo : jpg, PDF plus léger
 
     def window(name):
         wait(0.6)
-        win.grab().save(os.path.join(IMG, "%s_%s.png" % (lang, name)))
+        win.grab().save(os.path.join(IMG, "%s_%s.jpg" % (lang, name)), "JPG", 90)
 
     def settings(idx, name):
         dlg = SettingsDialog(cfg, win.station, win)

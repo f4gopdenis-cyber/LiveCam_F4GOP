@@ -581,7 +581,7 @@ def build(lang):
     s += [lin[0], P(t["lin_cmd"], "code")] + lin[1:]
     # 4
     s += [P(t["s4"], "h1"), P(t["main"]), PIC("principal_cote_a_cote.jpg", 112, t["main_cap1"]),
-          PIC("%s_principal_nouveau.png" % lang, 140, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
+          PIC("%s_principal_nouveau.jpg" % lang, 140, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
     # 5
     s += [P(t["s5"], "h1"), P(t["set_intro"]),
           KeepTogether([P(t["station"])] + PIC("%s_reglages_station.png" % lang, 140, raw=True)),
@@ -596,19 +596,19 @@ def build(lang):
     # 6 : fonctions du direct
     s += [P(t["s6n"], "h1"), P(t["n_intro"]),
           KeepTogether([P(t["n_react_t"], "h2"), P(t["n_react"])]
-                       + PIC("%s_reactions.png" % lang, 100, t["n_react_cap"], raw=True)),
+                       + PIC("%s_reactions.jpg" % lang, 100, t["n_react_cap"], raw=True)),
           PIC("%s_reglages_reactions.png" % lang, 115),
           KeepTogether([P(t["n_frame_t"], "h2"), P(t["n_frame"])]
-                       + PIC("%s_contour_noel.png" % lang, 100, raw=True)),
+                       + PIC("%s_contour_noel.jpg" % lang, 100, raw=True)),
           PIC("%s_reglages_contour.png" % lang, 105, t["n_frame_cap"]),
           KeepTogether([P(t["n_ticker_t"], "h2"), P(t["n_ticker"])]
                        + PIC("%s_reglages_bandeau.png" % lang, 115, raw=True)),
           KeepTogether([P(t["n_zoom_t"], "h2")] + BUL(t["n_zoom"])
-                       + [PICS(["%s_zoom_200.png" % lang, "%s_zoom_reduit.png" % lang], 81, t["n_zoom_cap"])]),
+                       + [PICS(["%s_zoom_200.jpg" % lang, "%s_zoom_reduit.jpg" % lang], 81, t["n_zoom_cap"])]),
           KeepTogether([P(t["n_power_t"], "h2"), P(t["n_power"])]
-                       + PIC("%s_bandeau_puissance.png" % lang, 150, t["n_power_cap"], raw=True)),
+                       + PIC("%s_bandeau_puissance.jpg" % lang, 150, t["n_power_cap"], raw=True)),
           KeepTogether([P(t["n_paste_t"], "h2")] + BUL(t["n_paste"])
-                       + PIC("%s_image_collee.png" % lang, 100, t["n_paste_cap"], raw=True)),
+                       + PIC("%s_image_collee.jpg" % lang, 100, t["n_paste_cap"], raw=True)),
           KeepTogether([P(t["n_mouse_t"], "h2"), TAB(t["n_mouse_head"], t["n_mouse_rows"], [95, 75])]),
           Spacer(1, 3 * mm)]
     # 7-9
