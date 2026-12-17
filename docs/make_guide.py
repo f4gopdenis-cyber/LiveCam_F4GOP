@@ -1,9 +1,10 @@
 """Guide d'installation de LiveCam F4GOP (PDF), en français et en anglais.
 
-    python docs/make_guide.py 0.7.1   -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
+    python docs/make_guide.py 0.15.0  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
 
 Les PDF sont joints au programme (à côté de LiveCam_F4GOP.exe, bouton « Guide (PDF) »).
-Captures : docs/images (principal_*.jpg ; fr_*/en_* = onglets des Réglages).
+Captures : docs/images (principal_*.jpg = photos de la station ; fr_*/en_* = fenêtre et onglets des
+Réglages, refaites par « python docs/make_captures.py all »).
 Polices : DejaVu (apt install fonts-dejavu-core).
 """
 import os
@@ -23,7 +24,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
 
 D = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(D, "images")
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.7.1"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.15.0"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
 _LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
@@ -97,6 +98,22 @@ def PIC(name, width_mm, caption=None, raw=False):
     return out if raw else KeepTogether(out)
 
 
+def PICS(names, width_mm, caption=None):
+    """Deux captures côte à côte, avec une légende commune."""
+    cells = []
+    for name in names:
+        p = os.path.join(IMG, name)
+        w, h = PImage.open(p).size
+        cells.append(Image(p, width=width_mm * mm, height=width_mm * mm * h / w))
+    t = Table([cells], colWidths=[(width_mm + 4) * mm] * len(cells))
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+    out = [t]
+    if caption:
+        out.append(P(caption, "cap"))
+    return KeepTogether(out)
+
+
 def BOX(text, bg=LIGHT, border=GREEN):
     t = Table([[P(text, "box")]], colWidths=[170 * mm])
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), bg), ("BOX", (0, 0), (-1, -1), 0.8, border),
@@ -118,7 +135,7 @@ def TAB(head, rows, widths):
 TXT = {
     "fr": {
         "file": "LiveCam_F4GOP_Installation_FR.pdf",
-        "title": "Guide d'installation",
+        "title": "Guide d'installation et d'utilisation",
         "sub": "Diffuser sa station radio en direct sur Twitch, sans OBS",
         "page": "Page",
         "cover_cap": "LiveCam en marche : caméra plein écran, deuxième caméra en incrustation, image QSL, "
@@ -127,8 +144,8 @@ TXT = {
         "need": [
             "Un PC sous <b>Windows 10 ou 11</b> (64 bits), ou Windows 7/8 (64 bits), ou Linux (Ubuntu 22.04 et "
             "plus, Debian 12, Linux Mint 21 et plus).",
-            "Le <b>câble USB du poste</b> (CAT et son). Sur les Kenwood, le son arrive par le câble USB "
-            "(« USB Audio CODEC »).",
+            "Le <b>câble USB du poste</b> (CAT et son), jusqu'à <b>3 postes</b>. Sur les Kenwood, le son arrive "
+            "par le câble USB (« USB Audio CODEC »).",
             "Une ou deux <b>caméras</b> : webcam USB, carte de capture, caméra IP/Wi-Fi.",
             "Un <b>compte Twitch</b> et une connexion Internet avec au moins 5 Mb/s en envoi.",
         ],
@@ -177,26 +194,30 @@ TXT = {
                 "en bas : la <b>scène</b>, les <b>caméras</b>, le S-mètre des <b>postes</b>, le <b>son</b> "
                 "(vumètre, volume, muet) et le bouton <b>DÉMARRER LE DIRECT</b>.",
         "main_cap1": "Scène « Écran et caméra côte à côte » : l'écran du PC à gauche, les deux caméras à droite.",
-        "main_cap2": "Les deux caméras côte à côte, avec la météo et le bandeau des postes.",
-        "main_btns": "Les boutons <b>Météo</b>, <b>Image</b>, <b>Diapo</b> et <b>Pause</b> affichent ou retirent "
-                     "chaque élément, même pendant le direct. Dans l'aperçu, fais glisser un élément à la souris "
-                     "pour le placer ; la <b>molette</b> change sa taille ; un <b>double-clic</b> le remet à sa "
-                     "place.",
+        "main_cap2": "La fenêtre en version 0.15 : boutons Météo, Image, Diapo, Bandeau, Contour, Pause, la "
+                     "ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
+        "main_btns": "Les boutons <b>Météo</b>, <b>Image</b>, <b>Diapo</b>, <b>Bandeau</b>, <b>Contour</b> et "
+                     "<b>Pause</b> affichent ou retirent chaque élément, même pendant le direct. Juste en dessous, "
+                     "les <b>7 boutons de réactions</b> (voir chapitre 6). Dans l'aperçu, fais glisser un élément à "
+                     "la souris pour le placer ; la <b>molette</b> change sa taille ; un <b>double-clic</b> le remet "
+                     "à sa place.",
         "s5": "5. Les réglages, onglet par onglet",
         "set_intro": "Clique sur <b>Réglages…</b> en bas à droite. Pour un premier essai sans radio : onglet "
                      "Station, coche <b>Postes simulés</b>, et onglet Caméras, mets <b>test</b> comme source.",
         "station": "<b>Station</b> : ton indicatif, ton locator et la langue. Le bouton <b>Vérifier maintenant</b> "
                    "cherche une nouvelle version, et <b>Guide d'installation (PDF)</b> ouvre ce guide.",
-        "postes": "<b>Postes</b> : choisis la <b>Marque</b> et le <b>Modèle</b> (308 postes, liste Hamlib 4.7.2). "
-                  "La vitesse, l'adresse CI-V et l'échelle du S-mètre se remplissent toutes seules. Choisis le "
-                  "<b>port COM</b> : les ports présents sont en tête de liste, marqués ✓. Décoche un poste que tu "
-                  "n'utilises pas.",
+        "postes": "<b>Postes</b> : un onglet par poste (<b>Poste 1, 2, 3</b>) ; coche <b>Utiliser ce poste</b> "
+                  "pour ceux que tu as. Choisis la <b>Marque</b> et le <b>Modèle</b> (308 postes, liste Hamlib "
+                  "4.7.2). La vitesse, l'adresse CI-V et l'échelle du S-mètre se remplissent toutes seules. Choisis "
+                  "le <b>port COM</b> : les ports présents sont en tête de liste, marqués ✓. <b>Antenne</b> et "
+                  "<b>Puissance</b> s'affichent dans le bandeau du direct (voir chapitre 6).",
         "postes_tip": "<b>Un autre programme utilise déjà le port COM ?</b> (logiciel de trafic, WSJT-X…) Un port "
                       "COM ne s'ouvre que dans un seul programme à la fois. Coche alors « Passer par Hamlib » dans "
                       "les deux programmes, ou utilise le second port COM du poste.",
         "cameras": "<b>Caméras</b> : choisis chaque caméra dans la liste, ou tape l'adresse <b>rtsp://…</b> d'une "
-                   "caméra IP. Dans la fenêtre principale, le bouton <b>ACTIVÉE</b> allume ou éteint chaque "
-                   "caméra ; avec les deux, choisis <b>Côte à côte</b> ou <b>Incrustation</b>.",
+                   "caméra IP. LiveCam retient le <b>nom</b> de chaque webcam : il la retrouve au démarrage même "
+                   "si Windows a changé son numéro. Dans la fenêtre principale, le bouton <b>ACTIVÉE</b> allume "
+                   "ou éteint chaque caméra ; avec les deux, choisis <b>Côte à côte</b> ou <b>Incrustation</b>.",
         "son": "<b>Son</b> : le son de chaque poste (« USB Audio CODEC ») et le micro. Si les lèvres bougent après "
                "la voix dans le direct, augmente le <b>Retard du son</b> (100 ms par défaut).",
         "twitch": "<b>Twitch</b> : clique sur <b>Se connecter à Twitch</b>. La page de ta clé de stream s'ouvre "
@@ -209,10 +230,82 @@ TXT = {
         "twitch_cap": "La fenêtre « Se connecter à Twitch » attend la clé copiée sur la page de Twitch.",
         "meteo": "<b>Météo et images</b> : ta ville (bouton <b>Rechercher</b>) ou ton locator pour la météo "
                  "(gratuite, mise à jour toutes les 15 minutes), une image fixe (logo, carte QSL), un diaporama "
-                 "(un dossier d'images) et l'écran de pause.",
+                 "(un dossier d'images) et l'écran de pause. <b>Couleur de l'écriture</b> choisit la couleur du "
+                 "texte de la météo sur la vidéo ; <b>D'origine</b> remet le blanc et le bleu clair.",
         "others": "Les onglets <b>Écran</b> (écran ou zone à capturer) et <b>Apparence</b> (thème et couleurs) se "
-                  "règlent de la même façon, avec un aperçu immédiat.",
-        "s6": "6. Premier direct",
+                  "règlent de la même façon, avec un aperçu immédiat. Les onglets <b>Bandeau défilant</b>, "
+                  "<b>Réactions</b> et <b>Contour</b> sont expliqués au chapitre suivant.",
+        "s6n": "6. Pendant le direct : les fonctions",
+        "n_intro": "Tout ce qui suit se voit dans l'aperçu <b>et</b> dans le direct, et se règle même pendant "
+                   "le direct. Les réglages sont gardés au prochain démarrage.",
+        "n_ticker_t": "Bandeau défilant",
+        "n_ticker": "Un texte qui défile de droite à gauche sur la vidéo. Réglages → <b>Bandeau défilant</b> : "
+                    "jusqu'à <b>5 messages</b>, chacun avec sa couleur et une case pour l'afficher ou non. On "
+                    "choisit aussi la place (<b>en bas</b>, au-dessus du bandeau des postes, ou <b>en haut</b>), "
+                    "la couleur et l'opacité du fond, la taille et la vitesse. Le bouton <b>Bandeau</b> l'affiche "
+                    "ou le retire.",
+        "n_react_t": "Réactions animées",
+        "n_react": "Les 7 boutons sous Météo / Image… : <b>sourire, rire, clin d'œil, cœur, pouce levé, étoile "
+                   "et « 73 »</b>. Un clic fait monter l'émoticône sur l'image : elle grossit, ondule en montant, "
+                   "s'anime et s'efface au bout de 4 secondes. Raccourcis clavier : <b>Ctrl+1 à Ctrl+7</b>. "
+                   "Réglages → <b>Réactions</b> : côté où elles montent (droite, centre, gauche), taille, et "
+                   "nombre d'émoticônes par clic.",
+        "n_react_cap": "Les réactions montent sur l'image, sans jamais passer sur le bandeau des postes.",
+        "n_frame_t": "Contour décoratif et guirlande de Noël",
+        "n_frame": "Un contour autour de l'image, 8 styles : <b>filet simple, double filet, néon lumineux, coins "
+                   "de viseur</b> (avec point rouge « REC »), <b>cadre doré, coins arrondis, Morse</b> (ton "
+                   "indicatif en points et traits tout autour) et <b>guirlande de Noël</b> (boules de couleur qui "
+                   "clignotent). Réglages → <b>Contour</b> : style, couleur, épaisseur, opacité, avec un aperçu. "
+                   "Le bouton <b>Contour</b> l'affiche ou le retire.",
+        "n_frame_cap": "La guirlande de Noël autour de l'image, et l'onglet Contour des réglages.",
+        "n_zoom_t": "Zoom de la caméra à la souris",
+        "n_zoom": [
+            "<b>Molette vers l'avant</b> sur l'image de la caméra : zoom, jusqu'à <b>400 %</b>, autour du point "
+            "visé par la souris. Quand l'image est agrandie, <b>fais-la glisser</b> pour choisir la partie "
+            "montrée.",
+            "<b>Molette vers l'arrière</b> : l'image devient plus petite, jusqu'à <b>50 %</b>. Fais-la glisser "
+            "pour la mettre où tu veux (en haut à droite, à gauche…).",
+            "<b>Double-clic</b> : retour à 100 %. Le pourcentage s'affiche près de la souris ; le zoom passe "
+            "un instant par 100 %.",
+            "Caméra en incrustation : <b>Ctrl + molette</b> zoome dedans (la molette seule change sa taille). "
+            "Le zoom et la place sont gardés pour chaque caméra.",
+        ],
+        "n_zoom_cap": "À gauche, zoom à 200 % ; à droite, image réduite à 60 % et placée en haut à droite.",
+        "n_power_t": "Puissance et antenne dans le bandeau des postes",
+        "n_power": "Juste après le nom du poste, le bandeau montre <b>la puissance</b> (pastille orange, "
+                   "<b>rouge pendant l'émission</b>) et <b>l'antenne</b> (pastille verte). Ordre : poste, "
+                   "puissance, antenne, fréquence, mode, S-mètre. La puissance est <b>lue sur le poste</b> quand "
+                   "il la donne (Kenwood, Elecraft, FlexRadio, Yaesu récents, Icom, Xiegu, Hamlib, flrig) ; "
+                   "sinon, tape-la dans Réglages → <b>Postes</b>, où l'on écrit aussi le nom de l'antenne. "
+                   "<b>Puissance max du poste</b> sert aux Icom et à Hamlib, qui donnent la puissance en %. Sans "
+                   "antenne ni puissance réglées, le bandeau reste comme avant.",
+        "n_power_cap": "Puissance (orange) et antenne (vert) de chaque poste.",
+        "n_paste_t": "Coller une image sur la vidéo (Ctrl+V)",
+        "n_paste": [
+            "Copie une image (navigateur, Paint, capture d'écran, ou un fichier image dans l'explorateur), puis "
+            "fais <b>Ctrl+V</b> dans LiveCam. Le <b>clic droit</b> sur l'aperçu propose aussi <b>« Coller une "
+            "image »</b>. L'image arrive au milieu de la vidéo.",
+            "<b>Fais-la glisser</b> pour la placer. Tire le <b>petit carré orange</b> du coin en bas à droite "
+            "pour l'agrandir ou la réduire (la molette marche aussi). Le cadre pointillé et le carré ne se "
+            "voient que dans l'aperçu, pas dans le direct.",
+            "<b>Clic droit</b> sur l'image → <b>Retirer l'image collée</b>. Une nouvelle image collée remplace "
+            "l'ancienne. Le carré orange marche aussi pour l'image fixe (logo) et le diaporama.",
+        ],
+        "n_paste_cap": "Une image collée, avec son cadre pointillé et le carré orange pour changer sa taille.",
+        "n_mouse_t": "Souris et clavier : le résumé",
+        "n_mouse_head": ["Action", "Résultat"],
+        "n_mouse_rows": [
+            ["Glisser un élément (météo, image, diaporama, caméra incrustée)", "Le déplace"],
+            ["Molette sur un élément", "Change sa taille"],
+            ["Tirer le carré orange d'une image", "Change sa taille"],
+            ["Molette sur l'image de la caméra", "Zoom (50 à 400 %)"],
+            ["Ctrl + molette sur la caméra incrustée", "Zoom dans cette caméra"],
+            ["Double-clic", "Remet l'élément à sa place, ou la caméra à 100 %"],
+            ["Ctrl+V, ou clic droit → Coller une image", "Colle une image sur la vidéo"],
+            ["Clic droit sur l'image collée", "La retire"],
+            ["Ctrl+1 à Ctrl+7", "Réactions animées"],
+        ],
+        "s6": "7. Premier direct",
         "live": [
             "Coche <b>Test de bande passante</b> : Twitch reçoit l'image mais ne la diffuse pas. Idéal pour un "
             "premier essai.",
@@ -221,11 +314,11 @@ TXT = {
             "de 1 pendant plusieurs secondes, baisse la résolution, le débit ou le préréglage.",
             "Quand tout est bon, décoche le test et relance : tu es en direct sur Twitch.",
         ],
-        "s7": "7. Mises à jour",
+        "s7": "8. Mises à jour",
         "upd": "Au démarrage, LiveCam propose les nouvelles versions dans un <b>bandeau orange</b>. "
                "<b>Mettre à jour</b> télécharge la version, la vérifie, remplace le programme et le relance. "
                "Jamais pendant un direct. Tes réglages sont gardés.",
-        "s8": "8. En cas de problème",
+        "s8": "9. En cas de problème",
         "pb_head": ["Problème", "Que faire"],
         "pb_rows": [
             ["Le poste reste « hors ligne »", "Vérifie le port COM et la vitesse (onglet Postes). Ferme les "
@@ -234,6 +327,12 @@ TXT = {
              "« Muet » n'est pas coché dans la fenêtre principale."],
             ["Caméra noire", "Une caméra ne s'ouvre que dans un seul programme : ferme Skype, Zoom, l'appli "
              "Caméra de Windows…"],
+            ["Deux webcams : la 2e reste noire", "Branche-les sur deux prises USB différentes (une prise USB ne "
+             "suffit souvent pas pour deux webcams). LiveCam repasse tout seul en 640x480 si besoin."],
+            ["L'image de la caméra est trop grande ou trop petite", "Un <b>double-clic</b> sur l'image la remet "
+             "à 100 %."],
+            ["La puissance ne s'affiche pas", "Ton poste ne la donne pas : décoche « Lue sur le poste » et tape "
+             "la puissance dans Réglages → Postes."],
             ["« FFmpeg introuvable »", "Réponds <b>Oui</b> quand LiveCam propose d'installer FFmpeg, ou "
              "télécharge à nouveau LiveCam (FFmpeg est dans le zip)."],
             ["Image saccadée, vitesse sous 1.00x", "Baisse à 1280×720 et 3000 à 4500 kbps, préréglage "
@@ -245,7 +344,7 @@ TXT = {
     },
     "en": {
         "file": "LiveCam_F4GOP_Installation_EN.pdf",
-        "title": "Installation guide",
+        "title": "Installation and user guide",
         "sub": "Stream your radio station live on Twitch, without OBS",
         "page": "Page",
         "cover_cap": "LiveCam running: full-screen camera, second camera as picture-in-picture, QSL image, "
@@ -254,8 +353,8 @@ TXT = {
         "need": [
             "A PC running <b>Windows 10 or 11</b> (64-bit), or Windows 7/8 (64-bit), or Linux (Ubuntu 22.04 and "
             "later, Debian 12, Linux Mint 21 and later).",
-            "The radio's <b>USB cable</b> (CAT and audio). On Kenwood radios the audio comes through the USB "
-            "cable (\"USB Audio CODEC\").",
+            "The radio's <b>USB cable</b> (CAT and audio), up to <b>3 radios</b>. On Kenwood radios the audio "
+            "comes through the USB cable (\"USB Audio CODEC\").",
             "One or two <b>cameras</b>: USB webcam, capture card, IP/Wi-Fi camera.",
             "A <b>Twitch account</b> and an Internet connection with at least 5 Mb/s upload.",
         ],
@@ -304,24 +403,29 @@ TXT = {
                 "(level meter, volume, mute) and the <b>START THE STREAM</b> button.",
         "main_cap1": "\"Screen and camera side by side\" scene: the PC screen on the left, both cameras on the "
                      "right.",
-        "main_cap2": "Both cameras side by side, with the weather and the radio banner.",
-        "main_btns": "The <b>Weather</b>, <b>Image</b>, <b>Slides</b> and <b>Pause</b> buttons show or hide each "
-                     "element, even while live. In the preview, drag an element with the mouse to place it; the "
-                     "<b>mouse wheel</b> changes its size; a <b>double-click</b> puts it back.",
+        "main_cap2": "The window in version 0.15: Weather, Image, Slides, Ticker, Frame, Pause buttons, the row "
+                     "of 7 reactions, the scrolling banner and the radio banner with power and antenna.",
+        "main_btns": "The <b>Weather</b>, <b>Image</b>, <b>Slides</b>, <b>Ticker</b>, <b>Frame</b> and "
+                     "<b>Pause</b> buttons show or hide each element, even while live. Just below, the <b>7 "
+                     "reaction buttons</b> (see chapter 6). In the preview, drag an element with the mouse to place "
+                     "it; the <b>mouse wheel</b> changes its size; a <b>double-click</b> puts it back.",
         "s5": "5. Settings, tab by tab",
         "set_intro": "Click <b>Settings…</b> at the bottom right. For a first test without a radio: Station tab, "
                      "tick <b>Simulated radios</b>, and Cameras tab, enter <b>test</b> as the source.",
         "station": "<b>Station</b>: your callsign, locator and language. <b>Check now</b> looks for a new version, "
                    "and <b>Installation guide (PDF)</b> opens this guide.",
-        "postes": "<b>Radios</b>: choose the <b>Brand</b> and the <b>Model</b> (308 radios, Hamlib 4.7.2 list). The "
+        "postes": "<b>Radios</b>: one tab per radio (<b>Radio 1, 2, 3</b>); tick <b>Use this radio</b> for the ones "
+                  "you have. Choose the <b>Brand</b> and the <b>Model</b> (308 radios, Hamlib 4.7.2 list). The "
                   "speed, the CI-V address and the S-meter scale fill in by themselves. Choose the <b>COM "
-                  "port</b>: the ports present are listed first, marked ✓. Untick a radio you do not use.",
+                  "port</b>: the ports present are listed first, marked ✓. <b>Antenna</b> and <b>Power</b> are "
+                  "shown in the live banner (see chapter 6).",
         "postes_tip": "<b>Another program already uses the COM port?</b> (logging software, WSJT-X…) A COM port "
                       "opens in only one program at a time. Tick \"Use Hamlib\" in both programs, or use the "
                       "radio's second COM port.",
         "cameras": "<b>Cameras</b>: choose each camera in the list, or type the <b>rtsp://…</b> address of an IP "
-                   "camera. In the main window, the <b>ON</b> button switches each camera on or off; with both, "
-                   "choose <b>Side by side</b> or <b>Picture-in-picture</b>.",
+                   "camera. LiveCam remembers each webcam by its <b>name</b> and finds it again at startup, even "
+                   "if Windows changed its number. In the main window, the <b>ON</b> button switches each camera "
+                   "on or off; with both, choose <b>Side by side</b> or <b>Picture-in-picture</b>.",
         "son": "<b>Audio</b>: each radio's audio (\"USB Audio CODEC\") and the microphone. If lips move after the "
                "voice on the stream, increase the <b>Audio delay</b> (100 ms by default).",
         "twitch": "<b>Twitch</b>: click <b>Log in to Twitch</b>. Your stream key page opens in the browser; if "
@@ -333,10 +437,80 @@ TXT = {
         "twitch_cap": "The \"Log in to Twitch\" window waits for the key copied on the Twitch page.",
         "meteo": "<b>Weather and images</b>: your town (<b>Search</b> button) or your locator for the weather "
                  "(free, updated every 15 minutes), a still image (logo, QSL card), a slideshow (a folder of "
-                 "images) and the pause screen.",
+                 "images) and the pause screen. <b>Text colour</b> sets the colour of the weather text on the "
+                 "video; <b>Default</b> restores the original white and light blue.",
         "others": "The <b>Screen</b> (screen or area to capture) and <b>Appearance</b> (theme and colours) tabs "
-                  "work the same way, with an immediate preview.",
-        "s6": "6. Your first stream",
+                  "work the same way, with an immediate preview. The <b>Scrolling banner</b>, <b>Reactions</b> "
+                  "and <b>Frame</b> tabs are explained in the next chapter.",
+        "s6n": "6. During the stream: the features",
+        "n_intro": "Everything below shows in the preview <b>and</b> on the stream, and can be changed while "
+                   "live. Settings are kept for the next start.",
+        "n_ticker_t": "Scrolling banner",
+        "n_ticker": "A text scrolling from right to left on the video. Settings → <b>Scrolling banner</b>: up to "
+                    "<b>5 messages</b>, each with its own colour and a box to show it or not. You also choose the "
+                    "position (<b>bottom</b>, above the radio banner, or <b>top</b>), the background colour and "
+                    "opacity, the size and the speed. The <b>Ticker</b> button shows or hides it.",
+        "n_react_t": "Animated reactions",
+        "n_react": "The 7 buttons under Weather / Image…: <b>smile, laugh, wink, heart, thumbs up, star and "
+                   "\"73\"</b>. A click sends the emoticon up the picture: it grows, sways as it rises, comes "
+                   "alive and fades out after 4 seconds. Keyboard shortcuts: <b>Ctrl+1 to Ctrl+7</b>. Settings → "
+                   "<b>Reactions</b>: side where they rise (right, centre, left), size, and number of emoticons "
+                   "per click.",
+        "n_react_cap": "Reactions rise on the picture, never over the radio banner.",
+        "n_frame_t": "Decorative frame and Christmas garland",
+        "n_frame": "A frame around the picture, 8 styles: <b>single line, double line, neon, viewfinder "
+                   "corners</b> (with a red \"REC\" dot), <b>gold frame, rounded corners, Morse</b> (your "
+                   "callsign in dots and dashes all around) and <b>Christmas garland</b> (blinking coloured "
+                   "baubles). Settings → <b>Frame</b>: style, colour, thickness, opacity, with a preview. The "
+                   "<b>Frame</b> button shows or hides it.",
+        "n_frame_cap": "The Christmas garland around the picture, and the Frame settings tab.",
+        "n_zoom_t": "Camera zoom with the mouse",
+        "n_zoom": [
+            "<b>Wheel forward</b> on the camera picture: zoom, up to <b>400 %</b>, around the mouse pointer. "
+            "When the picture is enlarged, <b>drag it</b> to choose the part shown.",
+            "<b>Wheel backward</b>: the picture gets smaller, down to <b>50 %</b>. Drag it anywhere you like "
+            "(top right, left…).",
+            "<b>Double-click</b>: back to 100 %. The percentage shows next to the mouse; the zoom pauses briefly "
+            "at 100 %.",
+            "Picture-in-picture camera: <b>Ctrl + wheel</b> zooms inside it (the wheel alone changes its size). "
+            "Zoom and place are kept for each camera.",
+        ],
+        "n_zoom_cap": "Left, 200 % zoom; right, picture reduced to 60 % and placed at the top right.",
+        "n_power_t": "Power and antenna in the radio banner",
+        "n_power": "Right after the radio name, the banner shows <b>the power</b> (orange tag, <b>red while "
+                   "transmitting</b>) and <b>the antenna</b> (green tag). Order: radio, power, antenna, "
+                   "frequency, mode, S-meter. Power is <b>read from the radio</b> when it gives it (Kenwood, "
+                   "Elecraft, FlexRadio, recent Yaesu, Icom, Xiegu, Hamlib, flrig); otherwise type it in Settings "
+                   "→ <b>Radios</b>, where you also write the antenna name. <b>Radio max power</b> is used for "
+                   "Icom and Hamlib, which give the power in %. With no antenna or power set, the banner stays as "
+                   "before.",
+        "n_power_cap": "Power (orange) and antenna (green) of each radio.",
+        "n_paste_t": "Paste an image on the video (Ctrl+V)",
+        "n_paste": [
+            "Copy an image (browser, Paint, screenshot, or an image file in the file explorer), then press "
+            "<b>Ctrl+V</b> in LiveCam. <b>Right-clicking</b> the preview also offers <b>\"Paste an image\"</b>. "
+            "The image appears in the middle of the video.",
+            "<b>Drag it</b> to place it. Pull the <b>small orange square</b> in the bottom-right corner to make "
+            "it bigger or smaller (the wheel works too). The dotted frame and the square only show in the "
+            "preview, not on the stream.",
+            "<b>Right-click</b> the image → <b>Remove the pasted image</b>. A new pasted image replaces the old "
+            "one. The orange square also works for the still image (logo) and the slideshow.",
+        ],
+        "n_paste_cap": "A pasted image, with its dotted frame and the orange square to resize it.",
+        "n_mouse_t": "Mouse and keyboard: summary",
+        "n_mouse_head": ["Action", "Result"],
+        "n_mouse_rows": [
+            ["Drag an element (weather, image, slideshow, picture-in-picture camera)", "Moves it"],
+            ["Wheel on an element", "Changes its size"],
+            ["Pull the orange square of an image", "Changes its size"],
+            ["Wheel on the camera picture", "Zoom (50 to 400 %)"],
+            ["Ctrl + wheel on the picture-in-picture camera", "Zoom inside that camera"],
+            ["Double-click", "Puts the element back, or the camera back to 100 %"],
+            ["Ctrl+V, or right-click → Paste an image", "Pastes an image on the video"],
+            ["Right-click the pasted image", "Removes it"],
+            ["Ctrl+1 to Ctrl+7", "Animated reactions"],
+        ],
+        "s6": "7. Your first stream",
         "live": [
             "Tick <b>Bandwidth test</b>: Twitch receives the picture but does not broadcast it. Ideal for a first "
             "try.",
@@ -345,11 +519,11 @@ TXT = {
             "seconds, lower the resolution, bitrate or preset.",
             "When all is good, untick the test and start again: you are live on Twitch.",
         ],
-        "s7": "7. Updates",
+        "s7": "8. Updates",
         "upd": "At startup LiveCam offers new versions in an <b>orange banner</b>. <b>Update</b> downloads the "
                "version, checks it, replaces the program and restarts it. Never during a live stream. Your "
                "settings are kept.",
-        "s8": "8. Troubleshooting",
+        "s8": "9. Troubleshooting",
         "pb_head": ["Problem", "What to do"],
         "pb_rows": [
             ["The radio stays \"offline\"", "Check the COM port and speed (Radios tab). Close other programs using "
@@ -357,6 +531,12 @@ TXT = {
             ["No audio on the stream", "Audio tab: choose \"USB Audio CODEC\" for the radio, and check that "
              "\"Mute\" is not ticked in the main window."],
             ["Black camera", "A camera opens in only one program: close Skype, Zoom, the Windows Camera app…"],
+            ["Two webcams: the 2nd stays black", "Plug them into two different USB ports (one USB port is often "
+             "not enough for two webcams). LiveCam drops to 640x480 by itself if needed."],
+            ["The camera picture is too big or too small", "<b>Double-click</b> the picture to put it back to "
+             "100 %."],
+            ["The power is not shown", "Your radio does not give it: untick \"Read from the radio\" and type the "
+             "power in Settings → Radios."],
             ["\"FFmpeg not found\"", "Answer <b>Yes</b> when LiveCam offers to install FFmpeg, or download "
              "LiveCam again (FFmpeg is in the zip)."],
             ["Jerky picture, speed below 1.00x", "Lower to 1280×720 and 3000 to 4500 kbps, preset veryfast or "
@@ -401,7 +581,7 @@ def build(lang):
     s += [lin[0], P(t["lin_cmd"], "code")] + lin[1:]
     # 4
     s += [P(t["s4"], "h1"), P(t["main"]), PIC("principal_cote_a_cote.jpg", 112, t["main_cap1"]),
-          PIC("principal_deux_cameras.jpg", 112, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
+          PIC("%s_principal_nouveau.jpg" % lang, 140, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
     # 5
     s += [P(t["s5"], "h1"), P(t["set_intro"]),
           KeepTogether([P(t["station"])] + PIC("%s_reglages_station.png" % lang, 140, raw=True)),
@@ -411,8 +591,27 @@ def build(lang):
           KeepTogether([P(t["twitch"])] + PIC("%s_reglages_twitch.png" % lang, 150, raw=True)),
           PIC("%s_twitch_cle.png" % lang, 110, t["twitch_cap"]),
           BOX(t["twitch_vals"]), Spacer(1, 3 * mm),
-          KeepTogether([P(t["meteo"])] + PIC("%s_reglages_meteo.png" % lang, 150, raw=True)), P(t["others"])]
-    # 6-8
+          KeepTogether([P(t["meteo"])] + PIC("%s_reglages_meteo.png" % lang, 150, raw=True)), P(t["others"]),
+          PageBreak()]
+    # 6 : fonctions du direct
+    s += [P(t["s6n"], "h1"), P(t["n_intro"]),
+          KeepTogether([P(t["n_react_t"], "h2"), P(t["n_react"])]
+                       + PIC("%s_reactions.jpg" % lang, 100, t["n_react_cap"], raw=True)),
+          PIC("%s_reglages_reactions.png" % lang, 115),
+          KeepTogether([P(t["n_frame_t"], "h2"), P(t["n_frame"])]
+                       + PIC("%s_contour_noel.jpg" % lang, 100, raw=True)),
+          PIC("%s_reglages_contour.png" % lang, 105, t["n_frame_cap"]),
+          KeepTogether([P(t["n_ticker_t"], "h2"), P(t["n_ticker"])]
+                       + PIC("%s_reglages_bandeau.png" % lang, 115, raw=True)),
+          KeepTogether([P(t["n_zoom_t"], "h2")] + BUL(t["n_zoom"])
+                       + [PICS(["%s_zoom_200.jpg" % lang, "%s_zoom_reduit.jpg" % lang], 81, t["n_zoom_cap"])]),
+          KeepTogether([P(t["n_power_t"], "h2"), P(t["n_power"])]
+                       + PIC("%s_bandeau_puissance.jpg" % lang, 150, t["n_power_cap"], raw=True)),
+          KeepTogether([P(t["n_paste_t"], "h2")] + BUL(t["n_paste"])
+                       + PIC("%s_image_collee.jpg" % lang, 100, t["n_paste_cap"], raw=True)),
+          KeepTogether([P(t["n_mouse_t"], "h2"), TAB(t["n_mouse_head"], t["n_mouse_rows"], [95, 75])]),
+          Spacer(1, 3 * mm)]
+    # 7-9
     s += [P(t["s6"], "h1")] + NUM(t["live"])
     s += [P(t["s7"], "h1"), P(t["upd"])]
     s += [P(t["s8"], "h1"), TAB(t["pb_head"], t["pb_rows"], [55, 115]), Spacer(1, 6 * mm), P(t["contact"], "center")]
