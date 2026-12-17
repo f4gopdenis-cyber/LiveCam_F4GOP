@@ -1914,6 +1914,20 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Emplacement"), self.w_corner)
         self.w_opacity = slider(wc.get("opacity", 100), 30, 100, " %")
         f.addRow(tr("Opacité du fond"), self.w_opacity)
+        # 0.15.0 : couleur de l'ecriture de la meteo
+        self.w_color = wc.get("text_color", "") or ""
+        self.w_color_btn = QPushButton()
+        self.w_color_btn.setFixedWidth(160)
+        self.w_color_btn.clicked.connect(self._w_pick_color)
+        w_color_reset = QPushButton(tr("D'origine"))
+        w_color_reset.setToolTip(tr("Revenir aux couleurs d'origine (blanc et bleu clair)"))
+        w_color_reset.clicked.connect(lambda: self._w_set_color(""))
+        row = QHBoxLayout()
+        row.addWidget(self.w_color_btn)
+        row.addWidget(w_color_reset)
+        row.addStretch(1)
+        f.addRow(tr("Couleur de l'écriture"), row)
+        self._w_set_color(self.w_color)
         show = wc.get("show", {})
         self.w_show = {}
         grid = QGridLayout()
@@ -2198,6 +2212,19 @@ class SettingsDialog(QDialog):
         except Exception:
             pass
 
+    def _w_set_color(self, col):
+        """Couleur de l'ecriture de la meteo ('' = couleurs d'origine)."""
+        self.w_color = col or ""
+        shown = self.w_color or "#FFFFFF"
+        self.w_color_btn.setText(self.w_color.upper() if self.w_color else tr("D'origine (blanc)"))
+        self.w_color_btn.setStyleSheet("background:%s; color:%s; border:1px solid #777; border-radius:4px; padding:4px;"
+                                       % (shown, best_text(shown)))
+
+    def _w_pick_color(self):
+        col = QColorDialog.getColor(QColor(self.w_color or "#FFFFFF"), self, tr("Choisir une couleur"))
+        if col.isValid():
+            self._w_set_color(col.name())
+
     def _w_search(self):
         name = self.w_place.text().strip()
         if not name:
@@ -2470,6 +2497,7 @@ class SettingsDialog(QDialog):
         wc.update({"enabled": self.w_enabled.isChecked(), "place": self.w_place.text().strip(),
                    "lat": self.w_lat.value(), "lon": self.w_lon.value(),
                    "corner": self.w_corner.currentData(), "opacity": self.w_opacity.value(),
+                   "text_color": self.w_color,
                    "show": {k: cb.isChecked() for k, cb in self.w_show.items()}})
         ic = cfg["images"]
         ic["logo"].update({"path": self.l_path.text().strip(), "corner": self.l_corner.currentData(),

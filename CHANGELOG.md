@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.15.0 — couleur de l'écriture de la météo
+
+- Réglages → **Météo et images** → **Couleur de l'écriture** : on choisit la couleur du texte de l'encadré météo (lieu, température et détails). Le bouton **D'origine** remet le blanc et le bleu clair d'avant.
+- La couleur se voit tout de suite dans l'aperçu et dans le direct, et elle est gardée au prochain démarrage.
+
+*English: Settings → Weather and images → Text colour lets you choose the colour of the weather text on the video ("Default" restores the original white and light blue).*
+
 ## Version 0.14.0 — coller une image sur la vidéo (Ctrl+V)
 
 - On copie une image (navigateur, Paint, capture d'écran, ou un fichier image dans l'explorateur) puis **Ctrl+V** dans LiveCam : l'image arrive au milieu de la vidéo. Le **clic droit** sur l'aperçu propose aussi « Coller une image ».

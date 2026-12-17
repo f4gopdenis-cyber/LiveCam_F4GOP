@@ -153,8 +153,9 @@ def draw_icon(p, kind, c, r):
             p.drawPath(bolt)
 
 
-def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0, opacity=100):
-    """Encadre meteo : icone a gauche ; a droite le lieu, la temperature en grand, les details."""
+def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0, opacity=100, text_color=""):
+    """Encadre meteo : icone a gauche ; a droite le lieu, la temperature en grand, les details.
+    text_color (0.15.0) : couleur choisie pour l'ecriture (vide = couleurs d'origine)."""
     if not data:
         return None
     s_pos = s
@@ -194,18 +195,25 @@ def weather_patch(data, show, corner, W, H, band, s, pos=None, scale=1.0, opacit
         draw_icon(p, data.get("icon", "nuage"), QPointF(pad + 36 * s, bh / 2), 32 * s)
     x = pad + icon_w
     y = pad * 0.7
+    if text_color and QColor(text_color).isValid():
+        c_temp = QColor(text_color)
+        c_place, c_info = QColor(c_temp), QColor(c_temp)
+        c_place.setAlpha(225)                 # lieu et details un peu plus doux que la temperature
+        c_info.setAlpha(215)
+    else:
+        c_place, c_temp, c_info = QColor(170, 205, 235), QColor(255, 255, 255), QColor(200, 210, 222)
     p.setFont(f_place)
-    p.setPen(QColor(170, 205, 235))
+    p.setPen(c_place)
     p.drawText(QRectF(x, y, text_w + 4, h_place), Qt.AlignLeft | Qt.AlignVCenter, place_txt)
     y += h_place
     if temp:
         p.setFont(f_temp)
-        p.setPen(QColor(255, 255, 255))
+        p.setPen(c_temp)
         p.drawText(QRectF(x, y, text_w + 4, h_temp), Qt.AlignLeft | Qt.AlignVCenter, temp)
         y += h_temp
     if line:
         p.setFont(f_info)
-        p.setPen(QColor(200, 210, 222))
+        p.setPen(c_info)
         p.drawText(QRectF(x, y, text_w + 4, h_info), Qt.AlignLeft | Qt.AlignVCenter, line)
     p.end()
     px, py = place(corner, bw, bh, W, H, band, s_pos, pos)
