@@ -1,4 +1,5 @@
-"""0.16.0 : bulle de texte sur la video, placee et agrandie a la souris, texte change au double-clic."""
+"""0.16.0 : bulle de texte sur la video, placee et agrandie a la souris, texte change au double-clic.
+0.16.1 : pointe dirigee a la souris (rond orange au bout de la pointe)."""
 import os
 import sys
 import tempfile
@@ -129,6 +130,67 @@ def main():
     wait(1)
     shot("3_resultat.png")
 
+    # 0.16.1 : la pointe se dirige a la souris, ou l'on veut (ici vers la gauche, puis vers le haut)
+    t0 = comp.bubble_tip
+    ts = pv.tip_on_screen()
+    assert t0 and ts and pv.tip_at(QPointF(*ts))
+    mouse(QMouseEvent.MouseMove, QPointF(*ts), Qt.NoButton)
+    assert pv.hover == "bulle" and pv.on_tip
+    wait(0.3)
+    shot("5_rond_de_la_pointe.png")
+    r = pv.box_on_screen("bulle")
+    target = QPointF(r[0] - 120, r[1] + r[3] + 70)          # en bas a gauche, loin de la bulle
+    mouse(QMouseEvent.MouseButtonPress, QPointF(*ts))
+    assert pv.tip_drag
+    mouse(QMouseEvent.MouseMove, target)
+    wait(0.5)
+    mouse(QMouseEvent.MouseButtonRelease, target)
+    assert not pv.tip_drag and c["tip"] and config.load_config()["images"]["bulle"]["tip"] == c["tip"]
+    wait(1)
+    t1 = pv.tip_on_screen()
+    assert abs(t1[0] - target.x()) < 4 and abs(t1[1] - target.y()) < 4, (t1, target)
+    patch = [p for p in comp.extra_patches if p.x <= comp.bubble_tip[0] <= p.x + p.src.shape[1]]
+    assert patch, "la bulle s'agrandit jusqu'au bout de la pointe"
+    pv.leaveEvent(None)
+    wait(0.5)
+    shot("6_pointe_vers_la_gauche.png")
+    # la pointe suit la bulle quand on la deplace
+    r = pv.box_on_screen("bulle")
+    mid = QPointF(r[0] + r[2] / 2, r[1] + r[3] / 2)
+    mouse(QMouseEvent.MouseMove, mid, Qt.NoButton)
+    mouse(QMouseEvent.MouseButtonPress, mid)
+    mouse(QMouseEvent.MouseMove, mid + QPointF(-40, 30))
+    mouse(QMouseEvent.MouseButtonRelease, mid + QPointF(-40, 30))
+    wait(1)
+    t2 = pv.tip_on_screen()
+    assert abs(t2[0] - (t1[0] - 40)) < 4 and abs(t2[1] - (t1[1] + 30)) < 4, (t1, t2)
+    # vers le haut, puis hors de l'image : la pointe reste dans l'image
+    ts = pv.tip_on_screen()
+    mouse(QMouseEvent.MouseMove, QPointF(*ts), Qt.NoButton)
+    mouse(QMouseEvent.MouseButtonPress, QPointF(*ts))
+    mouse(QMouseEvent.MouseMove, QPointF(-500, -500))
+    mouse(QMouseEvent.MouseButtonRelease, QPointF(-500, -500))
+    wait(1)
+    bt = comp.bubble_tip
+    assert 0 < bt[0] < 20 and 0 < bt[1] < 20, bt
+    for p in comp.extra_patches:
+        assert p.x >= 0 and p.y >= 0
+    # double-clic sur le rond : pointe d'origine
+    ts = pv.tip_on_screen()
+    pv.mouseDoubleClickEvent(QMouseEvent(QMouseEvent.MouseButtonDblClick, QPointF(*ts), pv.mapToGlobal(QPointF(*ts)),
+                                         Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    assert c["tip"] is None
+    # une pointe vers le haut, pour l'apercu
+    r = pv.box_on_screen("bulle")
+    ts = pv.tip_on_screen()
+    mouse(QMouseEvent.MouseMove, QPointF(*ts), Qt.NoButton)
+    mouse(QMouseEvent.MouseButtonPress, QPointF(*ts))
+    mouse(QMouseEvent.MouseMove, QPointF(r[0] + r[2] + 60, r[1] - 50))
+    mouse(QMouseEvent.MouseButtonRelease, QPointF(r[0] + r[2] + 60, r[1] - 50))
+    pv.leaveEvent(None)
+    wait(1)
+    shot("7_pointe_vers_le_haut.png")
+
     # double-clic : on change le texte, la forme et les couleurs
     def change_dialog():
         d = QApplication.activeModalWidget()
@@ -136,6 +198,7 @@ def main():
         d.text.setPlainText("73 de F4GOP !")
         d.style.setCurrentIndex(d.style.findData("pensee"))
         d.tail.setCurrentIndex(d.tail.findData("bas-droite"))
+        assert c["tip"] is None                     # pointe choisie dans la liste -> plus de pointe libre
         d._swatch(d.bg, "#FFE45C")
         d.apply()
         d.accept()

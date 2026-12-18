@@ -344,6 +344,7 @@ class Compositor(threading.Thread):
         self.last_key = None
         # meteo, image fixe, diaporama, ecran de pause
         self.extra_patches = []
+        self.bubble_tip = None                 # 0.16.1 : bout de la pointe de la bulle (x, y)
         self.extra_key = None
         self.hit_boxes = {}
         self.band_h = 0
@@ -477,14 +478,16 @@ class Compositor(threading.Thread):
             if cp:
                 hits["colle"] = cp
         if bulle.get("enabled"):                           # 0.16.0 : bulle de texte
-            bp = extras.bubble_patch(bulle, W, H, band, s)
+            bp, bbox, self.bubble_tip = extras.bubble_patch(bulle, W, H, band, s)
             out.append(bp)
-            if bp:
-                hits["bulle"] = bp
+        else:
+            bbox, self.bubble_tip = None, None
         out.append(self.weather_p)            # la meteo par-dessus les images
         self.extra_patches = [p for p in out if p is not None]
         # zones (x, y, largeur, hauteur) pour les deplacer a la souris dans l'apercu
         self.hit_boxes = {k: (p.x, p.y, p.src.shape[1], p.src.shape[0]) for k, p in hits.items()}
+        if bbox:                              # 0.16.1 : la bulle seule (sa pointe a sa propre poignee)
+            self.hit_boxes["bulle"] = bbox
         self.band_h = band
 
     def _full_slide(self):
