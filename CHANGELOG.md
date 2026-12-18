@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.17.0 — GIF animés collés, et taille à la molette
+
+- Un **GIF animé** collé reste **animé** sur la vidéo (dans le direct aussi), en boucle et à sa vraie vitesse. Trois façons de le mettre : copier le fichier GIF dans l'explorateur puis **Ctrl+V** ; dans le navigateur, clic droit sur le GIF → « Copier l'image » puis **Ctrl+V** (LiveCam va chercher le vrai GIF sur le site) ; ou **glisser le fichier** directement sur l'aperçu.
+- **Molette de la souris** sur l'image collée, le logo ou le diaporama : vers l'avant elle grandit, vers l'arrière elle rapetisse (environ 10 % par cran), sans que son milieu bouge. La taille s'affiche à côté de la souris.
+
+*English: pasted animated GIFs now play on the video (copy the file, copy the image in a browser, or drag and drop it on the preview); the mouse wheel resizes the pasted image, logo and slideshow by about 10 % per notch around their centre.*
+
 ## Version 0.16.1 — pointe de la bulle dirigée à la souris
 
 - La **pointe de la bulle** se dirige maintenant où l'on veut : en passant la souris sur la bulle, un **petit rond orange** apparaît au bout de la pointe ; on le **tire** vers la personne qui parle, dans n'importe quelle direction et à n'importe quelle distance. La pointe s'allonge et s'oriente toute seule.

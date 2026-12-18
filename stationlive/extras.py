@@ -63,6 +63,57 @@ def load_qimage(path):
     return None if img.isNull() else img
 
 
+class AnimatedImage:
+    """0.17.0 : GIF anime (image collee) : toutes ses images et leur duree, lues une fois."""
+    MAX_FRAMES = 300
+    MAX_W = 1280                    # assez pour la video, sans remplir la memoire
+
+    def __init__(self, path):
+        from PySide6.QtGui import QImageReader
+        self.frames, self.delays = [], []
+        r = QImageReader(path)
+        r.setAutoTransform(True)
+        while len(self.frames) < self.MAX_FRAMES:
+            img = r.read()
+            if img.isNull():
+                break
+            if img.width() > self.MAX_W:
+                img = img.scaledToWidth(self.MAX_W, Qt.SmoothTransformation)
+            d = r.nextImageDelay()
+            self.frames.append(img.convertToFormat(QImage.Format_ARGB32_Premultiplied))
+            self.delays.append(d if d >= 20 else 100)        # comme les navigateurs : 0 ou 10 ms -> 0,1 s
+            if not r.canRead():
+                break
+        self.total = sum(self.delays) or 1
+
+    def animated(self):
+        return len(self.frames) > 1
+
+    def index(self, now=None):
+        """Numero de l'image a montrer maintenant (l'animation tourne en boucle)."""
+        if len(self.frames) < 2:
+            return 0
+        t = int((time.time() if now is None else now) * 1000) % self.total
+        for i, d in enumerate(self.delays):
+            if t < d:
+                return i
+            t -= d
+        return len(self.frames) - 1
+
+
+def is_animated_gif(data):
+    """Octets d'un GIF qui a plusieurs images ?"""
+    if not data or not bytes(data[:4]) == b"GIF8":
+        return False
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    from PySide6.QtGui import QImageReader
+    buf = QBuffer()
+    buf.setData(QByteArray(bytes(data)))
+    buf.open(QIODevice.ReadOnly)
+    r = QImageReader(buf, b"gif")
+    return r.imageCount() > 1 or (r.read() is not None and r.canRead())
+
+
 def image_patch(img, corner, size_pct, opacity, W, H, band, s, frame=True, pos=None):
     """Image (logo, carte QSL...) mise a l'echelle : size_pct = largeur en % de la video."""
     if img is None:

@@ -346,7 +346,12 @@ class Compositor(threading.Thread):
         self.extra_patches = []
         self.bubble_tip = None                 # 0.16.1 : bout de la pointe de la bulle (x, y)
         self.extra_key = None
+        self.extra_list = []                   # 0.17.0 : la place de l'image collee (GIF anime) y est marquee
+        self.colle_anim = None                 # (chemin, date du fichier, AnimatedImage)
+        self.colle_cache = {}
+        self.colle_key = None
         self.hit_boxes = {}
+        self.base_boxes = {}
         self.band_h = 0
         self.slide_full = None
         self.full_cache = {}           # image du diaporama deja mise a l'ecran (cle : fichier)
@@ -385,6 +390,8 @@ class Compositor(threading.Thread):
     def _overlay(self):
         now = time.time()
         if now - self.last_overlay < 0.1:
+            if self.colle_anim and self.colle_anim[2].animated() and getattr(self, "colle_args", None):
+                self._colle(*self.colle_args)              # 0.17.0 : GIF anime a sa vitesse a lui
             return
         self.last_overlay = now
         state = self.st.rig_state()
@@ -442,8 +449,9 @@ class Compositor(threading.Thread):
         wx = getattr(st, "weather", None)
         key = (self.slide_full is not None, band, top_res, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
                str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), wcfg.get("text_color"), str(logo), slide_file, str(slide),
-               str(colle), str(bulle))
+               str(bulle))
         if key == self.extra_key:
+            self._colle(colle, W, H, band, s)
             return
         self.extra_key = key
         out = []
@@ -470,25 +478,66 @@ class Compositor(threading.Thread):
             out.append(sp)
             if sp:
                 hits["slideshow"] = sp
-        if colle.get("enabled") and colle.get("path"):     # 0.14.0 : image collee (Ctrl+V)
-            cp = extras.image_patch(self._qimage(colle["path"]), colle.get("corner", "centre"),
-                                    int(colle.get("size", 30)), int(colle.get("opacity", 100)), W, H, band, s,
-                                    frame=False, pos=colle.get("pos"))
-            out.append(cp)
-            if cp:
-                hits["colle"] = cp
+        out.append("colle")                                # 0.14.0 : image collee (Ctrl+V), posee par _colle
         if bulle.get("enabled"):                           # 0.16.0 : bulle de texte
             bp, bbox, self.bubble_tip = extras.bubble_patch(bulle, W, H, band, s)
             out.append(bp)
         else:
             bbox, self.bubble_tip = None, None
         out.append(self.weather_p)            # la meteo par-dessus les images
-        self.extra_patches = [p for p in out if p is not None]
+        self.extra_list = out
         # zones (x, y, largeur, hauteur) pour les deplacer a la souris dans l'apercu
-        self.hit_boxes = {k: (p.x, p.y, p.src.shape[1], p.src.shape[0]) for k, p in hits.items()}
+        self.base_boxes = {k: (p.x, p.y, p.src.shape[1], p.src.shape[0]) for k, p in hits.items()}
         if bbox:                              # 0.16.1 : la bulle seule (sa pointe a sa propre poignee)
-            self.hit_boxes["bulle"] = bbox
+            self.base_boxes["bulle"] = bbox
         self.band_h = band
+        self.colle_key = None
+        self._colle(colle, W, H, band, s)
+
+    def _colle_image(self, path):
+        """Image collee : fixe (PNG...) ou GIF anime (0.17.0), relue si le fichier change."""
+        try:
+            mt = os.path.getmtime(path)
+        except (OSError, TypeError):
+            return None
+        if not path.lower().endswith(".gif"):
+            return self._qimage(path)
+        if not (self.colle_anim and self.colle_anim[:2] == (path, mt)):
+            self.colle_anim = (path, mt, extras.AnimatedImage(path))
+            self.colle_cache = {}
+        return self.colle_anim[2]
+
+    def _colle(self, colle, W, H, band, s):
+        """Pose l'image collee a sa place dans la liste (pour un GIF : l'image du moment)."""
+        self.colle_args = (colle, W, H, band, s)
+        img, idx = None, 0
+        if colle.get("enabled") and colle.get("path"):
+            img = self._colle_image(colle["path"])
+            if isinstance(img, extras.AnimatedImage):
+                idx = img.index()
+        key = (str(colle), band, extras.TOP_RESERVE[0], id(img), idx)
+        if key == self.colle_key:
+            return
+        self.colle_key = key
+        cp = None
+        if isinstance(img, extras.AnimatedImage):
+            ck = key[:4] + (idx,)
+            cp = self.colle_cache.get(ck)
+            if cp is None and img.frames:
+                cp = extras.image_patch(img.frames[idx], colle.get("corner", "centre"), int(colle.get("size", 30)),
+                                        int(colle.get("opacity", 100)), W, H, band, s, frame=False,
+                                        pos=colle.get("pos"))
+                if len(self.colle_cache) > 64:          # gros GIF : on ne garde pas tout en memoire
+                    self.colle_cache.clear()
+                self.colle_cache[ck] = cp
+        elif img is not None:
+            cp = extras.image_patch(img, colle.get("corner", "centre"), int(colle.get("size", 30)),
+                                    int(colle.get("opacity", 100)), W, H, band, s, frame=False, pos=colle.get("pos"))
+        self.extra_patches = [cp if p == "colle" else p for p in self.extra_list
+                              if p is not None and not (p == "colle" and cp is None)]
+        self.hit_boxes = dict(self.base_boxes)
+        if cp is not None:
+            self.hit_boxes["colle"] = (cp.x, cp.y, cp.src.shape[1], cp.src.shape[0])
 
     def _full_slide(self):
         """Image du diaporama en plein ecran (entiere, fond sombre), avec un fondu de 0,5 s."""
