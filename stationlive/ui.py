@@ -554,6 +554,28 @@ class PreviewLabel(QLabel):
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
         elif key in ("pip", "pip2"):
             c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
+        elif key in ("colle", "logo", "slideshow"):
+            # 0.17.0 : molette = agrandir / reduire d'environ 10 % par cran, autour du milieu de l'image
+            st = self.win.station
+            box = st.compositor.boxes().get(key) if st and st.compositor else None
+            old = int(c.get("size", 15))
+            new = max(3, min(90, int(round(old * (1.1 if step > 0 else 1 / 1.1)))))
+            if new == old:
+                new = max(3, min(90, old + step))
+            if box and box[2]:
+                nw = st.W * new / 100.0
+                nh = box[3] * nw / box[2]
+                max_h = (st.H - getattr(st.compositor, "band_h", 0)) * 0.8
+                if nh > max_h + 1:                       # image haute : elle ne peut pas grandir plus
+                    nh = max_h
+                    nw = nh * box[2] / box[3]
+                    new = max(3, min(new, int(nw * 100 / st.W)))
+                cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+                c["corner"] = "libre"
+                c["pos"] = [round(max(0, cx - nw / 2) / st.W, 4), round(max(0, cy - nh / 2) / st.H, 4)]
+            c["size"] = new
+            QToolTip.showText(self.mapToGlobal(ev.position().toPoint()),
+                              tr("Taille : %d %% de la largeur") % new, self)
         else:
             c["size"] = max(3, min(90, int(c.get("size", 15)) + step))
         save_config(self.win.cfg)
