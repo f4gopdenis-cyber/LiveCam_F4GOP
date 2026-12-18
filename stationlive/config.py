@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.15.2"
+VERSION = "0.16.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -89,6 +89,9 @@ DEFAULT_CONFIG = {
         "logo": {"enabled": False, "path": "", "corner": "haut-droite", "pos": None, "size": 16, "opacity": 100},
         # 0.14.0 : image collee (Ctrl+V) dans l'apercu, placee et agrandie a la souris
         "colle": {"enabled": False, "path": "", "corner": "centre", "pos": None, "size": 30, "opacity": 100},
+        # 0.16.0 : bulle de texte (style bande dessinee), placee et agrandie a la souris
+        "bulle": {"enabled": False, "text": "", "corner": "centre", "pos": None, "size": 30, "opacity": 100,
+                  "style": "bulle", "tail": "bas-gauche", "bg": "#FFFFFF", "fg": "#111111", "bold": True},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",

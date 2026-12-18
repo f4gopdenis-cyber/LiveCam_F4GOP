@@ -15,7 +15,8 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
 CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut à droite")),
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
-DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre"}
+DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
+                  "bulle": "centre"}
 
 
 def _font(px, bold=False):
@@ -85,6 +86,106 @@ def image_patch(img, corner, size_pct, opacity, W, H, band, s, frame=True, pos=N
     p.end()
     x, y = place(corner, out.width(), out.height(), W, H, band, s, pos)
     return Patch(int(x), int(y), out)
+
+
+# ------------------------------------------------------------------ 0.16.0 : bulle de texte
+BUBBLE_STYLES = [("bulle", tr("Bulle (bande dessinée)")), ("pensee", tr("Pensée (petits ronds)")),
+                 ("cadre", tr("Cadre sans pointe"))]
+BUBBLE_TAILS = [("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")),
+                ("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut à droite"))]
+
+
+def bubble_image(text, width, max_h, s=1.0, style="bulle", tail="bas-gauche", bg="#FFFFFF", fg="#111111",
+                 opacity=100, bold=True):
+    """Bulle de texte (style bande dessinee) de largeur width (pixels) : le texte va a la ligne tout seul,
+    la police suit la largeur de la bulle (on l'agrandit en tirant son coin)."""
+    from PySide6.QtGui import QFontMetricsF
+    text = (text or "").strip() or "..."
+    width = max(60, int(width))
+    bgc = QColor(bg) if QColor(bg).isValid() else QColor("#FFFFFF")
+    fgc = QColor(fg) if QColor(fg).isValid() else QColor("#111111")
+    has_tail = style != "cadre"
+    up = tail.startswith("haut")
+    right = tail.endswith("droite")
+    px = width * 0.075
+    flags = int(Qt.AlignCenter | Qt.TextWordWrap)
+    while True:                                 # police plus petite si le texte est trop long
+        f = _font(px, bold)
+        pad = px * (0.9 if style == "pensee" else 0.6)
+        tail_h = px * (1.9 if style == "pensee" else 1.3) if has_tail else 0
+        tw = width - 2 * pad - (px * 0.6 if style == "pensee" else 0)
+        br = QFontMetricsF(f).boundingRect(QRectF(0, 0, tw, 100000), flags, text)
+        body_h = br.height() + 2 * pad
+        if body_h + tail_h <= max_h or px <= 9:
+            break
+        px *= 0.9
+    lw = max(2.0, 3.0 * s)
+    sh = max(2, int(4 * s))                     # petite ombre
+    W, H = int(width + lw + sh + 2), int(body_h + tail_h + lw + sh + 2)
+    img = QImage(W, H, QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, opacity / 100.0)))
+    o = lw / 2 + 1
+    by = o + (tail_h if up else 0)
+    body = QRectF(o, by, width, body_h)
+    path = QPainterPath()
+    extra = []                                  # petits ronds de la pensee
+    if style == "pensee":
+        path.addEllipse(body)
+        r = px * 0.6
+        x0 = body.left() + width * (0.78 if right else 0.22)
+        for k, (dx, rr) in enumerate(((0.0, 1.0), (0.45, 0.65), (0.8, 0.4))):
+            cx = x0 + (dx * px * 1.4) * (1 if right else -1)
+            cy = (body.top() - r * 0.2 - k * tail_h * 0.33 - rr * r) if up else \
+                (body.bottom() + r * 0.2 + k * tail_h * 0.33 + rr * r)
+            extra.append((QPointF(cx, cy), r * rr))
+    else:
+        rad = min(body_h * 0.45, px * 1.1) if style == "bulle" else px * 0.35
+        path.addRoundedRect(body, rad, rad)
+        if has_tail:
+            base_x = body.left() + width * (0.72 if right else 0.28)
+            half = px * 0.55
+            tip_x = base_x + px * 1.1 * (1 if right else -1)
+            if up:
+                y_base, y_tip = body.top() + lw, o
+            else:
+                y_base, y_tip = body.bottom() - lw, body.bottom() + tail_h
+            tri = QPainterPath(QPointF(base_x - half, y_base))
+            tri.lineTo(QPointF(tip_x, y_tip))
+            tri.lineTo(QPointF(base_x + half, y_base))
+            tri.closeSubpath()
+            path = path.united(tri)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(0, 0, 0, 90))
+    p.drawPath(path.translated(sh, sh))
+    for c, r in extra:
+        p.drawEllipse(QPointF(c.x() + sh, c.y() + sh), r, r)
+    p.setPen(QPen(fgc, lw))
+    p.setBrush(bgc)
+    p.drawPath(path)
+    for c, r in extra:
+        p.drawEllipse(c, r, r)
+    p.setPen(fgc)
+    p.setFont(f)
+    off = px * 0.3 if style == "pensee" else 0
+    p.drawText(QRectF(body.left() + pad + off, body.top() + pad, tw, body_h - 2 * pad), flags, text)
+    p.end()
+    return img
+
+
+def bubble_patch(cfg, W, H, band, s):
+    """0.16.0 : bulle de texte posee sur la video (size = largeur en % de la video)."""
+    if not cfg.get("enabled") or not (cfg.get("text") or "").strip():
+        return None
+    width = W * max(5, min(90, int(cfg.get("size", 30)))) / 100.0
+    img = bubble_image(cfg.get("text", ""), width, int((H - band) * 0.85), s, cfg.get("style", "bulle"),
+                       cfg.get("tail", "bas-gauche"), cfg.get("bg", "#FFFFFF"), cfg.get("fg", "#111111"),
+                       int(cfg.get("opacity", 100)), bool(cfg.get("bold", True)))
+    x, y = place(cfg.get("corner", "centre"), img.width(), img.height(), W, H, band, s, cfg.get("pos"))
+    return Patch(int(x), int(y), img)
 
 
 # ------------------------------------------------------------------ icones meteo

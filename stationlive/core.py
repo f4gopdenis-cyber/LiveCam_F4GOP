@@ -429,6 +429,7 @@ class Compositor(threading.Thread):
         wcfg, icfg = cfg.get("weather", {}), cfg.get("images", {})
         logo, slide = icfg.get("logo", {}), icfg.get("slideshow", {})
         colle = icfg.get("colle") or {}
+        bulle = icfg.get("bulle") or {}
         slide_file = self.slides.current(slide.get("folder", ""), int(slide.get("interval", 10))) \
             if slide.get("enabled") and slide.get("folder") else None
         # aucune camera activee (scene camera, ou ecran indisponible) : le diaporama prend tout l'ecran
@@ -440,7 +441,7 @@ class Compositor(threading.Thread):
         wx = getattr(st, "weather", None)
         key = (self.slide_full is not None, band, top_res, wcfg.get("enabled"), wx.version if wx else 0, str(wcfg.get("show")), wcfg.get("corner"),
                str(wcfg.get("pos")), wcfg.get("scale"), wcfg.get("opacity"), wcfg.get("text_color"), str(logo), slide_file, str(slide),
-               str(colle))
+               str(colle), str(bulle))
         if key == self.extra_key:
             return
         self.extra_key = key
@@ -475,6 +476,11 @@ class Compositor(threading.Thread):
             out.append(cp)
             if cp:
                 hits["colle"] = cp
+        if bulle.get("enabled"):                           # 0.16.0 : bulle de texte
+            bp = extras.bubble_patch(bulle, W, H, band, s)
+            out.append(bp)
+            if bp:
+                hits["bulle"] = bp
         out.append(self.weather_p)            # la meteo par-dessus les images
         self.extra_patches = [p for p in out if p is not None]
         # zones (x, y, largeur, hauteur) pour les deplacer a la souris dans l'apercu
