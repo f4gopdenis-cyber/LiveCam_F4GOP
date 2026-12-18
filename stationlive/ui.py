@@ -111,13 +111,15 @@ def mono(size=10, bold=False):
 # =============================================================================
 # Apercu : meteo et images deplacables a la souris
 # =============================================================================
-def clipboard_image():
-    """0.14.0 : image du presse-papiers (copie d'image, capture d'ecran, ou fichier image copie), ou None."""
-    mime = QApplication.clipboard().mimeData()
+def clipboard_image(mime=None):
+    """0.14.0 : image du presse-papiers (copie d'image, capture d'ecran, ou fichier image copie), ou None.
+    0.17.0 : ou d'un fichier lache sur l'apercu (mime donne)."""
+    if mime is None:
+        mime = QApplication.clipboard().mimeData()
     if mime is None:
         return None
     if mime.hasImage():
-        img = QImage(QApplication.clipboard().image())
+        img = QImage(mime.imageData())
         if not img.isNull():
             return img
     if mime.hasUrls():
@@ -127,6 +129,61 @@ def clipboard_image():
                 img = QImage(path)
                 if not img.isNull():
                     return img
+    return None
+
+
+def _gif_links(mime):
+    """Adresses de GIF dans ce qui a ete copie : fichier, lien, ou image copiee dans un navigateur (HTML)."""
+    import re
+    links = [u.toString() for u in mime.urls()] if mime.hasUrls() else []
+    if mime.hasHtml():
+        links += re.findall(r"""<img[^>]+src=["']([^"']+)["']""", mime.html(), re.I)
+    if mime.hasText():
+        links += mime.text().split()
+    seen = []
+    for u in links:
+        u = u.strip().replace("&amp;", "&")
+        if u not in seen and u.lower().split("?")[0].split("#")[0].endswith(".gif"):
+            seen.append(u)
+    return seen
+
+
+def clipboard_gif(mime=None):
+    """0.17.0 : octets d'un GIF anime copie (fichier GIF, image d'une page web, ou donnees image/gif), ou None."""
+    from .extras import is_animated_gif
+    if mime is None:
+        mime = QApplication.clipboard().mimeData()
+    if mime is None:
+        return None
+    if "image/gif" in mime.formats():
+        data = bytes(mime.data("image/gif"))
+        if is_animated_gif(data):
+            return data
+    for u in _gif_links(mime):
+        data = None
+        try:
+            if u.lower().startswith(("http://", "https://")):
+                import urllib.request
+                from . import netssl
+                req = urllib.request.Request(u, headers={"User-Agent": "LiveCam"})
+                QApplication.setOverrideCursor(Qt.WaitCursor)
+                try:
+                    with netssl.urlopen(req, 8) as r:
+                        data = r.read(30 * 1024 * 1024 + 1)
+                finally:
+                    QApplication.restoreOverrideCursor()
+                if len(data) > 30 * 1024 * 1024:
+                    data = None
+            else:
+                from PySide6.QtCore import QUrl
+                path = QUrl(u).toLocalFile() if u.lower().startswith("file:") else u
+                if os.path.isfile(path):
+                    with open(path, "rb") as f:
+                        data = f.read(30 * 1024 * 1024 + 1)
+        except Exception:
+            data = None
+        if data and is_animated_gif(data):
+            return data
     return None
 
 
@@ -150,6 +207,7 @@ class PreviewLabel(QLabel):
         self.hover_cam = None
         self.resizing = None
         self.grip_key = None
+        self.setAcceptDrops(True)                 # 0.17.0 : glisser-deposer une image
         self.tip_drag = False                       # 0.16.1 : on tire la pointe de la bulle
         self.on_tip = False
 
@@ -501,12 +559,24 @@ class PreviewLabel(QLabel):
         save_config(self.win.cfg)
         ev.accept()
 
+    # 0.17.0 : lacher un fichier image (ou un GIF anime) sur l'apercu = le coller
+    def dragEnterEvent(self, ev):
+        m = ev.mimeData()
+        if m.hasImage() or m.hasUrls() or m.hasHtml():
+            ev.acceptProposedAction()
+
+    def dragMoveEvent(self, ev):
+        ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        if self.win.paste_image(ev.mimeData()):
+            ev.acceptProposedAction()
+
     def contextMenuEvent(self, ev):
         """0.14.0 : clic droit = coller une image / retirer l'image collee."""
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
         a_paste = m.addAction(tr("Coller une image (Ctrl+V)"))
-        a_paste.setEnabled(clipboard_image() is not None)
         a_del = None
         if self.win.cfg["images"].get("colle", {}).get("enabled"):
             a_del = m.addAction(tr("Retirer l'image collée"))
@@ -868,15 +938,23 @@ class MainWindow(QMainWindow):
             return self.cfg.setdefault("frame", {})
         return self.cfg["images"][key]
 
-    def paste_image(self):
-        """0.14.0 : colle l'image du presse-papiers au milieu de la video (remplace l'image collee d'avant)."""
-        img = clipboard_image()
-        if img is None:
+    def paste_image(self, mime=None):
+        """0.14.0 : colle l'image du presse-papiers au milieu de la video (remplace l'image collee d'avant).
+        0.17.0 : un GIF anime reste anime ; mime = fichier lache sur l'apercu."""
+        gif = clipboard_gif(mime)
+        img = None if gif else clipboard_image(mime)
+        if gif is None and img is None:
             self.journal.write(tr("Coller : le presse-papiers ne contient pas d'image"))
             return False
         folder = os.path.dirname(config_path())
-        path = os.path.join(folder, "image_collee_%d.png" % int(time.time() * 1000))
-        if not img.save(path, "PNG"):
+        path = os.path.join(folder, "image_collee_%d.%s" % (int(time.time() * 1000), "gif" if gif else "png"))
+        try:
+            if gif:
+                with open(path, "wb") as f:
+                    f.write(gif)
+            elif not img.save(path, "PNG"):
+                raise OSError
+        except OSError:
             self.journal.write(tr("Coller : impossible d'enregistrer l'image (%s)") % path)
             return False
         c = self.cfg["images"].setdefault("colle", {})
