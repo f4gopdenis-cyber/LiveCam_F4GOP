@@ -1449,7 +1449,7 @@ class SettingsDialog(QDialog):
                  "brand": QComboBox(), "model": QComboBox(), "port": QComboBox(), "baud": QComboBox(),
                  "rtscts": QCheckBox(tr("Contrôle de flux RTS/CTS")), "civ": QLineEdit(str(rig.get("civ") or "")),
                  "host": QLineEdit(rig.get("host") or ""), "tcp": QSpinBox(),
-                 "force": QCheckBox(tr("Passer par Hamlib (comme TxPix) au lieu de la méthode directe")),
+                 "force": QCheckBox(tr("Passer par Hamlib au lieu de la méthode directe")),
                  "method": QLabel(""),
                  "s9_raw": QSpinBox(), "max_raw": QSpinBox(), "form": f}
             d["enabled"].setChecked(rig["enabled"])
@@ -1535,7 +1535,7 @@ class SettingsDialog(QDialog):
             or self.rigctld_edit.text()))
         row.addWidget(pick)
         v.addLayout(row)
-        tip = QLabel(tr("Liste des postes : Hamlib %s (%d postes, comme TxPix). Méthode directe pour les postes "
+        tip = QLabel(tr("Liste des postes : Hamlib %s (%d postes). Méthode directe pour les postes "
                      "intégrés, sinon LiveCam lance rigctld tout seul.") % (rigs.HAMLIB_VERSION, len(rigs.HAMLIB)))
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)

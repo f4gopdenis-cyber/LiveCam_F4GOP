@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.15.2 — texte plus clair dans Réglages → Postes
+
+- La case devient « **Passer par Hamlib au lieu de la méthode directe** » : on a enlevé « (comme TxPix) », qui ne parlait pas à ceux qui n'utilisent pas TxPix.
+- Même chose pour la ligne « Liste des postes : Hamlib 4.7.2 (308 postes) ».
+
+*English: the Settings → Radios checkbox now reads "Use Hamlib instead of the direct method" (no more "like TxPix").*
+
 ## Version 0.15.1 — guide PDF mis à jour
 
 - Le **guide PDF** (bouton **Guide (PDF)**) devient « Guide d'installation et d'utilisation » et explique toutes les nouveautés depuis la 0.8 : 3 postes, webcams retrouvées par leur nom, bandeau défilant, réactions animées, contours et guirlande de Noël, zoom de la caméra à la souris, image réduite déplaçable, puissance et antenne dans le bandeau, coller une image (Ctrl+V), couleur de l'écriture de la météo.
