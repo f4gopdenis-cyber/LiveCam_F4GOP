@@ -150,6 +150,8 @@ class PreviewLabel(QLabel):
         self.hover_cam = None
         self.resizing = None
         self.grip_key = None
+        self.tip_drag = False                       # 0.16.1 : on tire la pointe de la bulle
+        self.on_tip = False
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -197,9 +199,37 @@ class PreviewLabel(QLabel):
                 return key
         return None
 
+    def tip_on_screen(self):
+        """0.16.1 : bout de la pointe de la bulle dans le widget (x, y), ou None."""
+        g = self._geom()
+        comp = self.win.station.compositor if self.win.station else None
+        t = getattr(comp, "bubble_tip", None) if comp else None
+        if not g or not t or "bulle" not in comp.boxes():
+            return None
+        ox, oy, k, st = g
+        return ox + t[0] * k, oy + t[1] * k
+
+    def tip_at(self, pt):
+        t = self.tip_on_screen()
+        return bool(t) and abs(pt.x() - t[0]) <= self.GRIP and abs(pt.y() - t[1]) <= self.GRIP
+
+    def move_tip(self, pt):
+        """0.16.1 : la pointe de la bulle suit la souris (gardee par rapport au coin de la bulle)."""
+        f = self.to_frame(pt)
+        st = self.win.station
+        box = st.compositor.boxes().get("bulle") if st else None
+        if not f or not box:
+            return
+        o = max(2.0, 3.0 * st.H / 1080.0) / 2 + 1       # le trait autour de la bulle
+        f = (max(0, min(st.W, f[0])), max(0, min(st.H, f[1])))
+        self.elem_cfg("bulle")["tip"] = [round((f[0] - box[0] - o) / st.W, 4), round((f[1] - box[1] - o) / st.H, 4)]
+        self.update()
+
     def paintEvent(self, ev):
         super().paintEvent(ev)
         key = (self.resizing[0] if self.resizing else None) or (self.drag[0] if self.drag else None) or self.hover
+        if self.tip_drag:
+            key = "bulle"
         if key not in self.RESIZABLE:
             return
         r = self.box_on_screen(key)
@@ -213,6 +243,11 @@ class PreviewLabel(QLabel):
         p.setPen(QPen(QColor(30, 30, 30), 1))
         p.setBrush(QColor(255, 159, 26))
         p.drawRect(QRectF(r[0] + r[2] - g / 2, r[1] + r[3] - g / 2, g, g))
+        t = self.tip_on_screen() if key == "bulle" else None
+        if t:                                         # 0.16.1 : poignee ronde au bout de la pointe
+            p.setPen(QPen(QColor(30, 30, 30), 1.5))
+            p.setBrush(QColor(255, 159, 26))
+            p.drawEllipse(QRectF(t[0] - g / 2 - 1, t[1] - g / 2 - 1, g + 2, g + 2))
         p.end()
 
     def camera_at(self, pt):
@@ -293,6 +328,10 @@ class PreviewLabel(QLabel):
             self.resizing = (grip, box, ev.position().x(), g[2])
             self.setCursor(Qt.SizeFDiagCursor)
             return
+        if ev.button() == Qt.LeftButton and self.tip_at(ev.position()):    # 0.16.1 : tirer la pointe
+            self.tip_drag = True
+            self.setCursor(Qt.CrossCursor)
+            return
         key = self.element_at(ev.position())
         if ev.button() == Qt.LeftButton and key:
             box = self.win.station.compositor.boxes()[key]
@@ -308,6 +347,9 @@ class PreviewLabel(QLabel):
                 self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, ev):
+        if self.tip_drag:
+            self.move_tip(ev.position())
+            return
         if self.resizing:
             key, box, x0, k = self.resizing
             st = self.win.station
@@ -343,6 +385,16 @@ class PreviewLabel(QLabel):
                     c["corner"] = "libre"
                 c["pos"] = [round((ex + f[0] - start[0]) / st.W, 4), round((ey + f[1] - start[1]) / st.H, 4)]
             return
+        on_tip = self.tip_at(ev.position())
+        if on_tip != self.on_tip:
+            self.on_tip = on_tip
+            self.hover = None
+        if on_tip:
+            self.setCursor(Qt.CrossCursor)
+            self.setToolTip(tr("Glisser pour diriger la pointe · double-clic pour la remettre d'origine"))
+            self.hover = "bulle"
+            self.update()
+            return
         grip = self.grip_at(ev.position())
         if grip != self.grip_key:
             self.grip_key = grip
@@ -366,14 +418,21 @@ class PreviewLabel(QLabel):
             if key == "colle":
                 tip += " · " + tr("clic droit pour la retirer")
             if key == "bulle":
-                tip = tr("Glisser pour déplacer · tirer le coin pour la taille · "
-                         "double-clic pour changer le texte · clic droit pour la retirer")
+                tip = tr("Glisser pour déplacer · tirer le coin pour la taille · tirer le rond pour diriger "
+                         "la pointe · double-clic pour changer le texte · clic droit pour la retirer")
             self.setToolTip(tip)
             self.update()
         if not key:
             self._hover_camera(ev.position())
 
     def mouseReleaseEvent(self, ev):
+        if self.tip_drag:
+            self.tip_drag = False
+            self.on_tip = False
+            self.hover = None
+            save_config(self.win.cfg)
+            self.mouseMoveEvent(ev)
+            return
         if self.resizing:
             self.resizing = None
             self.grip_key = None
@@ -393,6 +452,12 @@ class PreviewLabel(QLabel):
             save_config(self.win.cfg)
 
     def mouseDoubleClickEvent(self, ev):
+        if self.tip_at(ev.position()):                  # 0.16.1 : pointe remise d'origine
+            self.tip_drag = False
+            self.elem_cfg("bulle")["tip"] = None
+            save_config(self.win.cfg)
+            self.update()
+            return
         key = self.element_at(ev.position())
         if key == "bulle":                              # 0.16.0 : double-clic = changer le texte
             self.drag = None
@@ -463,6 +528,7 @@ class PreviewLabel(QLabel):
         self.hover = None
         self.hover_cam = None
         self.grip_key = None
+        self.on_tip = False
         self.update()
 
 
@@ -1265,6 +1331,7 @@ class BubbleDialog(QDialog):
         f.addRow(self.bold)
         lay.addLayout(f)
         tip = QLabel(tr("Sur l'aperçu : glissez la bulle pour la placer, tirez son coin pour l'agrandir, "
+                        "tirez le rond orange au bout de la pointe pour la diriger où vous voulez, "
                         "double-clic pour revenir ici, clic droit pour la retirer."))
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)
@@ -1276,7 +1343,7 @@ class BubbleDialog(QDialog):
         self.setMinimumWidth(440)
         self.text.textChanged.connect(self.apply)
         self.style.currentIndexChanged.connect(self.apply)
-        self.tail.currentIndexChanged.connect(self.apply)
+        self.tail.currentIndexChanged.connect(self._tail_chosen)
         self.opacity.valueChanged.connect(self.apply)
         self.bold.toggled.connect(self.apply)
         self.text.setFocus()
@@ -1293,6 +1360,10 @@ class BubbleDialog(QDialog):
         if col.isValid():
             self._swatch(btn, col.name())
             self.apply()
+
+    def _tail_chosen(self):
+        self.c["tip"] = None                        # 0.16.1 : pointe tiree a la souris -> remise d'origine
+        self.apply()
 
     def apply(self):
         """Ecrit les choix dans les reglages : la video les montre tout de suite."""

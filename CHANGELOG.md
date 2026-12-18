@@ -1,5 +1,15 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.16.1 — pointe de la bulle dirigée à la souris
+
+- La **pointe de la bulle** se dirige maintenant où l'on veut : en passant la souris sur la bulle, un **petit rond orange** apparaît au bout de la pointe ; on le **tire** vers la personne qui parle, dans n'importe quelle direction et à n'importe quelle distance. La pointe s'allonge et s'oriente toute seule.
+- Pour la forme « Pensée », les petits ronds suivent le même chemin (il y en a plus quand c'est loin).
+- La pointe suit la bulle quand on la déplace ou qu'on l'agrandit, et elle reste toujours dans l'image.
+- **Double-clic sur le rond** : la pointe revient à sa place d'origine. Choisir un côté dans la liste « Pointe » fait la même chose.
+- Le rond ne se voit que dans l'aperçu, pas dans le direct.
+
+*English: the speech bubble's tail can now be pointed anywhere by dragging the orange dot at its tip in the preview (double-click the dot to reset it).*
+
 ## Version 0.16.0 — bulle de texte sur la vidéo
 
 - Nouveau bouton **Bulle** (fenêtre principale, à côté de Diapo) : on écrit un texte, il s'affiche dans une **bulle de bande dessinée** sur la vidéo (aperçu et direct). Le **clic droit** sur l'aperçu propose aussi « Ajouter une bulle de texte… ».
