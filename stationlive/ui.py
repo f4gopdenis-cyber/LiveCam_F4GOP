@@ -22,7 +22,7 @@ from .core import Station, ZOOM_MAX, ZOOM_MIN, zoom_center, zoom_value
 from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
-from .extras import CORNERS, DEFAULT_CORNER, IMG_EXT
+from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EXT
 from . import cadres, emotes
 from . import weather as weather_mod
 from . import updater
@@ -136,8 +136,8 @@ class PreviewLabel(QLabel):
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
     dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
     0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
-    ORDER = ("weather", "colle", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
-    RESIZABLE = ("colle", "logo", "slideshow")      # taille = largeur en % de la video
+    ORDER = ("weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
+    RESIZABLE = ("bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
@@ -365,6 +365,9 @@ class PreviewLabel(QLabel):
                 tip += " · " + tr("tirer le coin pour la taille")
             if key == "colle":
                 tip += " · " + tr("clic droit pour la retirer")
+            if key == "bulle":
+                tip = tr("Glisser pour déplacer · tirer le coin pour la taille · "
+                         "double-clic pour changer le texte · clic droit pour la retirer")
             self.setToolTip(tip)
             self.update()
         if not key:
@@ -391,6 +394,10 @@ class PreviewLabel(QLabel):
 
     def mouseDoubleClickEvent(self, ev):
         key = self.element_at(ev.position())
+        if key == "bulle":                              # 0.16.0 : double-clic = changer le texte
+            self.drag = None
+            self.win.edit_bubble()
+            return
         if key:
             c = self.elem_cfg(key)
             if key not in ("pip", "pip2"):
@@ -438,11 +445,19 @@ class PreviewLabel(QLabel):
         a_del = None
         if self.win.cfg["images"].get("colle", {}).get("enabled"):
             a_del = m.addAction(tr("Retirer l'image collée"))
+        m.addSeparator()                                # 0.16.0 : bulle de texte
+        bulle_on = self.win.cfg["images"].get("bulle", {}).get("enabled")
+        a_bulle = m.addAction(tr("Changer le texte de la bulle...") if bulle_on else tr("Ajouter une bulle de texte..."))
+        a_bdel = m.addAction(tr("Retirer la bulle")) if bulle_on else None
         a = m.exec(ev.globalPos())
         if a is a_paste:
             self.win.paste_image()
         elif a is not None and a is a_del:
             self.win.remove_pasted_image()
+        elif a is a_bulle:
+            self.win.edit_bubble()
+        elif a is not None and a is a_bdel:
+            self.win.toggle_extra("bulle", False)
 
     def leaveEvent(self, ev):
         self.hover = None
@@ -525,11 +540,13 @@ class MainWindow(QMainWindow):
             v.addWidget(b)
             self.scene_buttons[key] = b
         extra_row = QHBoxLayout()
-        extra_row.setSpacing(3)                  # 0.11.0 : 6 boutons sur la ligne
+        extra_row.setSpacing(3)                  # 0.11.0 : 6 boutons sur la ligne (0.16.0 : 7)
         self.extra_buttons = {}
         for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
                                 ("logo", tr("Image"), tr("Afficher l'image fixe (logo, QSL...)")),
                                 ("slideshow", tr("Diapo"), tr("Faire défiler les images du dossier choisi")),
+                                ("bulle", tr("Bulle"), tr("Bulle de texte sur la vidéo (double-clic dessus pour "
+                                                          "changer le texte)")),
                                 ("ticker", tr("Bandeau"), tr("Bandeau de texte défilant")),
                                 ("frame", tr("Contour"), tr("Contour décoratif autour de l'image")),
                                 ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
@@ -805,6 +822,18 @@ class MainWindow(QMainWindow):
                               "(clic droit pour la retirer)"))
         return True
 
+    def edit_bubble(self):
+        """0.16.0 : ecrire / changer le texte de la bulle (la video montre le resultat pendant la saisie)."""
+        c = self.cfg["images"].setdefault("bulle", {})
+        dlg = BubbleDialog(c, self)
+        ok = dlg.exec() == QDialog.Accepted
+        save_config(self.cfg)
+        self.refresh_extra_buttons()
+        if ok:
+            self.journal.write(tr("Bulle de texte : glissez-la pour la placer, tirez son coin pour la taille "
+                                  "(double-clic pour changer le texte)"))
+        return bool(c.get("enabled"))
+
     def remove_pasted_image(self):
         c = self.cfg["images"].setdefault("colle", {})
         self._forget_pasted(c.get("path"))
@@ -830,6 +859,11 @@ class MainWindow(QMainWindow):
         if on and key == "slideshow" and not c.get("folder"):
             QMessageBox.information(self, APP_NAME, tr("Choisissez d'abord le dossier dans Réglages > Météo et images."))
             on = False
+        if on and key == "bulle":                       # 0.16.0 : pas encore de texte -> on le demande
+            if not (c.get("text") or "").strip():
+                on = self.edit_bubble()
+                self.refresh_extra_buttons()
+                return
         if on and key == "ticker":
             from .extras import ticker_messages
             if not ticker_messages(c):
@@ -1187,6 +1221,95 @@ class MainWindow(QMainWindow):
 # =============================================================================
 # Reglages
 # =============================================================================
+class BubbleDialog(QDialog):
+    """0.16.0 : texte et aspect de la bulle. Chaque changement se voit tout de suite sur la video ;
+    Annuler remet la bulle comme avant."""
+
+    def __init__(self, c, parent=None):
+        super().__init__(parent)
+        import copy
+        self.c, self.before = c, copy.deepcopy(c)
+        self.setWindowTitle(tr("Bulle de texte"))
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(tr("Texte de la bulle (Entrée pour aller à la ligne) :")))
+        self.text = QPlainTextEdit(c.get("text", ""))
+        self.text.setPlaceholderText(tr("Par ex. « Bonjour à tous, QRV sur 40 m ! »"))
+        self.text.setFixedHeight(90)
+        lay.addWidget(self.text)
+        f = QFormLayout()
+        self.style = QComboBox()
+        for k, lab in BUBBLE_STYLES:
+            self.style.addItem(lab, k)
+        self.style.setCurrentIndex(max(0, self.style.findData(c.get("style", "bulle"))))
+        f.addRow(tr("Forme"), self.style)
+        self.tail = QComboBox()
+        for k, lab in BUBBLE_TAILS:
+            self.tail.addItem(lab, k)
+        self.tail.setCurrentIndex(max(0, self.tail.findData(c.get("tail", "bas-gauche"))))
+        f.addRow(tr("Pointe"), self.tail)
+        self.bg = QPushButton()
+        self.fg = QPushButton()
+        self._swatch(self.bg, c.get("bg", "#FFFFFF"))
+        self._swatch(self.fg, c.get("fg", "#111111"))
+        self.bg.clicked.connect(lambda: self._pick(self.bg))
+        self.fg.clicked.connect(lambda: self._pick(self.fg))
+        f.addRow(tr("Couleur de la bulle"), self.bg)
+        f.addRow(tr("Couleur du texte et du tour"), self.fg)
+        self.opacity = QSpinBox()
+        self.opacity.setRange(20, 100)
+        self.opacity.setSuffix(" %")
+        self.opacity.setValue(int(c.get("opacity", 100)))
+        f.addRow(tr("Opacité"), self.opacity)
+        self.bold = QCheckBox(tr("Texte en gras"))
+        self.bold.setChecked(bool(c.get("bold", True)))
+        f.addRow(self.bold)
+        lay.addLayout(f)
+        tip = QLabel(tr("Sur l'aperçu : glissez la bulle pour la placer, tirez son coin pour l'agrandir, "
+                        "double-clic pour revenir ici, clic droit pour la retirer."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        lay.addWidget(tip)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.setMinimumWidth(440)
+        self.text.textChanged.connect(self.apply)
+        self.style.currentIndexChanged.connect(self.apply)
+        self.tail.currentIndexChanged.connect(self.apply)
+        self.opacity.valueChanged.connect(self.apply)
+        self.bold.toggled.connect(self.apply)
+        self.text.setFocus()
+        self.apply()
+
+    def _swatch(self, btn, col):
+        btn.setStyleSheet("QPushButton { background:%s; color:%s; border:1px solid #888; border-radius:4px;"
+                          " padding:3px 10px; }" % (col, best_text(col)))
+        btn.setText(col.upper())
+        btn.setProperty("color", col)
+
+    def _pick(self, btn):
+        col = QColorDialog.getColor(QColor(btn.property("color") or "#FFFFFF"), self, tr("Choisir une couleur"))
+        if col.isValid():
+            self._swatch(btn, col.name())
+            self.apply()
+
+    def apply(self):
+        """Ecrit les choix dans les reglages : la video les montre tout de suite."""
+        text = self.text.toPlainText()
+        self.c.update({"text": text, "style": self.style.currentData(), "tail": self.tail.currentData(),
+                       "bg": self.bg.property("color"), "fg": self.fg.property("color"),
+                       "opacity": self.opacity.value(), "bold": self.bold.isChecked(),
+                       "enabled": bool(text.strip())})
+        self.c.setdefault("corner", "centre")
+        self.c.setdefault("size", 30)
+
+    def reject(self):
+        self.c.clear()
+        self.c.update(self.before)
+        super().reject()
+
+
 class TwitchLoginDialog(QDialog):
     """0.7.0 : connexion au compte Twitch. L'OM tape son identifiant et son mot de passe sur la page
     officielle de Twitch (jamais dans LiveCam), avec le code affiché ici."""

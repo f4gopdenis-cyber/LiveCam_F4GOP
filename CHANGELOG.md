@@ -1,5 +1,15 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.16.0 — bulle de texte sur la vidéo
+
+- Nouveau bouton **Bulle** (fenêtre principale, à côté de Diapo) : on écrit un texte, il s'affiche dans une **bulle de bande dessinée** sur la vidéo (aperçu et direct). Le **clic droit** sur l'aperçu propose aussi « Ajouter une bulle de texte… ».
+- Le texte va à la ligne tout seul, et **Entrée** permet de choisir soi-même où couper.
+- On choisit la **forme** (bulle, pensée avec petits ronds, ou cadre sans pointe), le côté de la **pointe**, la **couleur de la bulle**, la **couleur du texte et du tour**, l'opacité et le gras. Tout se voit sur la vidéo pendant qu'on tape ; **Annuler** remet comme avant.
+- Sur l'aperçu, on **fait glisser** la bulle pour la placer et on **tire le petit carré orange** du coin pour l'agrandir (le texte grossit avec). **Double-clic** sur la bulle pour changer le texte, **clic droit** pour la retirer.
+- La bulle, son texte et sa place sont gardés au prochain démarrage.
+
+*English: new Bubble button: write a text and it appears in a comic speech bubble on the video; drag it to place it, pull its corner to resize it, double-click to edit it (shape, tail side, colours and opacity can be chosen).*
+
 ## Version 0.15.2 — texte plus clair dans Réglages → Postes
 
 - La case devient « **Passer par Hamlib au lieu de la méthode directe** » : on a enlevé « (comme TxPix) », qui ne parlait pas à ceux qui n'utilisent pas TxPix.
