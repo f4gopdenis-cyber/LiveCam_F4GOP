@@ -16,7 +16,7 @@ CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
-                  "bulle": "centre"}
+                  "bulle": "centre", "horloge": "bas-droite"}
 
 
 def _font(px, bold=False):
@@ -635,3 +635,126 @@ class Ticker:
         y = 0 if tc.get("position") == "haut" else max(0, H - band - self.h)
         src, inv = self.strip
         return _Slice(0, y, src[:, off:off + W], inv[:, off:off + W])
+
+
+# ------------------------------------------------------------------ 0.18.0 : horloge UTC
+def clock_lines(hc, now=None, place_name=""):
+    """Textes de l'horloge : [(heure, etiquette)...] ; 1re ligne = UTC, puis heure locale et date."""
+    now = time.time() if now is None else now
+    fmt = "%H:%M:%S" if hc.get("seconds") else "%H:%M"
+    u = time.gmtime(now)
+    lines = [(time.strftime(fmt, u), "UTC")]
+    if hc.get("local", True):
+        lab = (hc.get("local_label") or "").strip() or (place_name or "").strip() or tr("locale")
+        lines.append((time.strftime(fmt, time.localtime(now)), lab))
+    if hc.get("date"):
+        lines.append((time.strftime("%d/%m/%Y", u), ""))
+    return lines
+
+
+def _fixed_width(fm, txt):
+    """Largeur du texte quand chaque chiffre prend la meme place (l'heure ne bouge pas en changeant)."""
+    dw = max(fm.horizontalAdvance(str(d)) for d in range(10))
+    return sum(dw if c.isdigit() else fm.horizontalAdvance(c) for c in txt)
+
+
+def _fixed_draw(p, fm, x, base, txt):
+    dw = max(fm.horizontalAdvance(str(d)) for d in range(10))
+    for c in txt:
+        cw = dw if c.isdigit() else fm.horizontalAdvance(c)
+        p.drawText(QPointF(x + (cw - fm.horizontalAdvance(c)) / 2, base), c)
+        x += cw
+
+
+def clock_image(hc, width, now=None, place_name="", s=1.0):
+    """0.18.0 : horloge posee sur la video, large de width pixels (le texte suit la largeur).
+    Les chiffres gardent la meme place : l'horloge ne tremble pas quand l'heure change."""
+    from PySide6.QtGui import QFontMetricsF
+    lines = clock_lines(hc, now, place_name)
+    family = hc.get("font") or "Segoe UI"
+    bold = bool(hc.get("bold", True))
+
+    def font(px, b=bold):
+        f = QFont(family)
+        f.setPixelSize(max(6, int(round(px))))
+        f.setBold(b)
+        f.setStyleHint(QFont.SansSerif)
+        return f
+    # mise en page a 100 px, puis mise a l'echelle de la largeur voulue
+    ref = 100.0
+    rows = []                                    # (taille du chiffre, taille de l'etiquette)
+    for i, (txt, lab) in enumerate(lines):
+        if i == 0:
+            rows.append((ref, ref * 0.42))
+        elif lab:
+            rows.append((ref * 0.5, ref * 0.36))
+        else:
+            rows.append((ref * 0.4, 0))
+    def row_w(i, k):
+        txt, lab = lines[i]
+        big, small = rows[i]
+        w = _fixed_width(QFontMetricsF(font(big * k)), txt)
+        if lab:
+            w += QFontMetricsF(font(small * k)).horizontalAdvance(" " + lab)
+        return w
+    pad = ref * 0.22 if hc.get("box", True) else ref * 0.06
+    ref_w = max(row_w(i, 1.0) for i in range(len(lines))) + 2 * pad
+    k = max(0.05, width / ref_w)
+    pad *= k
+    widths = [row_w(i, k) for i in range(len(lines))]
+    heights = [QFontMetricsF(font(rows[i][0] * k)).height() * (0.92 if i == 0 else 0.98)
+               for i in range(len(lines))]
+    gap = ref * 0.02 * k
+    w = int(math.ceil(max(widths) + 2 * pad))
+    h = int(math.ceil(sum(heights) + gap * (len(lines) - 1) + 2 * pad * 0.6))
+    img = QImage(max(8, w), max(8, h), QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, int(hc.get("opacity", 100)) / 100.0)))
+    fg = QColor(hc.get("fg") or "#FFFFFF")
+    if hc.get("box", True):
+        bg = QColor(hc.get("bg") or "#101820")
+        bg.setAlpha(215)
+        p.setPen(QPen(QColor(fg.red(), fg.green(), fg.blue(), 70), max(1.0, 1.5 * s)))
+        p.setBrush(bg)
+        r = min(h, w) * 0.16
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), r, r)
+    dim = QColor(fg)
+    dim.setAlpha(190)
+    y = pad * 0.6
+    for i, (txt, lab) in enumerate(lines):
+        big, small = rows[i]
+        fb = font(big * k)
+        fm = QFontMetricsF(fb)
+        base = y + fm.ascent() * (0.96 if i == 0 else 1.0)
+        x = (w - widths[i]) / 2
+        shadow = not hc.get("box", True)
+        p.setFont(fb)
+        if shadow:                               # sans fond : ombre pour rester lisible sur l'image
+            p.setPen(QColor(0, 0, 0, 170))
+            _fixed_draw(p, fm, x + 2 * s, base + 2 * s, txt)
+        p.setPen(fg if i == 0 else dim)
+        _fixed_draw(p, fm, x, base, txt)
+        if lab:
+            fs = font(small * k)
+            lx = x + widths[i] - QFontMetricsF(fs).horizontalAdvance(" " + lab)
+            if shadow:
+                p.setFont(fs)
+                p.setPen(QColor(0, 0, 0, 170))
+                p.drawText(QPointF(lx + 2 * s, base + 2 * s), " " + lab)
+            p.setFont(fs)
+            p.setPen(dim)
+            p.drawText(QPointF(lx, base), " " + lab)
+        y += heights[i] + gap
+    p.end()
+    return img
+
+
+def clock_patch(hc, W, H, band, s, now=None, place_name=""):
+    """Patch de l'horloge placee dans son coin (ou la ou elle a ete posee a la souris)."""
+    width = max(40, int(W * max(4, min(60, int(hc.get("size", 14)))) / 100))
+    img = clock_image(hc, width, now, place_name, s)
+    x, y = place(hc.get("corner", "bas-droite"), img.width(), img.height(), W, H, band, s, hc.get("pos"))
+    return Patch(int(x), int(y), img)

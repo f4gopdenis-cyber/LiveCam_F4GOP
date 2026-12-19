@@ -193,8 +193,8 @@ class PreviewLabel(QLabel):
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
     dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
     0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
-    ORDER = ("weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
-    RESIZABLE = ("bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
+    ORDER = ("horloge", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
+    RESIZABLE = ("horloge", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
@@ -475,6 +475,9 @@ class PreviewLabel(QLabel):
                 tip += " · " + tr("tirer le coin pour la taille")
             if key == "colle":
                 tip += " · " + tr("clic droit pour la retirer")
+            if key == "horloge":
+                tip = tr("Glisser pour déplacer · molette ou coin pour la taille · double-clic pour régler "
+                         "l'horloge · clic droit pour la retirer")
             if key == "bulle":
                 tip = tr("Glisser pour déplacer · tirer le coin pour la taille · tirer le rond pour diriger "
                          "la pointe · double-clic pour changer le texte · clic droit pour la retirer")
@@ -521,6 +524,10 @@ class PreviewLabel(QLabel):
             self.drag = None
             self.win.edit_bubble()
             return
+        if key == "horloge":                            # 0.18.0 : double-clic = regler l'horloge
+            self.drag = None
+            self.win.edit_clock()
+            return
         if key:
             c = self.elem_cfg(key)
             if key not in ("pip", "pip2"):
@@ -554,7 +561,7 @@ class PreviewLabel(QLabel):
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
         elif key in ("pip", "pip2"):
             c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
-        elif key in ("colle", "logo", "slideshow"):
+        elif key in ("colle", "logo", "slideshow", "horloge"):
             # 0.17.0 : molette = agrandir / reduire d'environ 10 % par cran, autour du milieu de l'image
             st = self.win.station
             box = st.compositor.boxes().get(key) if st and st.compositor else None
@@ -606,6 +613,10 @@ class PreviewLabel(QLabel):
         bulle_on = self.win.cfg["images"].get("bulle", {}).get("enabled")
         a_bulle = m.addAction(tr("Changer le texte de la bulle...") if bulle_on else tr("Ajouter une bulle de texte..."))
         a_bdel = m.addAction(tr("Retirer la bulle")) if bulle_on else None
+        m.addSeparator()                                # 0.18.0 : horloge UTC
+        hl_on = self.win.cfg["images"].get("horloge", {}).get("enabled")
+        a_hl = m.addAction(tr("Régler l'horloge...") if hl_on else tr("Afficher l'horloge UTC"))
+        a_hdel = m.addAction(tr("Retirer l'horloge")) if hl_on else None
         a = m.exec(ev.globalPos())
         if a is a_paste:
             self.win.paste_image()
@@ -615,6 +626,13 @@ class PreviewLabel(QLabel):
             self.win.edit_bubble()
         elif a is not None and a is a_bdel:
             self.win.toggle_extra("bulle", False)
+        elif a is a_hl:
+            if hl_on:
+                self.win.edit_clock()
+            else:
+                self.win.toggle_extra("horloge", True)
+        elif a is not None and a is a_hdel:
+            self.win.toggle_extra("horloge", False)
 
     def leaveEvent(self, ev):
         self.hover = None
@@ -697,14 +715,16 @@ class MainWindow(QMainWindow):
             b.toggled.connect(lambda on, k=key: on and self.set_scene(k))
             v.addWidget(b)
             self.scene_buttons[key] = b
-        extra_row = QHBoxLayout()
-        extra_row.setSpacing(3)                  # 0.11.0 : 6 boutons sur la ligne (0.16.0 : 7)
+        extra_row = QGridLayout()                # 0.18.0 : 8 boutons -> 2 lignes de 4 (lisibles en entier)
+        extra_row.setSpacing(3)
         self.extra_buttons = {}
         for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
                                 ("logo", tr("Image"), tr("Afficher l'image fixe (logo, QSL...)")),
                                 ("slideshow", tr("Diapo"), tr("Faire défiler les images du dossier choisi")),
                                 ("bulle", tr("Bulle"), tr("Bulle de texte sur la vidéo (double-clic dessus pour "
                                                           "changer le texte)")),
+                                ("horloge", tr("UTC"), tr("Horloge UTC sur la vidéo (double-clic dessus pour "
+                                                            "la régler)")),
                                 ("ticker", tr("Bandeau"), tr("Bandeau de texte défilant")),
                                 ("frame", tr("Contour"), tr("Contour décoratif autour de l'image")),
                                 ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
@@ -714,7 +734,7 @@ class MainWindow(QMainWindow):
             b.setMinimumWidth(10)
             b.setStyleSheet("QPushButton { padding:3px 2px; }")
             b.clicked.connect(lambda on, k=key: self.toggle_extra(k, on))
-            extra_row.addWidget(b)
+            extra_row.addWidget(b, len(self.extra_buttons) // 4, len(self.extra_buttons) % 4)
             self.extra_buttons[key] = b
         v.addLayout(extra_row)
         # 0.10.0 : reactions animees : un clic fait monter l'emoticone sur l'image du direct
@@ -999,6 +1019,13 @@ class MainWindow(QMainWindow):
             self.journal.write(tr("Bulle de texte : glissez-la pour la placer, tirez son coin pour la taille "
                                   "(double-clic pour changer le texte)"))
         return bool(c.get("enabled"))
+
+    def edit_clock(self):
+        """0.18.0 : regler l'horloge (la video montre le resultat pendant les reglages)."""
+        c = self.cfg["images"].setdefault("horloge", {})
+        ClockDialog(c, self).exec()
+        save_config(self.cfg)
+        self.refresh_extra_buttons()
 
     def remove_pasted_image(self):
         c = self.cfg["images"].setdefault("colle", {})
@@ -1474,6 +1501,101 @@ class BubbleDialog(QDialog):
                        "enabled": bool(text.strip())})
         self.c.setdefault("corner", "centre")
         self.c.setdefault("size", 30)
+
+    def reject(self):
+        self.c.clear()
+        self.c.update(self.before)
+        super().reject()
+
+
+class ClockDialog(QDialog):
+    """0.18.0 : reglages de l'horloge UTC. Chaque changement se voit tout de suite sur la video ;
+    Annuler remet l'horloge comme avant."""
+
+    def __init__(self, c, parent=None):
+        super().__init__(parent)
+        import copy
+        from PySide6.QtWidgets import QFontComboBox
+        from .config import DEFAULT_CONFIG
+        self.c, self.before = c, copy.deepcopy(c)
+        d = dict(DEFAULT_CONFIG["images"]["horloge"], **c)
+        self.setWindowTitle(tr("Horloge UTC"))
+        lay = QVBoxLayout(self)
+        f = QFormLayout()
+        self.seconds = QCheckBox(tr("Afficher les secondes"))
+        self.seconds.setChecked(bool(d.get("seconds")))
+        f.addRow(self.seconds)
+        self.local = QCheckBox(tr("Heure locale en dessous"))
+        self.local.setChecked(bool(d.get("local", True)))
+        f.addRow(self.local)
+        self.label = QLineEdit(d.get("local_label", ""))
+        place = ((parent.cfg.get("weather") or {}).get("place", "") if parent is not None and
+                 hasattr(parent, "cfg") else "") or tr("locale")
+        self.label.setPlaceholderText(place)
+        self.label.setToolTip(tr("Nom écrit à côté de l'heure locale (vide = la ville de la météo)"))
+        f.addRow(tr("Nom de l'heure locale"), self.label)
+        self.date = QCheckBox(tr("Afficher la date (UTC)"))
+        self.date.setChecked(bool(d.get("date")))
+        f.addRow(self.date)
+        self.font = QFontComboBox()
+        self.font.setCurrentFont(QFont(d.get("font") or "Segoe UI"))
+        f.addRow(tr("Police"), self.font)
+        self.bold = QCheckBox(tr("Chiffres en gras"))
+        self.bold.setChecked(bool(d.get("bold", True)))
+        f.addRow(self.bold)
+        self.fg = QPushButton()
+        self.bg = QPushButton()
+        self._swatch(self.fg, d.get("fg") or "#FFFFFF")
+        self._swatch(self.bg, d.get("bg") or "#101820")
+        self.fg.clicked.connect(lambda: self._pick(self.fg))
+        self.bg.clicked.connect(lambda: self._pick(self.bg))
+        f.addRow(tr("Couleur des chiffres"), self.fg)
+        self.box = QCheckBox(tr("Fond derrière l'horloge"))
+        self.box.setChecked(bool(d.get("box", True)))
+        f.addRow(self.box)
+        f.addRow(tr("Couleur du fond"), self.bg)
+        self.opacity = QSpinBox()
+        self.opacity.setRange(20, 100)
+        self.opacity.setSuffix(" %")
+        self.opacity.setValue(int(d.get("opacity", 100)))
+        f.addRow(tr("Opacité"), self.opacity)
+        lay.addLayout(f)
+        tip = QLabel(tr("Sur l'aperçu : glissez l'horloge pour la placer, tirez son coin (ou la molette) pour "
+                        "l'agrandir, double-clic pour revenir ici, clic droit pour la retirer."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        lay.addWidget(tip)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.setMinimumWidth(400)
+        for w in (self.seconds, self.local, self.date, self.bold, self.box):
+            w.toggled.connect(self.apply)
+        self.label.textChanged.connect(self.apply)
+        self.font.currentFontChanged.connect(self.apply)
+        self.opacity.valueChanged.connect(self.apply)
+        self.apply()
+
+    _swatch = BubbleDialog._swatch
+
+    def _pick(self, btn):
+        col = QColorDialog.getColor(QColor(btn.property("color") or "#FFFFFF"), self, tr("Choisir une couleur"))
+        if col.isValid():
+            self._swatch(btn, col.name())
+            self.apply()
+
+    def apply(self):
+        """Ecrit les choix dans les reglages : la video les montre tout de suite."""
+        self.label.setEnabled(self.local.isChecked())
+        self.bg.setEnabled(self.box.isChecked())
+        self.c.update({"enabled": True, "seconds": self.seconds.isChecked(), "local": self.local.isChecked(),
+                       "local_label": self.label.text().strip(), "date": self.date.isChecked(),
+                       "font": self.font.currentFont().family(), "bold": self.bold.isChecked(),
+                       "fg": self.fg.property("color"), "bg": self.bg.property("color"),
+                       "box": self.box.isChecked(), "opacity": self.opacity.value()})
+        self.c.setdefault("corner", "bas-droite")
+        self.c.setdefault("size", 14)
 
     def reject(self):
         self.c.clear()

@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.18.0 — horloge UTC sur la vidéo
+
+- Nouveau bouton **UTC** (fenêtre principale) : une **horloge** s'affiche sur la vidéo (aperçu et direct), par exemple « 17:53 UTC », avec l'**heure locale en dessous** (« 18:53 Flers »). Pratique pour que les correspondants notent l'heure du QSO en direct.
+- **Double-clic sur l'horloge** (ou clic droit → « Régler l'horloge… ») : afficher les **secondes**, la **date** (UTC), l'heure locale ou non et le **nom écrit à côté** (vide = la ville de la météo), la **police**, la **couleur des chiffres**, le **fond** (ou pas de fond) et sa couleur, l'opacité. Tout se voit tout de suite ; **Annuler** remet comme avant.
+- Sur l'aperçu, on **fait glisser** l'horloge pour la placer et on **tire son coin** (ou la molette) pour l'agrandir. Les chiffres ne bougent pas quand l'heure change.
+- Les boutons Météo, Image, Diapo, Bulle, UTC, Bandeau, Contour et Pause sont maintenant sur **deux lignes**, pour que leurs noms restent lisibles en entier.
+
+*English: new UTC button: a clock on the video showing UTC time, with local time underneath; double-click it to show seconds or the date, rename the local time, and choose the font, colours and background; drag it to place it and pull its corner (or use the wheel) to resize it.*
+
 ## Version 0.17.0 — GIF animés collés, et taille à la molette
 
 - Un **GIF animé** collé reste **animé** sur la vidéo (dans le direct aussi), en boucle et à sa vraie vitesse. Trois façons de le mettre : copier le fichier GIF dans l'explorateur puis **Ctrl+V** ; dans le navigateur, clic droit sur le GIF → « Copier l'image » puis **Ctrl+V** (LiveCam va chercher le vrai GIF sur le site) ; ou **glisser le fichier** directement sur l'aperçu.

@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -93,6 +93,10 @@ DEFAULT_CONFIG = {
         "bulle": {"enabled": False, "text": "", "corner": "centre", "pos": None, "size": 30, "opacity": 100,
                   "style": "bulle", "tail": "bas-gauche", "bg": "#FFFFFF", "fg": "#111111", "bold": True,
                   "tip": None},     # 0.16.1 : pointe dirigee a la souris
+        # 0.18.0 : horloge UTC (et heure locale) posee sur la video, placee et agrandie a la souris
+        "horloge": {"enabled": False, "corner": "bas-droite", "pos": None, "size": 14, "opacity": 100,
+                    "fg": "#FFFFFF", "bg": "#101820", "box": True, "font": "Segoe UI", "bold": True,
+                    "seconds": False, "local": True, "local_label": "", "date": False},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",
