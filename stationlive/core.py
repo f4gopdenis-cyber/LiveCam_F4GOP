@@ -350,6 +350,8 @@ class Compositor(threading.Thread):
         self.colle_anim = None                 # (chemin, date du fichier, AnimatedImage)
         self.colle_cache = {}
         self.colle_key = None
+        self.horloge_p = None                  # 0.18.0 : horloge UTC
+        self.horloge_key = None
         self.hit_boxes = {}
         self.base_boxes = {}
         self.band_h = 0
@@ -406,6 +408,27 @@ class Compositor(threading.Thread):
             self.last_key = key
             self.patches = self.renderer.render(state, blink)
         self._extras()
+        self._horloge(now)
+
+    def _horloge(self, now):
+        """0.18.0 : horloge UTC (et heure locale), redessinee seulement quand l'heure affichee change."""
+        st = self.st
+        hc = (st.cfg.get("images") or {}).get("horloge") or {}
+        if not hc.get("enabled"):
+            self.horloge_p = None
+            return
+        try:
+            place_name = (st.cfg.get("weather") or {}).get("place", "")
+            lines = extras.clock_lines(hc, now, place_name)
+            key = (str(hc), str(lines), self.band_h, extras.TOP_RESERVE[0], st.W, st.H)
+            if key != self.horloge_key:
+                self.horloge_key = key
+                self.horloge_p = extras.clock_patch(hc, st.W, st.H, self.band_h, st.H / 1080.0, now, place_name)
+        except Exception as e:
+            self.horloge_p = None
+            if not getattr(self, "_horloge_err", False):
+                self._horloge_err = True
+                st.journal.write(tr("Horloge : erreur %s") % e)
 
     def _qimage(self, path):
         """Image chargee une seule fois (rechargee si le fichier change)."""
@@ -612,6 +635,8 @@ class Compositor(threading.Thread):
             self._cadre(out, band)
             if getattr(self, "weather_p", None):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
+            if self.horloge_p is not None:
+                self.horloge_p.blend(out)          # 0.18.0 : l'horloge aussi
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
             self._reactions(out, band)
             for p in self.patches:
@@ -702,6 +727,8 @@ class Compositor(threading.Thread):
         self._cadre(out, band)
         for p in self.extra_patches:
             p.blend(out)
+        if self.horloge_p is not None:               # 0.18.0 : horloge UTC
+            self.horloge_p.blend(out)
         self._ticker(out, band)
         self._reactions(out, band)
         for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
@@ -765,6 +792,9 @@ class Compositor(threading.Thread):
         """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""
         b = dict(self.hit_boxes)
         b.update(getattr(self, "pip_boxes", None) or {})
+        hp = self.horloge_p
+        if hp is not None:
+            b["horloge"] = (hp.x, hp.y, hp.src.shape[1], hp.src.shape[0])
         return b
 
     def camera_at(self, x, y):
