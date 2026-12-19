@@ -16,7 +16,7 @@ CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
-                  "bulle": "centre"}
+                  "bulle": "centre", "voyant": "haut-droite"}
 
 
 def _font(px, bold=False):
@@ -635,3 +635,83 @@ class Ticker:
         y = 0 if tc.get("position") == "haut" else max(0, H - band - self.h)
         src, inv = self.strip
         return _Slice(0, y, src[:, off:off + W], inv[:, off:off + W])
+
+
+# ------------------------------------------------------------------ 0.18.0 : voyant TX
+TX_BLINKS = [("clignote", tr("Clignote")), ("pulse", tr("Pulsation douce")), ("fixe", tr("Allumé fixe"))]
+
+
+def tx_level(mode, tx, now):
+    """Eclat du voyant : 0 = eteint (reception), 1 = allume a fond."""
+    if not tx:
+        return 0.0
+    if mode == "fixe":
+        return 1.0
+    if mode == "pulse":
+        return round(0.55 + 0.45 * math.cos(now * 2 * math.pi * 0.9), 1)    # 0.9 pulsation / s
+    return 1.0 if int(now * 1.6) % 2 == 0 else 0.0                           # comme le badge ON AIR
+
+
+def tx_light_image(d, level, text=True, opacity=100):
+    """Voyant rond rouge (lampe de tableau de bord) de diametre d ; level 0 = eteint, 1 = allume.
+    Le halo deborde autour : l'image fait 1,4 x d."""
+    from PySide6.QtGui import QFontMetricsF
+    m = int(d * 0.2)
+    size = int(d) + 2 * m
+    img = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, opacity / 100.0)))
+    c = QPointF(size / 2, size / 2)
+    r = d / 2
+    p.setPen(Qt.NoPen)
+    if level > 0:                                       # halo rouge autour quand il est allume
+        g = QRadialGradient(c, size / 2)
+        g.setColorAt(0.0, QColor(255, 40, 30, int(200 * level)))
+        g.setColorAt(r / (size / 2), QColor(255, 40, 30, int(110 * level)))
+        g.setColorAt(1.0, QColor(255, 40, 30, 0))
+        p.setBrush(g)
+        p.drawEllipse(c, size / 2, size / 2)
+    # bague metallique
+    g = QRadialGradient(QPointF(c.x() - r * 0.3, c.y() - r * 0.3), r * 1.3)
+    g.setColorAt(0.0, QColor(150, 155, 162))
+    g.setColorAt(0.6, QColor(70, 74, 80))
+    g.setColorAt(1.0, QColor(28, 30, 34))
+    p.setBrush(g)
+    p.drawEllipse(c, r, r)
+    # verre rouge
+    rl = r * 0.8
+    k = level
+
+    def mix(a, b):
+        return QColor(*[int(x + (y - x) * k) for x, y in zip(a, b)])
+    g = QRadialGradient(QPointF(c.x() - rl * 0.25, c.y() - rl * 0.25), rl * 1.25)
+    g.setColorAt(0.0, mix((120, 40, 38), (255, 190, 170)))
+    g.setColorAt(0.35, mix((95, 18, 18), (255, 45, 35)))
+    g.setColorAt(1.0, mix((40, 6, 8), (150, 0, 0)))
+    p.setBrush(g)
+    p.drawEllipse(c, rl, rl)
+    # reflet en haut
+    p.setBrush(QColor(255, 255, 255, int(70 + 60 * k)))
+    p.drawEllipse(QRectF(c.x() - rl * 0.5, c.y() - rl * 0.88, rl * 1.0, rl * 0.42))
+    if text:
+        f = _font(rl * 0.8, True)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, rl * 0.04)
+        p.setFont(f)
+        rect = QRectF(c.x() - rl, c.y() - rl, 2 * rl, 2 * rl)
+        p.setPen(QColor(0, 0, 0, int(90 + 40 * k)))
+        p.drawText(rect.translated(0, rl * 0.05), Qt.AlignCenter, "TX")
+        p.setPen(mix((150, 75, 75), (255, 255, 255)))
+        p.drawText(rect, Qt.AlignCenter, "TX")
+    p.end()
+    return img
+
+
+def tx_light_patch(vc, level, W, H, band, s):
+    """Patch du voyant TX place dans son coin (ou la ou il a ete pose a la souris)."""
+    pw = max(16, int(W * max(2, min(40, int(vc.get("size", 8)))) / 100))
+    img = tx_light_image(pw / 1.4, level, vc.get("text", True), int(vc.get("opacity", 100)))
+    x, y = place(vc.get("corner", "haut-droite"), img.width(), img.height(), W, H, band, s, vc.get("pos"))
+    return Patch(int(x), int(y), img)

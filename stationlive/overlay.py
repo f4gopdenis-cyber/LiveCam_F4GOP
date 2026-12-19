@@ -66,13 +66,13 @@ class OverlayRenderer:
     def band_height(self, nb_rigs):
         return int((90 + 75 * max(0, nb_rigs - 1)) * self.s)
 
-    def render(self, state, blink=True):
+    def render(self, state, blink=True, onair=True):
         patches = []
         rigs = state["rigs"]
         if rigs or state.get("callsign"):
             patches.append(self._band(state))
         tx = [r for r in rigs if r["connected"] and r["tx"]]
-        if tx:
+        if tx and onair:                     # 0.18.0 : le voyant TX peut remplacer le badge
             patches.append(self._onair(tx[0]["label"] if len(rigs) > 1 else "", blink))
         return patches
 

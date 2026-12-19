@@ -350,6 +350,9 @@ class Compositor(threading.Thread):
         self.colle_anim = None                 # (chemin, date du fichier, AnimatedImage)
         self.colle_cache = {}
         self.colle_key = None
+        self.voyant_p = None                   # 0.18.0 : voyant TX
+        self.voyant_key = None
+        self.voyant_cache = {}
         self.hit_boxes = {}
         self.base_boxes = {}
         self.band_h = 0
@@ -400,12 +403,39 @@ class Compositor(threading.Thread):
             a = state["active"] if state["active"] is not None else 0
             state = dict(state, rigs=[state["rigs"][a]], active=0)
         blink = int(now * 1.6) % 2 == 0
+        vc = (self.st.cfg.get("images") or {}).get("voyant") or {}
+        onair = not (vc.get("enabled") and not vc.get("onair", True))
         key = (str([(r["connected"], r["freq"], r["mode"], r["tx"], round(r["segments"]))
-                    for r in state["rigs"]]), state["active"], blink, state["callsign"], state["locator"])
+                    for r in state["rigs"]]), state["active"], blink, state["callsign"], state["locator"], onair)
         if key != self.last_key:
             self.last_key = key
-            self.patches = self.renderer.render(state, blink)
+            self.patches = self.renderer.render(state, blink, onair)
         self._extras()
+        self._voyant(vc, any(r["connected"] and r["tx"] for r in state["rigs"]), now)
+
+    def _voyant(self, vc, tx, now):
+        """0.18.0 : voyant TX rouge allume (clignotant) pendant l'emission, eteint en reception."""
+        self.voyant_p = None
+        if not vc.get("enabled"):
+            return
+        try:
+            if not tx and not vc.get("show_rx", True):
+                return
+            st = self.st
+            level = extras.tx_level(vc.get("blink", "clignote"), tx, now)
+            key = (str(vc), self.band_h, extras.TOP_RESERVE[0], st.W, st.H)
+            if key != self.voyant_key:
+                self.voyant_key = key
+                self.voyant_cache = {}
+            p = self.voyant_cache.get(level)
+            if p is None:
+                p = self.voyant_cache[level] = extras.tx_light_patch(vc, level, st.W, st.H, self.band_h,
+                                                                     st.H / 1080.0)
+            self.voyant_p = p
+        except Exception as e:
+            if not getattr(self, "_voyant_err", False):
+                self._voyant_err = True
+                self.st.journal.write(tr("Voyant TX : erreur %s") % e)
 
     def _qimage(self, path):
         """Image chargee une seule fois (rechargee si le fichier change)."""
@@ -612,6 +642,8 @@ class Compositor(threading.Thread):
             self._cadre(out, band)
             if getattr(self, "weather_p", None):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
+            if self.voyant_p is not None:
+                self.voyant_p.blend(out)           # 0.18.0 : le voyant TX aussi
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
             self._reactions(out, band)
             for p in self.patches:
@@ -702,6 +734,8 @@ class Compositor(threading.Thread):
         self._cadre(out, band)
         for p in self.extra_patches:
             p.blend(out)
+        if self.voyant_p is not None:                # 0.18.0 : voyant TX par-dessus les images
+            self.voyant_p.blend(out)
         self._ticker(out, band)
         self._reactions(out, band)
         for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
@@ -765,6 +799,9 @@ class Compositor(threading.Thread):
         """Zones deplacables a la souris (x, y, largeur, hauteur) : meteo, images, camera incrustee."""
         b = dict(self.hit_boxes)
         b.update(getattr(self, "pip_boxes", None) or {})
+        vp = self.voyant_p
+        if vp is not None:
+            b["voyant"] = (vp.x, vp.y, vp.src.shape[1], vp.src.shape[0])
         return b
 
     def camera_at(self, x, y):
