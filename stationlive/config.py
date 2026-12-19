@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -93,6 +93,9 @@ DEFAULT_CONFIG = {
         "bulle": {"enabled": False, "text": "", "corner": "centre", "pos": None, "size": 30, "opacity": 100,
                   "style": "bulle", "tail": "bas-gauche", "bg": "#FFFFFF", "fg": "#111111", "bold": True,
                   "tip": None},     # 0.16.1 : pointe dirigee a la souris
+        # 0.18.0 : voyant TX rouge, allume pendant l'emission (place et agrandi a la souris)
+        "voyant": {"enabled": False, "corner": "haut-droite", "pos": None, "size": 8, "opacity": 100,
+                   "blink": "clignote", "text": True, "show_rx": True, "onair": True},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",

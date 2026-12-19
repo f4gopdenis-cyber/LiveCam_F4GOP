@@ -22,7 +22,7 @@ from .core import Station, ZOOM_MAX, ZOOM_MIN, zoom_center, zoom_value
 from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
-from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EXT
+from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EXT, TX_BLINKS
 from . import cadres, emotes
 from . import weather as weather_mod
 from . import updater
@@ -193,8 +193,8 @@ class PreviewLabel(QLabel):
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
     dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
     0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
-    ORDER = ("weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")      # du dessus vers le dessous
-    RESIZABLE = ("bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
+    ORDER = ("voyant", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
+    RESIZABLE = ("voyant", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
@@ -606,6 +606,9 @@ class PreviewLabel(QLabel):
         bulle_on = self.win.cfg["images"].get("bulle", {}).get("enabled")
         a_bulle = m.addAction(tr("Changer le texte de la bulle...") if bulle_on else tr("Ajouter une bulle de texte..."))
         a_bdel = m.addAction(tr("Retirer la bulle")) if bulle_on else None
+        m.addSeparator()                                # 0.18.0 : voyant TX
+        vt_on = self.win.cfg["images"].get("voyant", {}).get("enabled")
+        a_vt = m.addAction(tr("Retirer le voyant TX") if vt_on else tr("Afficher le voyant TX"))
         a = m.exec(ev.globalPos())
         if a is a_paste:
             self.win.paste_image()
@@ -615,6 +618,9 @@ class PreviewLabel(QLabel):
             self.win.edit_bubble()
         elif a is not None and a is a_bdel:
             self.win.toggle_extra("bulle", False)
+        elif a is a_vt:
+            self.win.cfg["images"]["voyant"]["enabled"] = not vt_on
+            save_config(self.win.cfg)
 
     def leaveEvent(self, ev):
         self.hover = None
@@ -1690,6 +1696,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(self.tab_ticker(), tr("Bandeau défilant"))
         tabs.addTab(self.tab_emotes(), tr("Réactions"))
         tabs.addTab(self.tab_frame(), tr("Contour"))
+        tabs.addTab(self.tab_voyant(), tr("Voyant TX"))
         tabs.addTab(self.tab_appearance(), tr("Apparence"))
         info = QLabel(tr("Fichier de réglages : ") + config_path())
         info.setProperty("role", "hint")
@@ -2494,6 +2501,57 @@ class SettingsDialog(QDialog):
         v.addStretch(1)
         return w
 
+    def tab_voyant(self):
+        """0.18.0 : voyant TX rouge sur la video, allume pendant l'emission."""
+        from .config import DEFAULT_CONFIG
+        vc = dict(DEFAULT_CONFIG["images"]["voyant"], **(self.cfg["images"].get("voyant") or {}))
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.vt_enabled = QCheckBox(tr("Afficher un voyant TX rouge sur la vidéo"))
+        self.vt_enabled.setChecked(bool(vc.get("enabled")))
+        v.addWidget(self.vt_enabled)
+        g = QGroupBox(tr("Voyant TX"))
+        f = QFormLayout(g)
+        self.vt_blink = QComboBox()
+        for k, lab in TX_BLINKS:
+            self.vt_blink.addItem(lab, k)
+        self.vt_blink.setCurrentIndex(max(0, self.vt_blink.findData(vc.get("blink", "clignote"))))
+        f.addRow(tr("Pendant l'émission"), self.vt_blink)
+        self.vt_corner = QComboBox()
+        for k, lab in CORNERS:
+            self.vt_corner.addItem(lab, k)
+        self.vt_corner.setCurrentIndex(max(0, self.vt_corner.findData(vc.get("corner", "haut-droite"))))
+        f.addRow(tr("Emplacement"), self.vt_corner)
+        self.vt_size = QSpinBox()
+        self.vt_size.setRange(2, 40)
+        self.vt_size.setSuffix(tr(" % de la largeur"))
+        self.vt_size.setValue(int(vc.get("size", 8)))
+        f.addRow(tr("Taille"), self.vt_size)
+        self.vt_opacity = QSpinBox()
+        self.vt_opacity.setRange(10, 100)
+        self.vt_opacity.setSingleStep(10)
+        self.vt_opacity.setSuffix(" %")
+        self.vt_opacity.setValue(int(vc.get("opacity", 100)))
+        f.addRow(tr("Opacité"), self.vt_opacity)
+        self.vt_text = QCheckBox(tr("Écrire « TX » dans le voyant"))
+        self.vt_text.setChecked(bool(vc.get("text", True)))
+        f.addRow("", self.vt_text)
+        self.vt_rx = QCheckBox(tr("Montrer le voyant éteint en réception"))
+        self.vt_rx.setChecked(bool(vc.get("show_rx", True)))
+        f.addRow("", self.vt_rx)
+        self.vt_onair = QCheckBox(tr("Garder aussi le badge ON AIR en haut à droite"))
+        self.vt_onair.setChecked(bool(vc.get("onair", True)))
+        f.addRow("", self.vt_onair)
+        v.addWidget(g)
+        tip = QLabel(tr("Le voyant s'allume quand un poste passe en émission (lu par le câble CAT ou Hamlib, "
+                        "comme le badge ON AIR). Sur l'aperçu : glissez-le pour le placer, tirez son coin "
+                        "pour l'agrandir ; clic droit sur l'aperçu pour l'afficher ou le retirer."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        v.addWidget(tip)
+        v.addStretch(1)
+        return w
+
     def _frame_values(self):
         return {"style": self.fr_style.currentData(), "color": self.fr_color.property("color"),
                 "bg": self.fr_bg.property("color"), "size": self.fr_size.value(),
@@ -2811,6 +2869,14 @@ class SettingsDialog(QDialog):
         cfg.setdefault("emotes", {}).update({"side": self.em_side.currentData(), "size": self.em_size.value(),
                                              "count": self.em_count.value()})
         cfg.setdefault("frame", {}).update(self._frame_values(), enabled=self.fr_enabled.isChecked())
+        vc = cfg["images"].setdefault("voyant", {})
+        corner = self.vt_corner.currentData()
+        if corner != vc.get("corner"):
+            vc["pos"] = None
+        vc.update({"enabled": self.vt_enabled.isChecked(), "blink": self.vt_blink.currentData(),
+                   "corner": corner, "size": self.vt_size.value(), "opacity": self.vt_opacity.value(),
+                   "text": self.vt_text.isChecked(), "show_rx": self.vt_rx.isChecked(),
+                   "onair": self.vt_onair.isChecked()})
         super().accept()
 
 

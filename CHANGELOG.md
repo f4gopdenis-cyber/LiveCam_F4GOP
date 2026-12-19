@@ -1,5 +1,15 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.18.0 — voyant TX rouge sur la vidéo
+
+- Nouveau **voyant TX** : une lampe ronde rouge, comme sur un tableau de bord, posée sur la vidéo (aperçu et direct). Elle **s'allume et clignote quand le poste émet** (état lu par le câble CAT ou Hamlib, comme le badge ON AIR), et reste **éteinte** (rouge sombre) en réception.
+- À activer dans **Réglages → Voyant TX**, ou par **clic droit sur l'aperçu** → « Afficher le voyant TX ».
+- Au choix : **clignote**, **pulsation douce** ou **allumé fixe** pendant l'émission ; « TX » écrit dedans ou non ; voyant éteint visible ou caché en réception ; emplacement, taille et opacité.
+- On peut **garder ou retirer le badge ON AIR** en haut à droite (le voyant peut le remplacer).
+- Sur l'aperçu, on **fait glisser** le voyant pour le placer et on **tire son coin** (ou la molette) pour l'agrandir.
+
+*English: new TX light: a red round lamp on the video that lights up and blinks while the radio transmits (dark during receive); blink, soft pulse or steady, with or without "TX" written on it, drag it to place it and pull its corner to resize it, and optionally hide the ON AIR badge. Settings → TX light, or right-click the preview.*
+
 ## Version 0.17.0 — GIF animés collés, et taille à la molette
 
 - Un **GIF animé** collé reste **animé** sur la vidéo (dans le direct aussi), en boucle et à sa vraie vitesse. Trois façons de le mettre : copier le fichier GIF dans l'explorateur puis **Ctrl+V** ; dans le navigateur, clic droit sur le GIF → « Copier l'image » puis **Ctrl+V** (LiveCam va chercher le vrai GIF sur le site) ; ou **glisser le fichier** directement sur l'aperçu.

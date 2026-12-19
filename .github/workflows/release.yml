@@ -43,6 +43,8 @@ jobs:
         run: python tests/test_image_collee.py | tee colle.log && grep -q "IMAGE COLLEE OK" colle.log
       - name: Bulle de texte sur la vidéo
         run: python tests/test_bulle.py | tee bulle.log && grep -q "BULLE OK" bulle.log
+      - name: Voyant TX rouge sur la vidéo
+        run: python tests/test_voyant_tx.py | tee voyant.log && grep -q "VOYANT TX OK" voyant.log
       - name: Couleur de l'écriture de la météo
         run: python tests/test_couleur_meteo.py | tee meteo.log && grep -q "COULEUR METEO OK" meteo.log
       - name: Webcams retrouvées par leur nom (renumérotation de Windows)
