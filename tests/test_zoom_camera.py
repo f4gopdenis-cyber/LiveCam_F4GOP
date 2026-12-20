@@ -137,6 +137,7 @@ def main():
     assert cfg["cameras"][1]["zoom"]["z"] > 1 and cfg["pip"]["size"] == size + 2
 
     win.station.stop()
+    win._quit_sans_question = True   # 0.18.1 : pas de « Quitter LiveCam ? » dans les tests
     win.close()
     print("ZOOM OK")
     sys.stdout.flush()

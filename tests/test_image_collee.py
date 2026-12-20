@@ -201,6 +201,7 @@ def main():
     win.remove_pasted_image()
 
     win.station.stop()
+    win._quit_sans_question = True   # 0.18.1 : pas de « Quitter LiveCam ? » dans les tests
     win.close()
     print("IMAGE COLLEE OK")
     sys.stdout.flush()

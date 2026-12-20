@@ -39,7 +39,6 @@
  "Aperçu - bandeau du direct": "Preview - stream banner",
  "Aperçu - fenêtre du programme": "Preview - program window",
  "Apparence": "Appearance",
- "Arrêter le direct ?": "Stop the stream?",
  "Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\nindiquez la zone de l'écran où se trouve sa fenetre.": "Tip: to show only the WSJT-X or SDR software waterfall,\nenter the screen area where its window is.",
  "Attention : '%s' ne s'est pas arrêté à temps": "Warning: '%s' did not stop in time",
  "Au centre": "Centre",
@@ -483,5 +482,6 @@
  "Régler l'horloge...": "Clock settings...",
  "Sur l'aperçu : glissez l'horloge pour la placer, tirez son coin (ou la molette) pour l'agrandir, double-clic pour revenir ici, clic droit pour la retirer.": "On the preview: drag the clock to place it, pull its corner (or use the wheel) to resize it, double-click to come back here, right-click to remove it.",
  "UTC": "UTC",
- "locale": "local"
+ "locale": "local",
+ "Quitter LiveCam ?": "Quit LiveCam?"
 }

@@ -39,7 +39,6 @@
  "Aperçu - bandeau du direct": "Anteprima - banner della diretta",
  "Aperçu - fenêtre du programme": "Anteprima - finestra del programma",
  "Apparence": "Aspetto",
- "Arrêter le direct ?": "Fermare la diretta?",
  "Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\nindiquez la zone de l'écran où se trouve sa fenetre.": "Suggerimento: per mostrare solo la cascata di WSJT-X o del software SDR,\nindicate la zona dello schermo dove si trova la sua finestra.",
  "Attention : '%s' ne s'est pas arrêté à temps": "Attenzione: '%s' non si è fermato in tempo",
  "Au centre": "Al centro",
@@ -483,5 +482,6 @@
  "Régler l'horloge...": "Regola l'orologio...",
  "Sur l'aperçu : glissez l'horloge pour la placer, tirez son coin (ou la molette) pour l'agrandir, double-clic pour revenir ici, clic droit pour la retirer.": "Nell'anteprima: trascina l'orologio per posizionarlo, tira il suo angolo (o usa la rotellina) per ingrandirlo, doppio clic per tornare qui, clic destro per toglierlo.",
  "UTC": "UTC",
- "locale": "locale"
+ "locale": "locale",
+ "Quitter LiveCam ?": "Uscire da LiveCam?"
 }

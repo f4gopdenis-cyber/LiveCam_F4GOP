@@ -164,6 +164,7 @@ def main():
     assert "horloge" in comp.boxes()
 
     win.station.stop()
+    win._quit_sans_question = True   # 0.18.1 : pas de « Quitter LiveCam ? » dans les tests
     win.close()
     print("HORLOGE OK")
     sys.stdout.flush()
