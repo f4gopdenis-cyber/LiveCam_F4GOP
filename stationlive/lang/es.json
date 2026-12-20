@@ -39,7 +39,6 @@
  "Aperçu - bandeau du direct": "Vista previa - banda del directo",
  "Aperçu - fenêtre du programme": "Vista previa - ventana del programa",
  "Apparence": "Apariencia",
- "Arrêter le direct ?": "¿Detener el directo?",
  "Astuce : pour montrer seulement la cascade de WSJT-X ou du logiciel SDR,\nindiquez la zone de l'écran où se trouve sa fenetre.": "Consejo: para mostrar solo la cascada de WSJT-X o del software SDR,\nindique la zona de la pantalla donde está su ventana.",
  "Attention : '%s' ne s'est pas arrêté à temps": "Atención: '%s' no se detuvo a tiempo",
  "Au centre": "En el centro",
@@ -483,5 +482,6 @@
  "Régler l'horloge...": "Ajustar el reloj...",
  "Sur l'aperçu : glissez l'horloge pour la placer, tirez son coin (ou la molette) pour l'agrandir, double-clic pour revenir ici, clic droit pour la retirer.": "En la vista previa: arrastre el reloj para colocarlo, tire de su esquina (o use la rueda) para agrandarlo, doble clic para volver aquí, clic derecho para quitarlo.",
  "UTC": "UTC",
- "locale": "local"
+ "locale": "local",
+ "Quitter LiveCam ?": "¿Salir de LiveCam?"
 }

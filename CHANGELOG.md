@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.18.1 — arrêter le direct sans question
+
+- Le bouton **ARRÊTER LE DIRECT** arrête maintenant le direct **tout de suite**, sans demander « Oui / Non ».
+- La question se pose désormais **quand on ferme LiveCam** : « Quitter LiveCam ? » (ou « Le direct est en cours. Quitter quand même ? » si le direct tourne encore). Pas de question quand LiveCam redémarre tout seul pour une mise à jour ou un changement de langue.
+
+*English: the STOP STREAM button now stops the stream immediately without asking; the Yes/No confirmation is now shown when closing LiveCam instead.*
+
 ## Version 0.18.0 — horloge UTC sur la vidéo
 
 - Nouveau bouton **UTC** (fenêtre principale) : une **horloge** s'affiche sur la vidéo (aperçu et direct), par exemple « 17:53 UTC », avec l'**heure locale en dessous** (« 18:53 Flers »). Pratique pour que les correspondants notent l'heure du QSO en direct.

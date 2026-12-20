@@ -1257,12 +1257,12 @@ class MainWindow(QMainWindow):
             self.journal.write(tr("Mise à jour installée : redémarrage"))
             if self.station:
                 self.station.stop()
+            self._quit_sans_question = True
             QApplication.quit()
 
     def toggle_live(self):
         if self.station.encoder:
-            if QMessageBox.question(self, APP_NAME, tr("Arrêter le direct ?")) != QMessageBox.Yes:
-                return
+            # 0.18.1 : on arrete tout de suite, sans question (elle est posee a la fermeture du programme)
             self.station.end_live()
             self.style_live_button(False)
             self.settings_btn.setEnabled(True)
@@ -1320,6 +1320,7 @@ class MainWindow(QMainWindow):
                 QProcess.startDetached(sys.executable, [])
             else:
                 QProcess.startDetached(sys.executable, [os.path.abspath(sys.argv[0])] + sys.argv[1:])
+            self._quit_sans_question = True
             self.close()
 
     # ---------------------------------------------------------------- affichage
@@ -1401,8 +1402,13 @@ class MainWindow(QMainWindow):
             self.warning.setText("")
 
     def closeEvent(self, ev):
-        if self.station and self.station.encoder:
-            if QMessageBox.question(self, APP_NAME, tr("Le direct est en cours. Quitter quand même ?")) != QMessageBox.Yes:
+        # 0.18.1 : la confirmation oui/non se fait ici, a la fermeture du programme
+        if not getattr(self, "_quit_sans_question", False):
+            if self.station and self.station.encoder:
+                question = tr("Le direct est en cours. Quitter quand même ?")
+            else:
+                question = tr("Quitter LiveCam ?")
+            if QMessageBox.question(self, APP_NAME, question) != QMessageBox.Yes:
                 ev.ignore()
                 return
         save_config(self.cfg)
