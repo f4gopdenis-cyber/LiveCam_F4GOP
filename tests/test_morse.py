@@ -119,8 +119,11 @@ def decoder_tests():
     mix = mix + np.pad(morse.encode("OOOO", 20, 1000, amp=.3), (0, len(mix)))[:len(mix)]
     d = decode(mix.astype(np.float32), morse.MorseDecoder(freq=600))
     assert d.tail(50).strip() == "TEST", d.tail(50)
-    # mise en lignes de l'encadre video (les plus recentes en bas)
-    from stationlive import extras
+    # mise en lignes de l'encadre video (les plus recentes en bas) ; extras a besoin de PySide6
+    try:
+        from stationlive import extras
+    except ImportError:
+        return
     r = extras.morse_rows("AAAA BBBB CCCC DDDD", 9, 2)
     assert r == ["AAAA BBBB", "CCCC DDDD"], r
     assert extras.morse_rows("AAAA BBBB CCCC DDDD E", 9, 2) == ["CCCC DDDD", "E"]
