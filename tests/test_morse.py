@@ -265,6 +265,40 @@ def main():
     mw.close()                                      # fenetre fermee : elle reste sur la video
     wait(0.8)
     assert "morse" in comp.boxes() and comp.morse_key[0] == "panel"
+    # les commandes de la fenetre incrustee marchent directement sur l'apercu
+    from PySide6.QtGui import QMouseEvent as _ME
+
+    def on_pv(widget, fx=0.5, fy=0.5):
+        r = pv.box_on_screen("morse")
+        wp = widget.mapTo(mw, _P(widget.width() * fx, widget.height() * fy).toPoint())
+        return _P(r[0] + wp.x() / mw.width() * r[2], r[1] + wp.y() / mw.height() * r[3])
+
+    def press(pt):
+        pv.mousePressEvent(_ME(_ME.MouseButtonPress, pt, pv.mapToGlobal(pt), Qt.LeftButton,
+                               Qt.LeftButton, Qt.NoModifier))
+        pv.mouseReleaseEvent(_ME(_ME.MouseButtonRelease, pt, pv.mapToGlobal(pt), Qt.LeftButton,
+                                 Qt.NoButton, Qt.NoModifier))
+
+    assert pv.morse_control_at(on_pv(mw.text)) is None          # le texte : on deplace la fenetre
+    assert pv.morse_control_at(on_pv(mw.auto))[0] is mw.auto
+    a0 = mw.auto.isChecked()
+    press(on_pv(mw.auto, 0.1))
+    assert mw.auto.isChecked() != a0
+    press(on_pv(mw.auto, 0.1))
+    assert mw.auto.isChecked() == a0
+    sq0 = mw.squelch.value()
+    press(on_pv(mw.squelch, 0.0))
+    assert mw.squelch.value() == mw.squelch.minimum() and c["squelch_db"] == mw.squelch.minimum()
+    mw.squelch.setValue(sq0)
+    f0 = mw.filter.currentIndex()
+    assert pv.morse_wheel(pv.morse_control_at(on_pv(mw.filter)), -1)
+    assert mw.filter.currentIndex() == min(f0 + 1, mw.filter.count() - 1) != f0 or f0 == mw.filter.count() - 1
+    mw.filter.setCurrentIndex(f0)
+    mw.text.setPlainText("ABC")
+    from PySide6.QtWidgets import QPushButton as _PB
+    from stationlive.i18n import tr as _tr
+    press(on_pv([b for b in mw.findChildren(_PB) if b.text() == _tr("Effacer")][0]))
+    assert not mw.text.toPlainText()
     mw.show()
     mw.panel.setChecked(False)
 

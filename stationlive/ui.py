@@ -7,10 +7,10 @@ import time
 
 import numpy as np
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtCore import QRectF
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QRadioButton, QSlider, QSpinBox, QTabWidget,
@@ -212,6 +212,8 @@ class PreviewLabel(QLabel):
         self.setAcceptDrops(True)                 # 0.17.0 : glisser-deposer une image
         self.tip_drag = False                       # 0.16.1 : on tire la pointe de la bulle
         self.on_tip = False
+        self.cw_slider = None                       # 0.19.0 : curseur du decodeur tire sur l'apercu
+        self.cw_hover = None
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -379,6 +381,79 @@ class PreviewLabel(QLabel):
             return self.win.cfg.setdefault(key, {"pos": None, "size": 30 if key == "pip" else 24})
         return self.win.cfg["weather"] if key == "weather" else self.win.cfg["images"][key]
 
+    # --- 0.19.0 : la fenetre du decodeur incrustee sur la video garde ses commandes actives
+    def morse_control_at(self, pt):
+        """Commande de la fenetre du decodeur (bouton, menu, case, curseur, spectre...) sous la souris,
+        quand cette fenetre est incrustee sur la video : (widget, point dans le widget) ou None."""
+        mc = self.win.cfg["images"].get("morse") or {}
+        mw = getattr(self.win, "morse_win", None)
+        if not (mc.get("enabled") and mc.get("panel")) or mw is None:
+            return None
+        r = self.box_on_screen("morse")
+        if not r or r[2] <= 0 or r[3] <= 0:
+            return None
+        if not (r[0] <= pt.x() <= r[0] + r[2] and r[1] <= pt.y() <= r[1] + r[3]):
+            return None
+        wp = QPoint(int((pt.x() - r[0]) / r[2] * mw.width()), int((pt.y() - r[1]) / r[3] * mw.height()))
+        w = mw.childAt(wp)
+        while w is not None and w is not mw:
+            if isinstance(w, (QAbstractButton, QComboBox, QAbstractSpinBox, QSlider, MorseSpectrum)):
+                return (w, w.mapFrom(mw, wp)) if w.isEnabled() else None
+            w = w.parentWidget()
+        return None
+
+    def _cw_refresh(self):
+        try:
+            self.win.grab_morse_panel()          # on voit tout de suite le changement
+        except Exception:
+            pass
+
+    def _cw_slider_to(self, sl, x):
+        v = sl.minimum() + round(max(0.0, min(1.0, x / max(1, sl.width()))) * (sl.maximum() - sl.minimum()))
+        sl.setValue(int(v))
+        mw = self.win.morse_win
+        if mw is not None and sl is getattr(mw, "squelch", None):
+            QToolTip.showText(QCursor.pos(), tr("Squelch") + " : " + mw.sq_label.text(), self)
+
+    def morse_press(self, hit, gpos):
+        w, lp = hit
+        if isinstance(w, QAbstractButton):
+            w.click()
+        elif isinstance(w, QComboBox):
+            from PySide6.QtWidgets import QMenu
+            m = QMenu(self)
+            acts = []
+            for i in range(w.count()):
+                a = m.addAction(w.itemText(i))
+                a.setCheckable(True)
+                a.setChecked(i == w.currentIndex())
+                acts.append(a)
+            got = m.exec(gpos)
+            if got in acts:
+                w.setCurrentIndex(acts.index(got))
+        elif isinstance(w, QAbstractSpinBox):
+            w.stepBy(1 if lp.y() < w.height() / 2 else -1)
+        elif isinstance(w, QSlider):
+            self.cw_slider = w
+            self._cw_slider_to(w, lp.x())
+        elif isinstance(w, MorseSpectrum):
+            w.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress, QPointF(lp), QPointF(gpos),
+                                          Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+        self._cw_refresh()
+
+    def morse_wheel(self, hit, step):
+        w = hit[0]
+        if isinstance(w, QComboBox):
+            w.setCurrentIndex(max(0, min(w.count() - 1, w.currentIndex() - step)))
+        elif isinstance(w, QAbstractSpinBox):
+            w.stepBy(step)
+        elif isinstance(w, QSlider):
+            w.setValue(w.value() + step * max(1, w.singleStep()))
+        else:
+            return False
+        self._cw_refresh()
+        return True
+
     # --- souris
     def mousePressEvent(self, ev):
         grip = self.grip_at(ev.position()) if ev.button() == Qt.LeftButton else None
@@ -388,6 +463,10 @@ class PreviewLabel(QLabel):
             self.resizing = (grip, box, ev.position().x(), g[2], ev.position().y(),
                              int(self.elem_cfg(grip).get("size", 15)))
             self.setCursor(Qt.SizeFDiagCursor)
+            return
+        hit = self.morse_control_at(ev.position()) if ev.button() == Qt.LeftButton else None
+        if hit:                                        # 0.19.0 : commande du decodeur incruste
+            self.morse_press(hit, ev.globalPosition().toPoint())
             return
         if ev.button() == Qt.LeftButton and self.tip_at(ev.position()):    # 0.16.1 : tirer la pointe
             self.tip_drag = True
@@ -408,6 +487,15 @@ class PreviewLabel(QLabel):
                 self.setCursor(Qt.ClosedHandCursor)
 
     def mouseMoveEvent(self, ev):
+        if self.cw_slider:
+            sl = self.cw_slider
+            r = self.box_on_screen("morse")
+            mw = self.win.morse_win
+            if r and mw is not None:
+                x = (ev.position().x() - r[0]) / r[2] * mw.width()
+                self._cw_slider_to(sl, sl.mapFrom(mw, QPoint(int(x), 0)).x())
+                self._cw_refresh()
+            return
         if self.tip_drag:
             self.move_tip(ev.position())
             return
@@ -465,6 +553,21 @@ class PreviewLabel(QLabel):
             self.hover = "bulle"
             self.update()
             return
+        cw = self.morse_control_at(ev.position())
+        cw_w = cw[0] if cw else None
+        if cw_w is not self.cw_hover:
+            self.cw_hover = cw_w
+            self.hover = None
+        if cw_w is not None and not self.grip_at(ev.position()):
+            self.setCursor(Qt.PointingHandCursor if not isinstance(cw_w, MorseSpectrum) else Qt.CrossCursor)
+            tip = cw_w.toolTip()
+            if isinstance(cw_w, (QComboBox, QAbstractSpinBox, QSlider)):
+                tip = (tip + "\n" if tip else "") + tr("Clic ou molette pour changer")
+            self.setToolTip(tip)
+            if self.hover != "morse":
+                self.hover = "morse"
+                self.update()
+            return
         grip = self.grip_at(ev.position())
         if grip != self.grip_key:
             self.grip_key = grip
@@ -502,6 +605,9 @@ class PreviewLabel(QLabel):
             self._hover_camera(ev.position())
 
     def mouseReleaseEvent(self, ev):
+        if self.cw_slider:
+            self.cw_slider = None
+            return
         if self.tip_drag:
             self.tip_drag = False
             self.on_tip = False
@@ -528,6 +634,15 @@ class PreviewLabel(QLabel):
             save_config(self.win.cfg)
 
     def mouseDoubleClickEvent(self, ev):
+        hit = self.morse_control_at(ev.position())
+        if hit:                                         # 0.19.0 : commandes du decodeur incruste
+            w = hit[0]
+            if isinstance(w, MorseSpectrum):
+                w.mouseDoubleClickEvent(ev)
+                self._cw_refresh()
+            elif isinstance(w, QAbstractSpinBox):
+                self.morse_press(hit, ev.globalPosition().toPoint())
+            return
         if self.tip_at(ev.position()):                  # 0.16.1 : pointe remise d'origine
             self.tip_drag = False
             self.elem_cfg("bulle")["tip"] = None
@@ -568,6 +683,10 @@ class PreviewLabel(QLabel):
         if not ev.angleDelta().y():
             return super().wheelEvent(ev)
         step = 1 if ev.angleDelta().y() > 0 else -1
+        hit = self.morse_control_at(ev.position())
+        if hit and self.morse_wheel(hit, step):          # 0.19.0 : molette sur une commande du decodeur
+            ev.accept()
+            return
         key = self.element_at(ev.position())
         ctrl = bool(ev.modifiers() & Qt.ControlModifier)
         if not key or (ctrl and key in ("pip", "pip2")):
