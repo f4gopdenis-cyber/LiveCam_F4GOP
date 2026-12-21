@@ -113,6 +113,7 @@
  "Coller : impossible d'enregistrer l'image (%s)": "Pegar: no se pudo guardar la imagen (%s)",
  "Coller : le presse-papiers ne contient pas d'image": "Pegar: el portapapeles no contiene ninguna imagen",
  "Coller une image (Ctrl+V)": "Pegar una imagen (Ctrl+V)",
+ "Comme la fenêtre du décodeur (note, signal, spectre et texte)": "Como la ventana del decodificador (tono, señal, espectro y texto)",
  "Composition : erreur %s (%d fois)": "Composición: error %s (%d veces)",
  "Compte Twitch": "Cuenta de Twitch",
  "Connecté : %s": "Conectado: %s",

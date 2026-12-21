@@ -113,6 +113,7 @@
  "Coller : impossible d'enregistrer l'image (%s)": "Einfügen: Bild konnte nicht gespeichert werden (%s)",
  "Coller : le presse-papiers ne contient pas d'image": "Einfügen: die Zwischenablage enthält kein Bild",
  "Coller une image (Ctrl+V)": "Bild einfügen (Strg+V)",
+ "Comme la fenêtre du décodeur (note, signal, spectre et texte)": "Wie das Decoder-Fenster (Ton, Signal, Spektrum und Text)",
  "Composition : erreur %s (%d fois)": "Bildaufbau: Fehler %s (%d-mal)",
  "Compte Twitch": "Twitch-Konto",
  "Connecté : %s": "Verbunden: %s",

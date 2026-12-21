@@ -113,6 +113,7 @@
  "Coller : impossible d'enregistrer l'image (%s)": "Paste: could not save the image (%s)",
  "Coller : le presse-papiers ne contient pas d'image": "Paste: the clipboard contains no image",
  "Coller une image (Ctrl+V)": "Paste an image (Ctrl+V)",
+ "Comme la fenêtre du décodeur (note, signal, spectre et texte)": "Like the decoder window (pitch, signal, spectrum and text)",
  "Composition : erreur %s (%d fois)": "Compositing: error %s (%d times)",
  "Compte Twitch": "Twitch account",
  "Connecté : %s": "Connected: %s",

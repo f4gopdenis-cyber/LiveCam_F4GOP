@@ -168,6 +168,7 @@ class MorseDecoder:
         self.level = 0.0                 # 0..1 pour le petit vu-metre de la fenetre
         self.snr_db = 0.0
         self.last_activity = 0.0
+        self.last_good = 0.0             # derniere lettre ecrite (signal au-dessus du squelch)
         self._ref = None
         self._mute = False
         self._mags = collections.deque(maxlen=int(2 / TICK))
@@ -200,6 +201,11 @@ class MorseDecoder:
                 self.freq = float(freq)
 
     @property
+    def active(self):
+        """Du CW a ete decode il y a moins de 4 s (sinon on n'affiche pas de vitesse)."""
+        return time.time() - self.last_good < 4
+
+    @property
     def wpm(self):
         return wpm_from_dot(self.dot)
 
@@ -229,6 +235,8 @@ class MorseDecoder:
             # meilleure mesure parmi celles dont la seconde contient la lettre
             best = max((v for c, v in self._tones if t <= c <= t + FS), default=self.tone_db)
             if best >= self.squelch_db:
+                if s.strip():
+                    self.last_good = time.time()
                 self._emitted.append((t, len(s)))
                 for c in s:
                     self.text.append(c)
@@ -450,10 +458,13 @@ class MorseDecoder:
         if d < max(0.012, self.dot * MIN_MARK):   # craquement, bouffee de bruit : ignore
             return
         self.last_activity = time.time()
-        self.marks.append(d)
+        # la vitesse n'apprend que sur un vrai signal (pas sur le bruit : elle ne monte plus a 60 WPM)
+        learn = self._mute or self.tone_db >= self.squelch_db - 3
+        if learn:
+            self.marks.append(d)
         thr = 2.0 * self.dot
         m = sorted(x for x in self.marks if x >= 0.3 * float(np.median(self.marks)))     # sans les bouts (trous, craquements)
-        if len(m) >= 2 and m[-1] > 2.0 * m[0]:
+        if learn and len(m) >= 2 and m[-1] > 2.0 * m[0]:
             # points et traits deja entendus : on coupe a l'endroit du plus grand ecart
             k = max(range(1, len(m)), key=lambda i: m[i] / m[i - 1])
             s, l = float(np.median(m[:k])), float(np.median(m[k:]))
@@ -469,7 +480,8 @@ class MorseDecoder:
             dot_est = d / 3.0
         # apprentissage de la vitesse, entre 5 et 60 mots/minute
         dot_est = max(0.020, min(0.240, dot_est))
-        self.dot += (dot_est - self.dot) * 0.2
+        if learn:
+            self.dot += (dot_est - self.dot) * 0.2
         self.char_done = False
         self.word_done = False
         self._thr = self._thresholds()

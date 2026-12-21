@@ -254,6 +254,11 @@ def main():
     wait(0.6)
     assert c["spectrum"] and comp.boxes()["morse"][3] > 30
     shot("1b_spectre_sur_la_video.png")
+    mw.panel.setChecked(True)                       # option : la fenetre du decodeur sur la video
+    wait(0.6)
+    assert c["panel"] and not mw.full.isEnabled() and comp.boxes()["morse"][2] < win.station.W * 0.7
+    shot("1c_fenetre_sur_la_video.png")
+    mw.panel.setChecked(False)
 
     def mouse(kind, pt, btn=Qt.LeftButton):
         ev = QMouseEvent(kind, pt, pv.mapToGlobal(pt), btn, btn if kind != QMouseEvent.MouseButtonRelease
@@ -262,6 +267,10 @@ def main():
          QMouseEvent.MouseButtonRelease: pv.mouseReleaseEvent}[kind](ev)
 
     from PySide6.QtGui import QMouseEvent  # noqa
+    # plus de CW : la vitesse n'est plus affichee (elle ne varie plus sur le bruit)
+    win.cw.last_good = time.time() - 10
+    wait(0.5)
+    assert comp.morse_key[2] == 0
     # glisser le texte vers le haut, puis l'agrandir par le coin
     r = pv.box_on_screen("morse")
     mid = QPointF(r[0] + r[2] / 2, r[1] + r[3] / 2)

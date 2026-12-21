@@ -787,12 +787,16 @@ def morse_rows(text, cols, lines):
     return [""] * (lines - len(rows)) + rows
 
 
-def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, spectrum=None, freq=0.0):
+def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, spectrum=None, freq=0.0,
+                info=None):
     """0.19.0 : encadre du texte morse decode (police a chasse fixe, lignes du bas = les plus recentes).
     text_width : largeur qui donne la taille du texte (MORSE_COLS caracteres) quand la bande est plus large
     que ca (toute la largeur de l'image) : la taille ne change pas, il tient juste plus de lettres."""
     from PySide6.QtGui import QFontMetricsF
     lines = max(1, min(6, int(mc.get("lines", 1))))
+    panel = info is not None                      # « comme la fenetre du decodeur » : note, signal, spectre
+    if panel:
+        lines = max(3, lines)
     f = QFont("Consolas")
     f.setStyleHint(QFont.Monospace)
     f.setBold(True)
@@ -809,15 +813,16 @@ def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, sp
     fh.setBold(True)
     fh.setPixelSize(max(6, int(55 * k)))
     fmh = QFontMetricsF(fh)
-    lab = "CW" + ("  %d WPM" % round(wpm) if wpm >= 4 else "")
+    lab = "CW" + ("  %d Hz" % info[0] if panel else "") + ("  %d WPM" % round(wpm) if wpm >= 4 else "")
     # une seule ligne et toute la largeur : « CW 23 WPM » a gauche du texte, pas au-dessus (bande basse)
+    head = head or panel
     inline = head and lines == 1 and text_width is not None
     head_w = fmh.horizontalAdvance(lab + "  ") + fmh.ascent() * 0.7 if inline else 0
     if inline:
         cols = max(4, int((width - 2 * pad - head_w) / max(1.0, fm.horizontalAdvance("M"))))
     head_h = fmh.height() * 1.05 if head and not inline else 0
     lh = fm.height()
-    spec_h = lh * 1.5 if mc.get("spectrum") else 0      # spectre au-dessus du texte (option)
+    spec_h = lh * (2.4 if panel else 1.5) if (mc.get("spectrum") or panel) else 0   # spectre (option)
     w = int(math.ceil(width))
     h = int(math.ceil(head_h + spec_h + lh * lines + 2 * pad * 0.6))
     img = QImage(max(8, w), max(8, h), QImage.Format_ARGB32_Premultiplied)
@@ -854,6 +859,18 @@ def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, sp
             p.drawEllipse(QPointF(cx, base - fmh.ascent() * 0.38), rr, rr)
     if head and not inline:
         draw_head(pad, y + fmh.ascent())
+        if panel:                                 # barre du signal (comme dans la fenetre), a droite
+            bw, bh = w * 0.3, fmh.ascent() * 0.7
+            br = QRectF(w - pad - bw, y + (fmh.ascent() - bh) / 2 + fmh.descent() * 0.3, bw, bh)
+            p.setPen(QPen(QColor(fg.red(), fg.green(), fg.blue(), 90), max(1.0, s)))
+            p.setBrush(QColor(0, 0, 0, 90))
+            p.drawRect(br)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#3DDC97") if info[2] else QColor(150, 150, 150))
+            p.drawRect(QRectF(br.left(), br.top(), br.width() * info[1] / 40.0, br.height()))
+            p.setFont(fh)
+            p.setPen(dim)
+            p.drawText(QPointF(br.left() - fmh.horizontalAdvance("40 dB  "), y + fmh.ascent()), "%d dB" % info[1])
         y += head_h
     if spec_h:
         _draw_spectrum(p, QRectF(pad, y + lh * 0.1, w - 2 * pad, spec_h - lh * 0.25), spectrum, freq, fg, s)
@@ -903,10 +920,14 @@ def _draw_spectrum(p, r, spectrum, freq, fg, s):
     p.restore()
 
 
-def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False, spectrum=None, freq=0.0):
+def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False, spectrum=None, freq=0.0, info=None):
     """Patch du texte morse place dans son coin (ou la ou il a ete pose a la souris).
     Toute la largeur : bande d'un bord a l'autre, size = taille du texte."""
     text_w = max(60, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
+    if info is not None:                          # fenetre du decodeur sur la video
+        img = morse_image(mc, text_w, text, wpm, s, live, spectrum=spectrum, freq=freq, info=info)
+        x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+        return Patch(int(x), int(y), img)
     if mc.get("full", True):
         m = int(12 * s)
         img = morse_image(mc, W - 2 * m, text, wpm, s, live, text_width=text_w, spectrum=spectrum, freq=freq)

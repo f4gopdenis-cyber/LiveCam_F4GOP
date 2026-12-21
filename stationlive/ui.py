@@ -1846,6 +1846,9 @@ class MorseWindow(QDialog):
         g = QGroupBox(tr("Sur la vidéo"))
         gf = QFormLayout(g)
         b_vid.clicked.connect(lambda: (self.video_dlg.show(), self.video_dlg.raise_()))
+        self.panel = QCheckBox(tr("Comme la fenêtre du décodeur (note, signal, spectre et texte)"))
+        self.panel.setChecked(bool(c.get("panel", False)))
+        gf.addRow(self.panel)
         self.full = QCheckBox(tr("Toute la largeur de l'image"))
         self.full.setToolTip(tr("Bande de texte d'un bord à l'autre ; le coin ou la molette règlent la taille "
                                 "du texte"))
@@ -1895,7 +1898,7 @@ class MorseWindow(QDialog):
         self.auto.toggled.connect(self.set_freq)
         self.freq.valueChanged.connect(self.set_freq)
         self.show_video.toggled.connect(lambda on: self.win.toggle_extra("morse", on))
-        for w in (self.show_wpm, self.box, self.full, self.show_spec):
+        for w in (self.show_wpm, self.box, self.full, self.show_spec, self.panel):
             w.toggled.connect(self.apply)
         self.lines.valueChanged.connect(self.apply)
         self.opacity.valueChanged.connect(self.apply)
@@ -1930,9 +1933,12 @@ class MorseWindow(QDialog):
     def apply(self):
         self.mc().update({"lines": self.lines.value(), "wpm": self.show_wpm.isChecked(),
                           "full": self.full.isChecked(), "spectrum": self.show_spec.isChecked(),
+                          "panel": self.panel.isChecked(),
                           "fg": self.fg.property("color"), "bg": self.bg.property("color"),
                           "box": self.box.isChecked(), "opacity": self.opacity.value()})
         self.bg.setEnabled(self.box.isChecked())
+        for wd in (self.full, self.show_spec):           # la fenetre a deja son spectre et sa largeur
+            wd.setEnabled(not self.panel.isChecked())
         save_config(self.cfg)
 
     def set_channel(self, i):
@@ -2056,7 +2062,7 @@ class MorseWindow(QDialog):
                 if snd is not None:
                     self.recording = False
                     self._save_record(snd)
-        heard = time.time() - d.last_activity < 5
+        heard = d.active
         if heard:
             self.stats.setText(tr("Note %d Hz · %d mots/min") % (round(d.freq), round(d.wpm)))
         else:
