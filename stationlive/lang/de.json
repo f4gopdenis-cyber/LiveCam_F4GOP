@@ -168,6 +168,7 @@
  "Ecran : capture impossible (%s) - nouvel essai toutes les 5 s": "Bildschirm: Aufnahme unmöglich (%s) - neuer Versuch alle 5 s",
  "Ecran : module mss absent (pip install mss)": "Bildschirm: Modul mss fehlt (pip install mss)",
  "Effacer": "Löschen",
+ "Effacer le texte décodé": "Dekodierten Text löschen",
  "Effet miroir": "Spiegeln",
  "Elles montent": "Sie steigen auf",
  "Emplacement": "Position",

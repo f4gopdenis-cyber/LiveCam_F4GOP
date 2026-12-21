@@ -749,6 +749,11 @@ class PreviewLabel(QLabel):
         """0.14.0 : clic droit = coller une image / retirer l'image collee."""
         from PySide6.QtWidgets import QMenu
         m = QMenu(self)
+        cw_on = bool(self.win.cfg["images"].get("morse", {}).get("enabled"))
+        a_cwclr = None
+        if cw_on and self.element_at(ev.pos()) == "morse":    # 0.19.2 : clic droit sur le texte morse
+            a_cwclr = m.addAction(tr("Effacer le texte décodé"))
+            m.addSeparator()
         a_paste = m.addAction(tr("Coller une image (Ctrl+V)"))
         a_del = None
         if self.win.cfg["images"].get("colle", {}).get("enabled"):
@@ -763,8 +768,9 @@ class PreviewLabel(QLabel):
         a_hdel = m.addAction(tr("Retirer l'horloge")) if hl_on else None
         m.addSeparator()                                # 0.19.0 : decodeur morse
         a_cw = m.addAction(tr("Décodeur morse (CW)..."))
-        a_cwdel = m.addAction(tr("Retirer le texte morse")) if self.win.cfg["images"].get("morse", {}).get("enabled") \
-            else None
+        if cw_on and a_cwclr is None:
+            a_cwclr = m.addAction(tr("Effacer le texte décodé"))
+        a_cwdel = m.addAction(tr("Retirer le texte morse")) if cw_on else None
         a = m.exec(ev.globalPos())
         if a is a_paste:
             self.win.paste_image()
@@ -785,6 +791,8 @@ class PreviewLabel(QLabel):
             self.win.open_morse()
         elif a is not None and a is a_cwdel:
             self.win.toggle_extra("morse", False)
+        elif a is not None and a is a_cwclr:
+            self.win.clear_morse_text()
 
     def leaveEvent(self, ev):
         self.hover = None
@@ -1522,6 +1530,16 @@ class MainWindow(QMainWindow):
         """Poste choisi pour le grand vu-metre (None = automatique)."""
         self.cfg["meter_rig"] = idx
         save_config(self.cfg)
+
+    def clear_morse_text(self):
+        """0.19.2 : efface le texte decode (sur la video et dans la fenetre) ; le signal reste appris."""
+        self.cw.clear()
+        if self.morse_win is not None:
+            self.morse_win.refresh()
+        try:
+            self.grab_morse_panel()
+        except Exception:
+            pass
 
     def grab_morse_panel(self):
         """0.19.0 : « fenetre du decodeur sur la video » : copie de la vraie fenetre (meme si elle est

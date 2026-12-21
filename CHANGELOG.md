@@ -1,5 +1,9 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.2 — effacer le texte morse au clic droit
+
+- **Clic droit** sur le texte morse de l'aperçu (bande ou fenêtre du décodeur incrustée) : « **Effacer le texte décodé** » efface le texte sur la vidéo et dans la fenêtre, quand on veut. Le décodeur garde la note et la vitesse apprises.
+
 ## Version 0.19.1 — texte du décodeur morse stable sur la vidéo
 
 - Fenêtre du décodeur incrustée sur la vidéo : le texte décodé ne « part et revient » plus. Quand la fenêtre était fermée, il n'en restait parfois que la dernière ligne, en haut, un court instant.
