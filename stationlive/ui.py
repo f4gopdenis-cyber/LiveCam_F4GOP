@@ -5,6 +5,8 @@ import sys
 import threading
 import time
 
+import numpy as np
+
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
@@ -684,7 +686,8 @@ class MainWindow(QMainWindow):
         self.station = None
         _mc = cfg["images"].get("morse") or {}
         self.cw = morse.MorseDecoder(freq=_mc.get("freq") or None,                    # 0.19.0
-                                     squelch=_mc.get("squelch", morse.SQUELCH_DB))
+                                     squelch=_mc.get("squelch_db", morse.SQUELCH_DB))
+        self.cw.set_filter(_mc.get("filter", "moyen"))
         self.morse_win = None
         self.seen = 0
         self.slow_since = None
@@ -1661,6 +1664,76 @@ class ClockDialog(QDialog):
         super().reject()
 
 
+class MorseSpectrum(QWidget):
+    """0.19.0 : petit spectre de 300 a 1500 Hz (comme les decodeurs CW sur PC). Clic = decoder cette
+    note (fixe) ; double-clic = note automatique. Le trait vert montre la note decodee."""
+
+    def __init__(self, dec, on_pick, on_auto):
+        super().__init__()
+        self.dec, self.on_pick, self.on_auto = dec, on_pick, on_auto
+        self.setMinimumHeight(70)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CrossCursor)
+        self.setToolTip(tr("Spectre du son écouté : cliquez sur un signal pour le décoder, "
+                           "double-clic pour revenir à la note automatique"))
+        self.lo, self.hi = 300.0, 1500.0
+
+    def _x(self, f):
+        return (f - self.lo) / (self.hi - self.lo) * self.width()
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#0B1118"))
+        w, h = self.width(), self.height()
+        p.setPen(QPen(QColor("#22303C"), 1))
+        for f in range(400, 1500, 100):
+            x = self._x(f)
+            p.drawLine(int(x), 0, int(x), h)
+        p.setPen(QColor("#5A6B7A"))
+        f8 = QFont()
+        f8.setPixelSize(9)
+        p.setFont(f8)
+        for f in (500, 700, 900, 1100, 1300):
+            p.drawText(int(self._x(f)) + 2, h - 3, "%d" % f)
+        sp = self.dec.spectrum
+        if sp is not None and len(sp[0]):
+            fr, db = sp
+            top = float(db.max())
+            from PySide6.QtGui import QPolygonF
+            from PySide6.QtCore import QPointF
+            poly = QPolygonF()
+            poly.append(QPointF(0, h))
+            for f, v in zip(fr, db):
+                y = h - 4 - max(0.0, min(1.0, (v - (top - 50)) / 50.0)) * (h - 14)
+                poly.append(QPointF(self._x(f), y))
+            poly.append(QPointF(w, h))
+            p.setPen(QPen(QColor("#5AB4FF"), 1))
+            p.setBrush(QColor(90, 180, 255, 70))
+            p.drawPolygon(poly)
+        x = self._x(self.dec.freq)
+        p.setPen(QPen(QColor("#3DDC97"), 2))
+        p.drawLine(int(x), 0, int(x), h)
+        p.setPen(QColor("#3DDC97"))
+        p.drawText(int(x) + 4, 11, ("%d Hz" % round(self.dec.freq)) +
+                   ("" if self.dec.fixed_freq else " " + tr("auto")))
+        p.end()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            f = self.lo + ev.position().x() / max(1, self.width()) * (self.hi - self.lo)
+            # on se cale sur le pic le plus proche (+-30 Hz)
+            sp = self.dec.spectrum
+            if sp is not None and len(sp[0]):
+                fr, db = sp
+                near = (fr > f - 30) & (fr < f + 30)
+                if near.any():
+                    f = float(fr[near][int(np.argmax(db[near]))])
+            self.on_pick(int(round(f)))
+
+    def mouseDoubleClickEvent(self, ev):
+        self.on_auto()
+
+
 class MorseWindow(QDialog):
     """0.19.0 : decodeur morse (CW). Ecoute le son d'un poste, montre le texte decode, la note et la
     vitesse, et regle l'encadre affiche sur la video. Fenetre non bloquante."""
@@ -1693,7 +1766,17 @@ class MorseWindow(QDialog):
         row.addWidget(self.freq)
         row.addStretch(1)
         f.addRow(tr("Note"), row)
+        self.filter = QComboBox()
+        for key, lab in (("large", tr("Large (rapide, signaux forts)")), ("moyen", tr("Moyen")),
+                         ("etroit", tr("Étroit (signaux faibles, lent)"))):
+            self.filter.addItem(lab, key)
+        self.filter.setCurrentIndex(max(0, self.filter.findData(c.get("filter", "moyen"))))
+        self.filter.setToolTip(tr("Un filtre étroit sort mieux les signaux faibles du bruit, mais suit moins "
+                                  "bien les manipulations très rapides"))
+        f.addRow(tr("Filtre"), self.filter)
         lay.addLayout(f)
+        self.spectrum = MorseSpectrum(self.dec, self.pick_freq, lambda: self.auto.setChecked(True))
+        lay.addWidget(self.spectrum)
         info = QHBoxLayout()
         self.led = QLabel("●")
         self.led.setToolTip(tr("Allumé quand la clé est baissée (signal reçu)"))
@@ -1712,7 +1795,7 @@ class MorseWindow(QDialog):
                                "dépasse le squelch."))
         self.squelch = QSlider(Qt.Horizontal)
         self.squelch.setRange(6, 40)
-        self.squelch.setValue(int(c.get("squelch", morse.SQUELCH_DB)))
+        self.squelch.setValue(int(c.get("squelch_db", morse.SQUELCH_DB)))
         self.squelch.setToolTip(tr("Montez le squelch jusqu'à ce que plus rien ne s'écrive sur le bruit seul"))
         self.sq_label = QLabel("")
         sq.addWidget(QLabel(tr("Signal")), 0, 0)
@@ -1789,7 +1872,7 @@ class MorseWindow(QDialog):
         bb.rejected.connect(self.close)
         lay.addWidget(bb)
         self.setMinimumWidth(440)
-        self.resize(480, 680)
+        self.resize(480, 780)
 
         self.sync()
         self.channel.currentIndexChanged.connect(self.set_channel)
@@ -1801,6 +1884,7 @@ class MorseWindow(QDialog):
         self.lines.valueChanged.connect(self.apply)
         self.opacity.valueChanged.connect(self.apply)
         self.squelch.valueChanged.connect(self.set_squelch)
+        self.filter.currentIndexChanged.connect(self.set_filter)
         self.set_squelch(self.squelch.value(), save=False)
         self.freq.setEnabled(not self.auto.isChecked())
         self.recording = False
@@ -1851,7 +1935,7 @@ class MorseWindow(QDialog):
 
     def set_squelch(self, v, save=True):
         self.dec.squelch_db = float(v)
-        self.mc()["squelch"] = int(v)
+        self.mc()["squelch_db"] = int(v)
         self.sq_label.setText("%d dB" % v)
         if save:
             save_config(self.cfg)
@@ -1880,6 +1964,23 @@ class MorseWindow(QDialog):
             self.win.journal.write(tr("Enregistrement impossible : %s") % e)
         self.b_rec.setText(tr("Enregistrer 30 s"))
         self.b_rec.setEnabled(True)
+
+    def pick_freq(self, hz):
+        """Clic sur le spectre : cette note, fixe."""
+        self.freq.blockSignals(True)
+        self.freq.setValue(max(300, min(1500, hz)))
+        self.freq.blockSignals(False)
+        if self.auto.isChecked():
+            self.auto.setChecked(False)              # appelle set_freq
+        else:
+            self.set_freq()
+
+    def set_filter(self, *_):
+        key = self.filter.currentData() or "moyen"
+        self.mc()["filter"] = key
+        self.dec.set_filter(key)
+        self.dec.restart()
+        save_config(self.cfg)
 
     def clear(self):
         self.dec.reset()
@@ -1916,6 +2017,7 @@ class MorseWindow(QDialog):
 
     def refresh(self):
         d = self.dec
+        self.spectrum.update()
         if d.total != self.shown_total:
             self.shown_total = d.total
             self.text.setPlainText(d.tail(4000))

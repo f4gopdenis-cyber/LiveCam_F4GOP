@@ -145,7 +145,8 @@ def selftest(path):
         from stationlive import morse
         d = morse.MorseDecoder()
         import numpy as np
-        snd = np.concatenate([np.zeros(24000, np.float32), morse.encode("CQ DE F4GOP K", 22, 650, amp=0.3)])
+        snd = np.concatenate([np.zeros(24000, np.float32), morse.encode("CQ DE F4GOP K", 22, 650, amp=0.3),
+                              np.zeros(48000, np.float32)])
         for i in range(0, len(snd), 960):
             d.feed(snd[i:i + 960])
         txt = d.tail(100).strip()

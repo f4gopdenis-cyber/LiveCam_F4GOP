@@ -43,10 +43,17 @@ TO_MORSE.update({"+": ".-.-.", "(": "-.--.", "&": ".-...", "Å": ".--.-", "Æ": 
 
 FS = 8000                # frequence apres reduction
 DECIM = 6                # 48000 / 6
-WIN = 64                 # 8 ms : fenetre de mesure
+WIN = 128                # 16 ms : fenetre de mesure (bande etroite : meilleur dans le bruit)
+# 0.19.0 : largeur du filtre (comme les decodeurs CW sur PC) : fenetre plus longue = filtre plus etroit,
+# meilleur dans le bruit mais moins rapide
+FILTERS = {"large": 64, "moyen": 128, "etroit": 256}
 HOP = 32                 # 4 ms : pas de mesure
 TICK = HOP / FS          # duree d'un pas (s)
-SQUELCH_DB = 20          # squelch par defaut (reglable dans la fenetre du decodeur)
+TH_HI, TH_LO = 0.50, 0.35   # seuils cle baissee / levee (entre le bruit et la crete)
+PEAK_TOP, PEAK_TAU = 0.25, 0.25   # crete : au moins PEAK_TOP x les cretes des 2 s, descente PEAK_TAU s
+COH_LAG = 2              # regularite de la note : phase comparee a COH_LAG mesures d'ecart
+MIN_MARK = 0.3           # point le plus court accepte (en points)
+SQUELCH_DB = 12          # squelch par defaut (reglable dans la fenetre du decodeur)
 
 
 def wpm_from_dot(dot_s):
@@ -108,6 +115,9 @@ class MorseDecoder:
 
     def __init__(self, freq=None, max_chars=4000, squelch=SQUELCH_DB):
         self.lock = threading.Lock()
+        self.win = WIN                       # largeur du filtre (voir FILTERS)
+        self.spectrum = None                 # (frequences, niveaux en dB) pour le petit spectre de la fenetre
+        self._sp_pow = None
         self.squelch_db = float(squelch)     # 0.19.0 : en dessous (signal / bruit en dB), rien n'est decode
         self.min_coh = 0.75                  # regularite minimale de la note pendant un point ou un trait
         self.fixed_freq = freq               # None = note trouvee toute seule
@@ -158,12 +168,21 @@ class MorseDecoder:
         self._relearn = 0
         self._clock = 0                  # echantillons (8 kHz) recus
         self._replayed = False
+        self._fft_n = 0
+        self.tone_db = 0.0               # force de la note au-dessus du bruit voisin (squelch)
         self._emitted = collections.deque(maxlen=400)   # (moment, nombre de caracteres) ecrits
-        self._zs = collections.deque(maxlen=3)
+        self._pending = collections.deque()             # lettres qui attendent l'avis du squelch
+        self._tones = collections.deque(maxlen=24)      # (moment, force de la note) des 3 dernieres s
+        self._zs = collections.deque(maxlen=COH_LAG + 1)
         self._pend = 0
         self._coh_num, self._coh_den, self._coh_n = 0j, 0.0, 0
         self._gap_before = 0
         self.last_coh = 0.0
+
+    def set_filter(self, name):
+        with self.lock:
+            self.win = FILTERS.get(name, WIN)
+            self._carry = np.zeros(0, np.float32)
 
     def set_freq(self, freq):
         """Note fixe (Hz), ou None pour la trouver toute seule."""
@@ -190,10 +209,22 @@ class MorseDecoder:
         if self._mute:
             return
         if s:
-            self._emitted.append((self._clock, len(s)))
-        for c in s:
-            self.text.append(c)
-            self.total += 1
+            self._pending.append((self._clock, s))
+
+    def _judge(self):
+        """Squelch : les lettres attendent ~0,5 s, le temps de mesurer la note avant ET apres elles.
+        Si la note ressort du bruit, elles s'ecrivent ; sinon (bruit, parasites) elles sont jetees.
+        Le debut d'un message n'est donc plus coupe par le squelch qui s'ouvre en retard."""
+        self._tones.append((self._clock, self.tone_db))
+        while self._pending and self._pending[0][0] <= self._clock - FS // 2:
+            t, s = self._pending.popleft()
+            # meilleure mesure parmi celles dont la seconde contient la lettre
+            best = max((v for c, v in self._tones if t <= c <= t + FS), default=self.tone_db)
+            if best >= self.squelch_db:
+                self._emitted.append((t, len(s)))
+                for c in s:
+                    self.text.append(c)
+                    self.total += 1
 
     # ------------------------------------------------------------------ son
     def start_record(self, seconds=30):
@@ -231,8 +262,9 @@ class MorseDecoder:
             # apres une relecture, y a deja ete mesure : on reprend juste apres la derniere mesure
             buf = self._carry if self._replayed else np.concatenate([self._carry, y])
             i = 0
-            while i + WIN <= len(buf):
-                self._measure(buf[i:i + WIN])
+            win = self.win
+            while i + win <= len(buf):
+                self._measure(buf[i:i + win])
                 i += HOP
             self._carry = buf[i:].copy()
 
@@ -244,11 +276,29 @@ class MorseDecoder:
         while self._hist_n - len(self._hist_buf[0]) >= FS * 2:
             self._hist_n -= len(self._hist_buf.popleft())
         self._since_fft += len(y)
-        if self.fixed_freq or self._since_fft < FS // 4:
+        if self._since_fft < FS // 8:
             return
         self._since_fft = 0
+        self._fft_n += 1
         a = np.concatenate(self._hist_buf)[-FS * 2:]
-        if len(a) < FS // 2 or float(np.max(np.abs(a))) < 1e-4:
+        if len(a) < FS // 2:
+            return
+        # squelch : la note ressort-elle du bruit autour d'elle ? (derniere seconde, raies de 1 Hz :
+        # un signal faible ressort tres bien, le bruit et les parasites non)
+        self.tone_db = self._tone_snr(a[-FS:], self.freq)
+        self._judge()
+        if self.listening:                   # petit spectre de la fenetre (300 a 1500 Hz, raies de 5 Hz)
+            b = a[-FS // 2:]
+            sp = np.abs(np.fft.rfft(b * np.hanning(len(b))))
+            f = np.fft.rfftfreq(len(b), 1.0 / FS)
+            sel = (f >= 300) & (f < 1500)
+            v = sp[sel][:len(sp[sel]) // 2 * 2].reshape(-1, 2).max(axis=1)
+            pw = v * v                       # moyenne glissante (~1 s) : le spectre ne clignote pas
+            if self._sp_pow is not None and len(self._sp_pow) == len(pw):
+                pw = 0.7 * self._sp_pow + 0.3 * pw
+            self._sp_pow = pw
+            self.spectrum = (f[sel][:len(v) * 2:2] + 1, 10 * np.log10(pw + 1e-18))
+        if self.fixed_freq or self._fft_n % 2:
             return
         spec = np.abs(np.fft.rfft(a * np.hanning(len(a))))
         f = np.fft.rfftfreq(len(a), 1.0 / FS)
@@ -257,10 +307,9 @@ class MorseDecoder:
             return
         sb = spec[band]
         k = int(np.argmax(sb))
-        med = float(np.median(sb)) + 1e-9
-        if sb[k] / med < 8:                   # pas de note nette : on garde l'ancienne
-            return
         newf = float(f[band][k])
+        if self._tone_snr(a, newf) < 14:      # pas de note nette : on garde l'ancienne
+            return
         # on reste sur la note actuelle si elle est presque aussi forte (pas de saut entre deux signaux)
         cur = int(np.argmin(np.abs(f[band] - self.freq)))
         lo, hi = max(0, cur - 3), min(len(sb), cur + 4)
@@ -268,6 +317,7 @@ class MorseDecoder:
             return
         if abs(newf - self.freq) > 40:
             self.freq = newf
+            self.tone_db = self._tone_snr(a[-FS:], newf)
             self._relearn = 4                # nouveau signal : on relit les 2 dernieres secondes,
             self._replay(a)
         else:
@@ -276,10 +326,28 @@ class MorseDecoder:
                 self._relearn -= 1
                 self._replay(a)
 
+    @staticmethod
+    def _tone_snr(a, freq):
+        """Force de la note par rapport au bruit autour d'elle (+-150 Hz), en dB."""
+        if len(a) < FS // 4:
+            return 0.0
+        spec = np.abs(np.fft.rfft(a * np.hanning(len(a))))
+        f = np.fft.rfftfreq(len(a), 1.0 / FS)
+        near = np.abs(f - freq)
+        pk = spec[near <= 12]
+        left = spec[(f >= freq - 150) & (f <= freq - 25)]
+        right = spec[(f >= freq + 25) & (f <= freq + 150)]
+        if not len(pk) or not len(left) or not len(right):
+            return 0.0
+        # le cote le plus bruyant : au bord du filtre du poste, l'autre cote est vide
+        ref = max(float(np.median(left)), float(np.median(right)))
+        return 20 * math.log10(float(pk.max()) / (ref + 1e-12) + 1e-12)
+
     def _replay(self, a):
         """Nouvelle note trouvee : on reapprend les niveaux et la vitesse sur les 2 dernieres secondes
         (sans rien ecrire), puis on les relit pour ecrire : le debut du message n'est pas perdu."""
         start = self._clock - len(a)          # ce qui a ete ecrit pendant ces 2 s est reecrit
+        self._pending.clear()
         while self._emitted and self._emitted[-1][0] >= start:
             for _ in range(min(self._emitted.pop()[1], len(self.text))):
                 self.text.pop()
@@ -295,8 +363,8 @@ class MorseDecoder:
             self.char_done = self.word_done = True
             self.marks.clear()
             i = 0
-            while i + WIN <= len(a):
-                self._measure(a[i:i + WIN])
+            while i + self.win <= len(a):
+                self._measure(a[i:i + self.win])
                 i += HOP
         self._mute = False
         self._carry = a[i:].copy()
@@ -304,12 +372,12 @@ class MorseDecoder:
 
     def _measure(self, w):
         # force de la note (comme Goertzel) sur 8 ms, fenetre de Hann
-        if self._ref is None or self._ref[0] != self.freq:
+        n = len(w)
+        if self._ref is None or self._ref[0] != self.freq or len(self._ref[1]) != n:
             ang = 2 * math.pi * self.freq / FS
-            win = np.hanning(WIN)
-            self._ref = (self.freq, win * np.exp(-1j * ang * np.arange(WIN)))
+            self._ref = (self.freq, np.hanning(n) * np.exp(-1j * ang * np.arange(n)))
         z = complex(np.dot(w, self._ref[1]))
-        mag = abs(z) / (WIN / 4)
+        mag = abs(z) / (n / 4)
         self.env = mag
         # regularite de la note : un vrai signal garde la meme phase d'une mesure a l'autre (8 ms plus
         # tard), le bruit et les parasites non. Comptee pendant chaque element (cle baissee).
@@ -322,20 +390,23 @@ class MorseDecoder:
             self.noise = max(1e-7, float(np.percentile(m, 20)))
             self.top = float(np.percentile(m, 97))
         # crete qui suit le signal (montee immediate, descente en ~8 points) : suit le QSB
-        tau = max(0.25, 8 * self.dot)
-        self.peak = max(mag, self.peak * math.exp(-TICK / tau))
-        self.peak = max(self.peak, self.noise * 1.01, 0.25 * self.top)
-        self.snr_db = 20 * math.log10(max(self.top, self.peak) / max(self.noise, 1e-9))
+        tau = max(PEAK_TAU, 8 * self.dot)
+        if self.key or self.run * TICK < 4 * self.dot:      # pendant une pause, la crete ne baisse pas :
+            self.peak = max(mag, self.peak * math.exp(-TICK / tau))     # le 1er trait apres reste juste
+        else:
+            self.peak = max(mag, self.peak)
+        self.peak = max(self.peak, self.noise * 1.01, PEAK_TOP * self.top)
+        self.snr_db = self.tone_db
         self.level = max(0.0, min(1.0, (mag - self.noise) / max(self.peak - self.noise, 1e-9)))
-        squelch = self.snr_db < self.squelch_db or self.peak < 2.5 * self.noise                 # rien qui ressemble a un signal
-        hi = self.noise + 0.50 * (self.peak - self.noise)
-        lo = self.noise + 0.35 * (self.peak - self.noise)
+        squelch = self.peak < 1.5 * self.noise          # le vrai squelch est applique aux lettres (_judge)                 # rien qui ressemble a un signal
+        hi = self.noise + TH_HI * (self.peak - self.noise)
+        lo = self.noise + TH_LO * (self.peak - self.noise)
         on = (not squelch) and (mag > (lo if self.key else hi))
         # regularite de la note pendant l'element en cours (voir plus haut)
         if not on and not self.key:
             self._coh_num, self._coh_den, self._coh_n = 0j, 0.0, 0
-        elif on and len(self._zs) >= 3:
-            z2 = self._zs[-3]
+        elif on and len(self._zs) > COH_LAG:
+            z2 = self._zs[0]
             self._coh_num += z * z2.conjugate()
             self._coh_den += abs(z) * abs(z2)
             self._coh_n += 1
@@ -367,7 +438,7 @@ class MorseDecoder:
 
     # ------------------------------------------------------------------ durees -> lettres
     def _mark(self, d):
-        if d < max(0.012, self.dot * 0.3):        # craquement : ignore
+        if d < max(0.012, self.dot * MIN_MARK):   # craquement, bouffee de bruit : ignore
             return
         self.last_activity = time.time()
         self.marks.append(d)

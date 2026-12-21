@@ -18,6 +18,8 @@ MSG = "CQ CQ DE F4GOP F4GOP PSE K 5NN TU 73"
 
 def decode(snd, dec=None, chunk=960):
     dec = dec or morse.MorseDecoder()
+    # 1 s de silence a la fin : le squelch laisse passer les lettres ~0,5 s apres les avoir entendues
+    snd = np.concatenate([snd, np.zeros(48000, np.float32)])
     for i in range(0, len(snd), chunk):
         dec.feed(snd[i:i + chunk])
     return dec
@@ -43,6 +45,21 @@ def decoder_tests():
                 assert out.endswith(MSG[3:]), (wpm, noise, freq, out)
     print("Décodage : %d messages parfaits sur %d" % (ok, total))
     assert ok >= total * 0.9
+    # signal faible dans le bruit de bande (filtre CW 500 Hz) : +3 dB, lisible a l'oreille
+    import difflib
+    txt = "CQ CQ DE F4GOP F4GOP PSE K UR RST 579 579 NAME DENIS QTH FLERS 73 TU"
+    n0 = 48000 * 2
+    sig = np.concatenate([np.zeros(n0), morse.encode(txt, 20, 700, amp=1.0), np.zeros(48000)])
+    X = np.fft.rfft(rng.normal(0, 1, len(sig)))
+    f = np.fft.rfftfreq(len(sig), 1 / 48000)
+    X[(f < 450) | (f > 950)] = 0
+    nz = np.fft.irfft(X, len(sig))
+    nz = nz / np.std(nz) * 0.05
+    x = (sig * 0.05 * np.sqrt(2) * 10 ** (3 / 20) + nz).astype(np.float32)
+    out = " ".join(decode(x).tail(300).split())
+    ratio = difflib.SequenceMatcher(None, out, txt).ratio()
+    print("Signal faible (+3 dB dans 500 Hz) : %.0f %% juste" % (100 * ratio))
+    assert ratio > 0.8, out
     # tous les caracteres : lettres, chiffres, ponctuation, accents, prosignes (<AR>, <SK>, <KN>...)
     for code, ch in morse.MORSE.items():
         for wpm in (18, 28):
@@ -197,11 +214,29 @@ def main():
     mw.clear()
     mw.b_test.click()
     t0 = time.time()
+    peaks = []
     while "K" not in win.cw.tail(100).split("F4GOP")[-1] and time.time() - t0 < 20:
         wait(0.2)
+        sp = win.cw.spectrum
+        if sp is not None:
+            peaks.append(sp[0][int(np.argmax(sp[1]))])
     wait(0.6)
     assert "CQ CQ DE F4GOP F4GOP K" in mw.text.toPlainText(), repr(mw.text.toPlainText())
     assert "CQ" in comp.morse_key[1]
+    # petit spectre : la note du signal y est ; clic = note fixe, double-clic = automatique
+    assert peaks and abs(float(np.median(peaks)) - 650) < 10, peaks
+    from PySide6.QtCore import QPointF as _P
+    x = (650 - 300) / 1200 * mw.spectrum.width()
+    pt = _P(x + 6, 20)
+    mw.spectrum.mousePressEvent(QMouseEvent(QMouseEvent.MouseButtonPress, pt, mw.spectrum.mapToGlobal(pt),
+                                            Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    assert not mw.auto.isChecked() and abs(win.cw.fixed_freq - 650) < 6 and abs(c["freq"] - 650) < 6, c["freq"]
+    mw.spectrum.mouseDoubleClickEvent(None)
+    assert mw.auto.isChecked() and win.cw.fixed_freq is None and c["freq"] == 0
+    # filtre etroit / large
+    mw.filter.setCurrentIndex(mw.filter.findData("etroit"))
+    assert win.cw.win == morse.FILTERS["etroit"] and c["filter"] == "etroit"
+    mw.filter.setCurrentIndex(mw.filter.findData("moyen"))
     shot("2_fenetre_decodeur.png", mw)
     shot("1_morse_sur_la_video.png")
 
@@ -211,6 +246,7 @@ def main():
         {QMouseEvent.MouseButtonPress: pv.mousePressEvent, QMouseEvent.MouseMove: pv.mouseMoveEvent,
          QMouseEvent.MouseButtonRelease: pv.mouseReleaseEvent}[kind](ev)
 
+    from PySide6.QtGui import QMouseEvent  # noqa
     # glisser le texte vers le haut, puis l'agrandir par le coin
     r = pv.box_on_screen("morse")
     mid = QPointF(r[0] + r[2] / 2, r[1] + r[3] / 2)
@@ -236,7 +272,7 @@ def main():
 
     # squelch reglable dans la fenetre, garde dans les reglages
     mw.squelch.setValue(26)
-    assert win.cw.squelch_db == 26 and config.load_config()["images"]["morse"]["squelch"] == 26
+    assert win.cw.squelch_db == 26 and config.load_config()["images"]["morse"]["squelch_db"] == 26
     # enregistrement de 30 s du son ecoute (raccourci a 0,3 s pour l'essai)
     win.cw.start_record(0.3)
     mw.recording, mw.rec_t0 = True, time.time()
