@@ -666,7 +666,9 @@ class MainWindow(QMainWindow):
         self.cfg, self.journal, self.debug = cfg, journal, debug
         self.default_style = default_style
         self.station = None
-        self.cw = morse.MorseDecoder(freq=(cfg["images"].get("morse") or {}).get("freq") or None)   # 0.19.0
+        _mc = cfg["images"].get("morse") or {}
+        self.cw = morse.MorseDecoder(freq=_mc.get("freq") or None,                    # 0.19.0
+                                     squelch=_mc.get("squelch", morse.SQUELCH_DB))
         self.morse_win = None
         self.seen = 0
         self.slow_since = None
@@ -1681,15 +1683,28 @@ class MorseWindow(QDialog):
         self.led.setToolTip(tr("Allumé quand la clé est baissée (signal reçu)"))
         self.stats = QLabel("")
         self.stats.setFont(QFont("Consolas", 10))
-        self.bar = QProgressBar()
-        self.bar.setRange(0, 40)
-        self.bar.setTextVisible(False)
-        self.bar.setMaximumHeight(10)
-        self.bar.setToolTip(tr("Force du signal au-dessus du bruit"))
         info.addWidget(self.led)
         info.addWidget(self.stats, 1)
-        info.addWidget(self.bar)
         lay.addLayout(info)
+        # squelch : en dessous de ce rapport signal / bruit, rien n'est decode (pas de lettres sur le bruit)
+        sq = QGridLayout()
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 40)
+        self.bar.setFormat("%v dB")
+        self.bar.setMaximumHeight(16)
+        self.bar.setToolTip(tr("Signal au-dessus du bruit, en dB. Le décodage ne se fait que quand la barre "
+                               "dépasse le squelch."))
+        self.squelch = QSlider(Qt.Horizontal)
+        self.squelch.setRange(6, 40)
+        self.squelch.setValue(int(c.get("squelch", morse.SQUELCH_DB)))
+        self.squelch.setToolTip(tr("Montez le squelch jusqu'à ce que plus rien ne s'écrive sur le bruit seul"))
+        self.sq_label = QLabel("")
+        sq.addWidget(QLabel(tr("Signal")), 0, 0)
+        sq.addWidget(self.bar, 0, 1)
+        sq.addWidget(QLabel(tr("Squelch")), 1, 0)
+        sq.addWidget(self.squelch, 1, 1)
+        sq.addWidget(self.sq_label, 1, 2)
+        lay.addLayout(sq)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         ft = QFont("Consolas", 13)
@@ -1707,7 +1722,11 @@ class MorseWindow(QDialog):
         self.b_test.setToolTip(tr("Envoie un appel CQ en morse dans le décodeur, pour voir s'il marche "
                                   "sans signal sur le poste"))
         self.b_test.clicked.connect(self.test)
-        for b in (b_clear, b_copy, self.b_test):
+        self.b_rec = QPushButton(tr("Enregistrer 30 s"))
+        self.b_rec.setToolTip(tr("Enregistre 30 secondes du son écouté dans un fichier WAV sur le bureau, "
+                                 "pour l'envoyer à F4GOP et améliorer le décodeur"))
+        self.b_rec.clicked.connect(self.record)
+        for b in (b_clear, b_copy, self.b_test, self.b_rec):
             row.addWidget(b)
         row.addStretch(1)
         lay.addLayout(row)
@@ -1749,7 +1768,7 @@ class MorseWindow(QDialog):
         bb.rejected.connect(self.close)
         lay.addWidget(bb)
         self.setMinimumWidth(440)
-        self.resize(480, 600)
+        self.resize(480, 680)
 
         self.sync()
         self.channel.currentIndexChanged.connect(self.set_channel)
@@ -1760,7 +1779,10 @@ class MorseWindow(QDialog):
             w.toggled.connect(self.apply)
         self.lines.valueChanged.connect(self.apply)
         self.opacity.valueChanged.connect(self.apply)
+        self.squelch.valueChanged.connect(self.set_squelch)
+        self.set_squelch(self.squelch.value(), save=False)
         self.freq.setEnabled(not self.auto.isChecked())
+        self.recording = False
         self.shown_total = None
         self.testing = None
         self.timer = QTimer(self)
@@ -1804,6 +1826,38 @@ class MorseWindow(QDialog):
         self.dec.set_freq(hz or None)
         self.dec.restart()
         save_config(self.cfg)
+
+    def set_squelch(self, v, save=True):
+        self.dec.squelch_db = float(v)
+        self.mc()["squelch"] = int(v)
+        self.sq_label.setText("%d dB" % v)
+        if save:
+            save_config(self.cfg)
+
+    def record(self):
+        self.dec.start_record(30)
+        self.recording = True
+        self.rec_t0 = time.time()
+        self.b_rec.setEnabled(False)
+
+    def _save_record(self, snd):
+        import wave
+        from PySide6.QtCore import QStandardPaths
+        folder = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation) or os.path.expanduser("~")
+        path = os.path.join(folder, "LiveCam_CW_%s.wav" % time.strftime("%Y%m%d_%H%M%S"))
+        try:
+            with wave.open(path, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(48000)
+                import numpy as np
+                w.writeframes((np.clip(snd, -1, 1) * 32767).astype("<i2").tobytes())
+            self.win.journal.write(tr("Son enregistré : %s") % path)
+            QMessageBox.information(self, APP_NAME, tr("Son enregistré (30 s) :\n%s") % path)
+        except OSError as e:
+            self.win.journal.write(tr("Enregistrement impossible : %s") % e)
+        self.b_rec.setText(tr("Enregistrer 30 s"))
+        self.b_rec.setEnabled(True)
 
     def clear(self):
         self.dec.reset()
@@ -1850,6 +1904,18 @@ class MorseWindow(QDialog):
         self.led.setStyleSheet("color:%s; font-size:16px;" % (acc if on else "#555555"))
         snr = d.snr_db if d.top > 0 else 0.0
         self.bar.setValue(int(max(0, min(40, snr))))
+        open_ = snr >= d.squelch_db
+        self.bar.setStyleSheet("QProgressBar::chunk { background:%s; }" % (acc if open_ else "#888888"))
+        if self.recording:
+            if d.rec_left > 0 and time.time() - self.rec_t0 > 35:     # pas de son (poste sans carte son)
+                d.rec_left = 0
+            if d.rec_left > 0:
+                self.b_rec.setText(tr("Enregistrement... %d s") % (d.rec_left // 48000 + 1))
+            else:
+                snd = d.take_record()
+                if snd is not None:
+                    self.recording = False
+                    self._save_record(snd)
         heard = time.time() - d.last_activity < 5
         if heard:
             self.stats.setText(tr("Note %d Hz · %d mots/min") % (round(d.freq), round(d.wpm)))

@@ -101,7 +101,7 @@ DEFAULT_CONFIG = {
         # freq = note fixe en Hz (0 = trouvee toute seule)
         "morse": {"enabled": False, "corner": "bas-gauche", "pos": None, "size": 45, "opacity": 100,
                   "fg": "#FFD24A", "bg": "#101820", "box": True, "lines": 2, "wpm": True,
-                  "channel": 0, "freq": 0},
+                  "channel": 0, "freq": 0, "squelch": 20},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",

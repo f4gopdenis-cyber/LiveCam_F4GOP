@@ -53,9 +53,33 @@ def decoder_tests():
     d = decode(np.concatenate([np.zeros(24000, np.float32), x, np.zeros(24000, np.float32)]))
     out = d.tail(200)
     assert "DE F4GOP TEST" in out and "NOW AT THIRTY WPM 73 SK" in out and abs(d.freq - 700) < 15, out
-    # pas de texte avec du bruit seul
+    # pas de texte avec du bruit seul : bruit blanc, puis bruit de bande filtre (CW 500 Hz) avec parasites
     d = decode(rng.normal(0, 0.1, 48000 * 5).astype(np.float32))
     assert len(d.tail(100).strip()) <= 2, repr(d.tail(100))
+    n = 48000 * 20
+    X = np.fft.rfft(rng.normal(0, 1, n))
+    f = np.fft.rfftfreq(n, 1 / 48000)
+    X[(f < 450) | (f > 950)] = 0
+    y = np.fft.irfft(X, n)
+    y = y / np.std(y) * 0.1
+    for _ in range(60):                                       # parasites (QRN)
+        i = rng.integers(0, n - 2000)
+        y[i:i + rng.integers(100, 1500)] *= rng.uniform(2, 6)
+    y *= 0.7 + 0.3 * np.sin(2 * np.pi * 0.2 * np.arange(n) / 48000)
+    d = decode(y.astype(np.float32))
+    assert len(d.tail(500).replace(" ", "")) <= 2, repr(d.tail(500))
+    # petits trous dans les traits (QSB rapide, AGC du poste) : M ne doit plus etre lu W
+    txt = "MM MMM TEST M5M MMM DE F4GOP 73 M"
+    for wpm in (15, 20):
+        snd = np.concatenate([np.zeros(24000, np.float32), morse.encode(txt, wpm, 650, amp=.3),
+                              np.zeros(24000, np.float32)])
+        on = np.flatnonzero(np.abs(snd) > 0.05)
+        for _ in range(40):
+            i = on[rng.integers(len(on))]
+            snd[i:i + int(rng.uniform(0.004, 0.010) * 48000)] *= 0.15
+        snd = (snd + rng.normal(0, 0.05, len(snd))).astype(np.float32)
+        out = decode(snd).tail(100).strip()
+        assert out == txt, (wpm, out)
     # note fixe a la main : l'autre signal est ignore
     mix = np.concatenate([np.zeros(24000, np.float32), morse.encode("TEST", 20, 600, amp=.3)])
     mix = mix + np.pad(morse.encode("OOOO", 20, 1000, amp=.3), (0, len(mix)))[:len(mix)]
@@ -199,6 +223,18 @@ def main():
     pv.leaveEvent(None)
     wait(0.6)
     shot("3_deplace_et_agrandi.png")
+
+    # squelch reglable dans la fenetre, garde dans les reglages
+    mw.squelch.setValue(26)
+    assert win.cw.squelch_db == 26 and config.load_config()["images"]["morse"]["squelch"] == 26
+    # enregistrement de 30 s du son ecoute (raccourci a 0,3 s pour l'essai)
+    win.cw.start_record(0.3)
+    mw.recording, mw.rec_t0 = True, time.time()
+    win.cw.feed(np.zeros(48000, np.float32))
+    saved_wav = []
+    mw._save_record = lambda snd: (saved_wav.append(snd), setattr(mw, "recording", False))
+    wait(0.3)
+    assert saved_wav and len(saved_wav[0]) == int(0.3 * 48000), saved_wav
 
     # reglages de l'encadre : 3 lignes, autre couleur ; gardes au prochain demarrage
     mw.lines.setValue(3)

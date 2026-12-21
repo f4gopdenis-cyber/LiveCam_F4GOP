@@ -39,6 +39,7 @@ DECIM = 6                # 48000 / 6
 WIN = 64                 # 8 ms : fenetre de mesure
 HOP = 32                 # 4 ms : pas de mesure
 TICK = HOP / FS          # duree d'un pas (s)
+SQUELCH_DB = 20          # squelch par defaut (reglable dans la fenetre du decodeur)
 
 
 def wpm_from_dot(dot_s):
@@ -88,11 +89,14 @@ def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, farnsworth=None):
 class MorseDecoder:
     """Decodeur de morse. feed() recoit le son (mono ou stereo, 48 kHz, float32)."""
 
-    def __init__(self, freq=None, max_chars=4000):
+    def __init__(self, freq=None, max_chars=4000, squelch=SQUELCH_DB):
         self.lock = threading.Lock()
+        self.squelch_db = float(squelch)     # 0.19.0 : en dessous (signal / bruit en dB), rien n'est decode
+        self.min_coh = 0.75                  # regularite minimale de la note pendant un point ou un trait
         self.fixed_freq = freq               # None = note trouvee toute seule
         self.max_chars = max_chars
         self.listening = False               # la fenetre du decodeur est ouverte
+        self.rec, self.rec_left = None, 0    # enregistrement du son (bouton « Enregistrer 30 s »)
         self.testing = False                 # bouton « Essai » : le son du poste est mis de cote
         self.reset()
 
@@ -122,7 +126,7 @@ class MorseDecoder:
         self.key = False
         self.run = 0                     # nombre de pas dans l'etat actuel
         self.dot = 0.060                 # 20 mots/minute pour commencer
-        self.marks = collections.deque(maxlen=24)
+        self.marks = collections.deque(maxlen=12)
         self.symbol = ""
         self.char_done = True
         self.word_done = True
@@ -136,6 +140,11 @@ class MorseDecoder:
         self.top = 0.0
         self._relearn = 0
         self._lock_emitted = 0
+        self._zs = collections.deque(maxlen=3)
+        self._pend = 0
+        self._coh_num, self._coh_den, self._coh_n = 0j, 0.0, 0
+        self._gap_before = 0
+        self.last_coh = 0.0
 
     def set_freq(self, freq):
         """Note fixe (Hz), ou None pour la trouver toute seule."""
@@ -168,10 +177,29 @@ class MorseDecoder:
             self.total += 1
 
     # ------------------------------------------------------------------ son
+    def start_record(self, seconds=30):
+        """Enregistre le son ecoute (pour l'envoyer et ameliorer le decodeur)."""
+        with self.lock:
+            self.rec = []
+            self.rec_left = int(seconds * 48000)
+
+    def take_record(self):
+        """Son enregistre (float32 mono 48 kHz) quand c'est fini, sinon None."""
+        with self.lock:
+            if self.rec is None or self.rec_left > 0:
+                return None
+            out = np.concatenate(self.rec) if self.rec else np.zeros(0, np.float32)
+            self.rec = None
+            return out
+
     def feed(self, data, rate=48000):
         x = np.asarray(data, np.float32)
         if x.ndim == 2:
             x = x.mean(axis=1)
+        if self.rec is not None and self.rec_left > 0:
+            part = x[:self.rec_left].copy()
+            self.rec.append(part)
+            self.rec_left -= len(part)
         dec = DECIM if rate == 48000 else max(1, int(round(rate / FS)))
         with self.lock:
             # reduction a 8 kHz : moyenne de dec echantillons (suffit pour une note < 1,5 kHz)
@@ -240,6 +268,8 @@ class MorseDecoder:
         for emit in (False, True):
             self._mute = not emit
             self.key, self.run, self.symbol = False, 0, ""
+            self._coh_num, self._coh_den, self._coh_n, self._gap_before = 0j, 0.0, 0, 0
+            self._pend = 0
             self.char_done = self.word_done = True
             self.marks.clear()
             for i in range(0, len(a) - WIN + 1, HOP):
@@ -253,8 +283,12 @@ class MorseDecoder:
             ang = 2 * math.pi * self.freq / FS
             win = np.hanning(WIN)
             self._ref = (self.freq, win * np.exp(-1j * ang * np.arange(WIN)))
-        mag = abs(complex(np.dot(w, self._ref[1]))) / (WIN / 4)
+        z = complex(np.dot(w, self._ref[1]))
+        mag = abs(z) / (WIN / 4)
         self.env = mag
+        # regularite de la note : un vrai signal garde la meme phase d'une mesure a l'autre (8 ms plus
+        # tard), le bruit et les parasites non. Comptee pendant chaque element (cle baissee).
+        self._zs.append(z)
         # niveaux sur les 2 dernieres secondes : le bruit = les creux, le signal = les cretes
         self._mags.append(mag)
         self._nmeas += 1
@@ -268,22 +302,43 @@ class MorseDecoder:
         self.peak = max(self.peak, self.noise * 1.01, 0.25 * self.top)
         self.snr_db = 20 * math.log10(max(self.top, self.peak) / max(self.noise, 1e-9))
         self.level = max(0.0, min(1.0, (mag - self.noise) / max(self.peak - self.noise, 1e-9)))
-        squelch = self.snr_db < 15 or self.peak < 2.5 * self.noise                 # rien qui ressemble a un signal
+        squelch = self.snr_db < self.squelch_db or self.peak < 2.5 * self.noise                 # rien qui ressemble a un signal
         hi = self.noise + 0.50 * (self.peak - self.noise)
         lo = self.noise + 0.35 * (self.peak - self.noise)
         on = (not squelch) and (mag > (lo if self.key else hi))
+        # regularite de la note pendant l'element en cours (voir plus haut)
+        if not on and not self.key:
+            self._coh_num, self._coh_den, self._coh_n = 0j, 0.0, 0
+        elif on and len(self._zs) >= 3:
+            z2 = self._zs[-3]
+            self._coh_num += z * z2.conjugate()
+            self._coh_den += abs(z) * abs(z2)
+            self._coh_n += 1
+        # un changement n'est pris que s'il dure ~0,4 point : un petit trou dans un trait (QSB,
+        # AGC du poste) ne le coupe plus en point + trait (M lu W), un craquement ne fait plus de point
+        need = max(2, int(round(0.35 * self.dot / TICK)))
         if on == self.key:
-            self.run += 1
-            if not on:
-                self._silence(self.run * TICK)
-            return
-        dur = self.run * TICK
-        if self.key:
-            self._mark(dur)
+            self.run += self._pend + 1
+            self._pend = 0
         else:
-            self._space(dur)
-        self.key = on
-        self.run = 1
+            self._pend += 1
+            if self._pend < need:
+                return
+            dur = self.run * TICK
+            if self.key:
+                coh = abs(self._coh_num) / self._coh_den if self._coh_den > 0 and self._coh_n >= 2 else 0.0
+                self.last_coh = coh
+                if coh >= self.min_coh:
+                    self._mark(dur)
+                    self.key, self.run, self._pend = False, self._pend, 0
+                else:                             # bruit : on fait comme si la cle etait restee levee
+                    self.key, self.run, self._pend = False, self._gap_before + self.run + self._pend, 0
+            else:
+                self._space(dur)
+                self._gap_before = self.run
+                self.key, self.run, self._pend = True, self._pend, 0
+        if not self.key:
+            self._silence(self.run * TICK)
 
     # ------------------------------------------------------------------ durees -> lettres
     def _mark(self, d):
@@ -292,14 +347,15 @@ class MorseDecoder:
         self.last_activity = time.time()
         self.marks.append(d)
         thr = 2.0 * self.dot
-        m = sorted(self.marks)
+        m = sorted(x for x in self.marks if x >= 0.3 * float(np.median(self.marks)))     # sans les bouts (trous, craquements)
         if len(m) >= 2 and m[-1] > 2.0 * m[0]:
             # points et traits deja entendus : on coupe a l'endroit du plus grand ecart
             k = max(range(1, len(m)), key=lambda i: m[i] / m[i - 1])
             s, l = float(np.median(m[:k])), float(np.median(m[k:]))
-            if l > 2.0 * s:
+            if 2.0 < l / s < 5.0:                 # un trait vaut ~3 points (2 a 5 a la main)
                 thr = math.sqrt(s * l)
-                self.dot += ((s + l / 3) / 2 - self.dot) * 0.5
+                # les traits (longs) donnent la vitesse plus surement que les points
+                self.dot += ((0.3 * s + 0.7 * l / 3) - self.dot) * 0.5
         if d < thr:
             self.symbol += "."
             dot_est = d
