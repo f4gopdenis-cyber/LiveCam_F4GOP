@@ -1,5 +1,11 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.4 — fenêtre réductible
+
+- La **fenêtre principale** peut être réduite bien davantage, en largeur comme en hauteur. Avant, la hauteur des commandes (Scène, Caméra, Postes, Son, Twitch) et la taille de l'aperçu bloquaient la réduction.
+- Quand la fenêtre est basse, la colonne des **commandes défile** (molette ou barre de défilement) ; dans ce cas la molette ne change pas le volume au passage.
+- À l'ouverture, la fenêtre prend la hauteur nécessaire pour tout montrer, sans dépasser l'écran.
+
 ## Version 0.19.2 — effacer le texte morse au clic droit
 
 - **Clic droit** sur le texte morse de l'aperçu (bande ou fenêtre du décodeur incrustée) : « **Effacer le texte décodé** » efface le texte sur la vidéo et dans la fenêtre, quand on veut. Le décodeur garde la note et la vitesse apprises.

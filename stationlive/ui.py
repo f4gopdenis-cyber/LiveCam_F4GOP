@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter,
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-                               QPushButton, QRadioButton, QSlider, QSpinBox, QTabWidget,
+                               QPushButton, QRadioButton, QScrollArea, QSlider, QSpinBox, QTabWidget,
                                QVBoxLayout, QWidget, QColorDialog, QFileDialog, QDoubleSpinBox, QToolTip)
 
 from . import audio as audio_mod
@@ -802,6 +802,47 @@ class PreviewLabel(QLabel):
         self.update()
 
 
+class ControlsArea(QScrollArea):
+    """0.19.4 : colonne des commandes. Quand la fenetre est trop basse, elle defile au lieu de
+    bloquer la reduction de la fenetre."""
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.setObjectName("controls")
+        self.setFrameShape(QScrollArea.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setWidgetResizable(True)
+        self.setWidget(panel)
+        self.setStyleSheet("QScrollArea#controls { background:transparent; border:none; }")
+        self.viewport().setAutoFillBackground(False)
+        panel.setAutoFillBackground(False)
+        self.verticalScrollBar().rangeChanged.connect(self._fit_width)
+        self._fit_width()
+
+    def scrolling(self):
+        return self.verticalScrollBar().maximum() > 0
+
+    def _fit_width(self, *_):
+        """La barre de defilement se met a cote des commandes, pas par-dessus."""
+        bar = self.verticalScrollBar().sizeHint().width() if self.scrolling() else 0
+        self.setFixedWidth(self.panel.width() + bar)
+
+
+class VolumeSlider(QSlider):
+    """0.19.4 : quand la colonne defile, la molette fait defiler sans changer le volume au passage."""
+
+    def __init__(self, area):
+        super().__init__(Qt.Horizontal)
+        self.area = area
+
+    def wheelEvent(self, ev):
+        if self.area.scrolling():
+            ev.ignore()
+        else:
+            super().wheelEvent(ev)
+
+
 # =============================================================================
 # Fenetre principale
 # =============================================================================
@@ -828,7 +869,7 @@ class MainWindow(QMainWindow):
         left = QVBoxLayout()
         root.addLayout(left, 1)
         self.preview = PreviewLabel(self)
-        self.preview.setMinimumSize(768, 432)
+        self.preview.setMinimumSize(320, 180)            # 0.19.4 : 768 x 432 avant
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setStyleSheet("background:#111;")
         self.upd_bar = QWidget()
@@ -854,6 +895,7 @@ class MainWindow(QMainWindow):
         left.addWidget(self.preview, 1)
         self.status = QLabel(tr("Prêt"))
         self.status.setFont(mono(11, True))
+        self.status.setMinimumWidth(1)                   # 0.19.4 : coupe a droite, ne bloque plus la largeur
         left.addWidget(self.status)
         self.warning = QLabel("")
         self.warning.setStyleSheet("font-weight:bold;")
@@ -863,6 +905,7 @@ class MainWindow(QMainWindow):
         self.log.setReadOnly(True)
         self.log.setFont(mono(9))
         self.log.setMaximumHeight(120)
+        self.log.setMinimumHeight(40)
         left.addWidget(self.log)
 
         # ---- colonne droite : commandes
@@ -870,7 +913,8 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         panel.setLayout(right)
         panel.setFixedWidth(366)
-        root.addWidget(panel)
+        self.controls = ControlsArea(panel)
+        root.addWidget(self.controls)
 
         g = QGroupBox(tr("Scène"))
         v = QVBoxLayout(g)
@@ -1005,6 +1049,13 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(4000, lambda: self.check_updates(manual=False))
         QTimer.singleShot(2500, self.offer_ffmpeg)            # 0.7.2
 
+    def start_size(self):
+        """0.19.4 : taille a l'ouverture : toutes les commandes visibles si l'ecran est assez haut."""
+        m = self.centralWidget().layout().contentsMargins()
+        need = self.controls.panel.sizeHint().height() + m.top() + m.bottom()
+        room = self.screen().availableGeometry().height() - 40      # barre de titre
+        self.resize(1280, max(480, min(max(760, need), room)))
+
     # ---------------------------------------------------------------- FFmpeg
     def offer_ffmpeg(self):
         """0.7.2 : FFmpeg est fourni avec LiveCam ; s'il manque quand même (lancé depuis les sources,
@@ -1113,7 +1164,7 @@ class MainWindow(QMainWindow):
             bar.setRange(0, 60)
             bar.setTextVisible(False)
             bar.setMaximumHeight(12)
-            gain = QSlider(Qt.Horizontal)
+            gain = VolumeSlider(self.controls)
             gain.setRange(0, 200)
             gain.setValue(int(float(ch.cfg.get("gain", 1.0)) * 100))
             gain.setToolTip(tr("Volume"))
@@ -1563,6 +1614,10 @@ class MainWindow(QMainWindow):
         self.seen, lines = self.journal.since(self.seen)
         for line in lines:
             self.log.appendPlainText(line)
+
+        # 0.19.4 : fenetre etroite : l'avertissement sur plusieurs lignes garde sa place sous l'apercu
+        self.warning.setMinimumHeight(self.warning.heightForWidth(self.warning.width()) if self.warning.text() else 0)
+        self.status.setToolTip(self.status.text())       # texte entier si la fenetre est etroite
 
         state = self.station.rig_state()
         self.rig_panel.set_state(state)

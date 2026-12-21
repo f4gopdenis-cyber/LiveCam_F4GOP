@@ -211,7 +211,7 @@ def main():
     from stationlive.theme import remember_system_look
     remember_system_look(app)                     # couleurs de Windows (clair ou sombre)
     win = MainWindow(cfg, journal, args.debug, default_style)
-    win.resize(1280, 760)
+    win.start_size()
     win.show()
 
     if args.screenshot:
