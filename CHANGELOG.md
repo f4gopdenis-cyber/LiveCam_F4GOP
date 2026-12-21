@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.5 — guide PDF mis à jour
+
+- Le **guide PDF** (bouton **Guide (PDF)**), en français et en anglais, explique les nouveautés depuis la 0.16 : **bulle de texte** et sa pointe, **GIF animés** collés, **horloge UTC**, arrêt du direct sans question, **décodeur morse** (bande de texte, fenêtre sur la vidéo, clic droit pour effacer).
+- Captures d'écran refaites avec les nouveaux boutons, et tableau « Souris et clavier » complété.
+
+*English: the PDF guide now covers the text bubble, animated GIFs, the UTC clock, stopping the stream without a question and the Morse decoder, with new screenshots.*
+
 ## Version 0.19.4 — fenêtre réductible
 
 - La **fenêtre principale** peut être réduite bien davantage, en largeur comme en hauteur. Avant, la hauteur des commandes (Scène, Caméra, Postes, Son, Twitch) et la taille de l'aperçu bloquaient la réduction.

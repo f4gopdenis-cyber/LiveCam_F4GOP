@@ -34,6 +34,9 @@ def trim(path, margin=10):
 
 def run(lang):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ["TZ"] = "Europe/Paris"       # heure locale de l'horloge UTC
+    if hasattr(time, "tzset"):
+        time.tzset()
     tmp = tempfile.mkdtemp()
     os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = tmp
     os.makedirs(os.path.join(tmp, "LiveCamF4GOP"))
@@ -67,6 +70,10 @@ def run(lang):
         "text": tr("Peu nuageux"), "icon": "soleil_nuage", "time": time.time(), "place": "Flers"}
 
     app = QApplication.instance() or QApplication([])
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+    qt_tr = QTranslator(app)                # boutons de Qt (Annuler...) traduits, comme dans station_live.py
+    if qt_tr.load("qtbase_" + lang, QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(qt_tr)
     from stationlive.ui import MainWindow, SettingsDialog
     cfg = config.load_config()
     cfg.update(demo_rigs=True, scene="camera", active_cameras=[0])
@@ -171,6 +178,64 @@ def run(lang):
     QApplication.sendEvent(win.preview, ev)
     video("image_collee")
     win.remove_pasted_image()
+
+    def hover(key, tip=False):
+        """Souris sur un élément de l'aperçu : cadre pointillé, carré orange (et rond de la pointe)."""
+        wait(0.6)
+        if tip:
+            p = QPointF(*win.preview.tip_on_screen()[:2])
+        else:
+            r = win.preview.box_on_screen(key)
+            p = QPointF(r[0] + r[2] / 2, r[1] + r[3] / 2)
+        ev = QMouseEvent(QMouseEvent.MouseMove, p, win.preview.mapToGlobal(p), Qt.NoButton, Qt.NoButton,
+                         Qt.NoModifier)
+        QApplication.sendEvent(win.preview, ev)
+
+    def dialog(dlg, name):
+        dlg.show()
+        wait(0.6)
+        dlg.grab().save(os.path.join(IMG, "%s_%s.png" % (lang, name)))
+        dlg.accept()
+
+    # bulle de texte (0.16) : pointe dirigée vers le poste, puis sa fenêtre
+    from stationlive.ui import BubbleDialog, ClockDialog
+    b = cfg["images"]["bulle"]
+    b.update(enabled=True, corner="libre", pos=[0.52, 0.10], size=34, tip=[-0.08, 0.36],
+             text="Bonjour à tous,\nQRV sur 40 m !" if fr else "Hello everyone,\nQRV on 40 m!")
+    hover("bulle")
+    video("bulle")
+    dialog(BubbleDialog(b, win), "bulle_fenetre")
+    b["enabled"] = False
+
+    # horloge UTC (0.18) et sa fenêtre
+    h = cfg["images"]["horloge"]
+    h.update(enabled=True, corner="libre", pos=[0.72, 0.13], size=24, seconds=True, date=True)
+    cfg["weather"]["enabled"] = True
+    hover("horloge")
+    video("horloge")
+    dialog(ClockDialog(h, win), "horloge_fenetre")
+    h["enabled"] = False
+    cfg["weather"]["enabled"] = False
+
+    # décodeur morse (0.19) : bouton Essai, puis le texte en bande et la fenêtre sur la vidéo
+    m = cfg["images"]["morse"]
+    win.toggle_extra("morse", True)
+    win.open_morse()
+    mw = win.morse_win
+    mw.b_test.click()
+    t0 = time.time()
+    while not win.cw.tail(100).rstrip().endswith(" K") and time.time() - t0 < 25:
+        wait(0.1)
+    wait(0.4)
+    mw.grab().save(os.path.join(IMG, "%s_morse_fenetre.png" % lang))
+    win.preview.leaveEvent(None)
+    video("morse_bande")
+    m["pos"], m["corner"] = [0.02, 0.03], "libre"
+    mw.panel.setChecked(True)
+    wait(0.6)
+    video("morse_video")
+    mw.close()
+    win.toggle_extra("morse", False)
 
     # réglages
     cfg["weather"]["text_color"] = "#FFD24A"
