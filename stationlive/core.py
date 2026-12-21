@@ -437,7 +437,7 @@ class Compositor(threading.Thread):
             self.morse_p = None
             return
         try:
-            n = max(1, min(6, int(mc.get("lines", 2)))) * extras.MORSE_COLS + 40
+            n = max(1, min(6, int(mc.get("lines", 1)))) * extras.MORSE_COLS * 4 + 40   # toute la largeur
             text = dec.tail(n)
             live = bool(dec.key)
             wpm = round(dec.wpm) if dec.total else 0

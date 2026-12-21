@@ -383,7 +383,8 @@ class PreviewLabel(QLabel):
         if grip:                                       # 0.14.0 : tirer le coin = changer la taille
             g = self._geom()
             box = self.win.station.compositor.boxes()[grip]
-            self.resizing = (grip, box, ev.position().x(), g[2])
+            self.resizing = (grip, box, ev.position().x(), g[2], ev.position().y(),
+                             int(self.elem_cfg(grip).get("size", 15)))
             self.setCursor(Qt.SizeFDiagCursor)
             return
         if ev.button() == Qt.LeftButton and self.tip_at(ev.position()):    # 0.16.1 : tirer la pointe
@@ -409,9 +410,18 @@ class PreviewLabel(QLabel):
             self.move_tip(ev.position())
             return
         if self.resizing:
-            key, box, x0, k = self.resizing
+            key, box, x0, k, y0, size0 = self.resizing
             st = self.win.station
             c = self.elem_cfg(key)
+            if key == "morse" and c.get("full", True):  # 0.19.0 : bande pleine largeur : le coin regle la hauteur
+                h = max(8.0, box[3] + (ev.position().y() - y0) / k)
+                c["size"] = max(10, min(90, int(round(size0 * h / box[3]))))
+                c["pos"] = [round(box[0] / st.W, 4), round(box[1] / st.H, 4)]
+                c["corner"] = "libre"
+                QToolTip.showText(self.mapToGlobal(ev.position().toPoint()),
+                                  tr("Taille du texte : %d") % c["size"], self)
+                self.update()
+                return
             w = box[2] + (ev.position().x() - x0) / k
             c["size"] = max(3, min(90, int(round(w * 100 / st.W))))
             c["corner"] = "libre"                       # le coin haut-gauche reste en place
@@ -568,6 +578,12 @@ class PreviewLabel(QLabel):
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
         elif key in ("pip", "pip2"):
             c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
+        elif key == "morse" and c.get("full", True):     # 0.19.0 : bande pleine largeur : taille du texte
+            old = int(c.get("size", 45))
+            c["size"] = max(10, min(90, int(round(old * (1.1 if step > 0 else 1 / 1.1)))))
+            if c["size"] == old:
+                c["size"] = max(10, min(90, old + step))
+            QToolTip.showText(self.mapToGlobal(ev.position().toPoint()), tr("Taille du texte : %d") % c["size"], self)
         elif key in ("colle", "logo", "slideshow", "horloge", "morse"):
             # 0.17.0 : molette = agrandir / reduire d'environ 10 % par cran, autour du milieu de l'image
             st = self.win.station
@@ -1735,9 +1751,14 @@ class MorseWindow(QDialog):
         gf = QFormLayout(g)
         self.show_video = QCheckBox(tr("Afficher le texte sur la vidéo"))
         gf.addRow(self.show_video)
+        self.full = QCheckBox(tr("Toute la largeur de l'image"))
+        self.full.setToolTip(tr("Bande de texte d'un bord à l'autre ; le coin ou la molette règlent la taille "
+                                "du texte"))
+        self.full.setChecked(bool(c.get("full", True)))
+        gf.addRow(self.full)
         self.lines = QSpinBox()
         self.lines.setRange(1, 6)
-        self.lines.setValue(int(c.get("lines", 2)))
+        self.lines.setValue(int(c.get("lines", 1)))
         gf.addRow(tr("Lignes"), self.lines)
         self.show_wpm = QCheckBox(tr("Afficher la vitesse (mots/minute)"))
         self.show_wpm.setChecked(bool(c.get("wpm", True)))
@@ -1775,7 +1796,7 @@ class MorseWindow(QDialog):
         self.auto.toggled.connect(self.set_freq)
         self.freq.valueChanged.connect(self.set_freq)
         self.show_video.toggled.connect(lambda on: self.win.toggle_extra("morse", on))
-        for w in (self.show_wpm, self.box):
+        for w in (self.show_wpm, self.box, self.full):
             w.toggled.connect(self.apply)
         self.lines.valueChanged.connect(self.apply)
         self.opacity.valueChanged.connect(self.apply)
@@ -1808,6 +1829,7 @@ class MorseWindow(QDialog):
 
     def apply(self):
         self.mc().update({"lines": self.lines.value(), "wpm": self.show_wpm.isChecked(),
+                          "full": self.full.isChecked(),
                           "fg": self.fg.property("color"), "bg": self.bg.property("color"),
                           "box": self.box.isChecked(), "opacity": self.opacity.value()})
         self.bg.setEnabled(self.box.isChecked())

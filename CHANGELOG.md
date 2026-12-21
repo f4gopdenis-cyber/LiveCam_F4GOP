@@ -8,7 +8,7 @@
 - **Squelch réglable** : une barre montre la force du signal au-dessus du bruit (en dB) ; en dessous du squelch, rien ne s'écrit. Les parasites et le bruit de bande ne font plus de lettres.
 - Bouton **Enregistrer 30 s** : garde 30 secondes du son écouté dans un fichier WAV sur le bureau, pour l'envoyer à F4GOP et améliorer le décodeur.
 - Bouton **Essai** : envoie « CQ CQ DE (votre indicatif) » en morse dans le décodeur, pour voir que tout marche sans signal sur le poste.
-- Sur l'aperçu, on **fait glisser** le texte pour le placer et on **tire son coin** (ou la molette) pour l'agrandir. Réglages de l'encadré : nombre de lignes, couleur du texte, fond, opacité, vitesse affichée ou non.
+- Le texte s'affiche dans une **bande sur toute la largeur de l'image**, sur une ligne (« CW 23 WPM » au début). Sur l'aperçu, on **fait glisser** la bande vers le haut ou le bas, et on **tire son coin** (ou la molette) pour grossir le texte. Réglages : toute la largeur ou encadré, nombre de lignes, couleur du texte, fond, opacité, vitesse affichée ou non.
 - Le son du poste est décodé même s'il est en **Muet** dans le direct.
 
 *English: new CW button: LiveCam decodes the Morse code received by a radio and shows the text on the video; the Morse decoder window lets you pick the radio, set the pitch (or let it find it), and copy or clear the text; speed is learnt automatically; an adjustable squelch stops letters on noise; a Test button plays a CQ call into the decoder.*
