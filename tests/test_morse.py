@@ -43,6 +43,16 @@ def decoder_tests():
                 assert out.endswith(MSG[3:]), (wpm, noise, freq, out)
     print("Décodage : %d messages parfaits sur %d" % (ok, total))
     assert ok >= total * 0.9
+    # tous les caracteres : lettres, chiffres, ponctuation, accents, prosignes (<AR>, <SK>, <KN>...)
+    for code, ch in morse.MORSE.items():
+        for wpm in (18, 28):
+            snd = np.concatenate([np.zeros(24000, np.float32),
+                                  morse.encode("EE %s TT %s" % (ch, ch), wpm, 650, amp=.3)])
+            out = decode(snd).tail(50).strip()
+            assert out == "EE %s TT %s" % (ch, ch), (code, ch, wpm, out)
+    fr = "ÇA VA ? OUI, TRÈS BIEN. ÉTÉ À FLERS : 73 ! QRZ? F4GOP/P = <AR> <SK>"
+    out = decode(np.concatenate([np.zeros(24000, np.float32), morse.encode(fr, 22, 700, amp=.3)])).tail(200)
+    assert out.strip() == fr, out
     # changement de vitesse, QSB et un 2e signal plus faible a cote
     a = np.concatenate([morse.encode("VVV DE F4GOP TEST", 15, 700, amp=.3),
                         morse.encode("QRQ NOW AT THIRTY WPM 73 SK", 30, 700, amp=.3)])

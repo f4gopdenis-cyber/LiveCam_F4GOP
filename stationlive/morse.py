@@ -17,22 +17,29 @@ import time
 import numpy as np
 
 MORSE = {
+    # lettres
     ".-": "A", "-...": "B", "-.-.": "C", "-..": "D", ".": "E", "..-.": "F", "--.": "G", "....": "H",
     "..": "I", ".---": "J", "-.-": "K", ".-..": "L", "--": "M", "-.": "N", "---": "O", ".--.": "P",
     "--.-": "Q", ".-.": "R", "...": "S", "-": "T", "..-": "U", "...-": "V", ".--": "W", "-..-": "X",
     "-.--": "Y", "--..": "Z",
+    # chiffres
     "-----": "0", ".----": "1", "..---": "2", "...--": "3", "....-": "4", ".....": "5", "-....": "6",
     "--...": "7", "---..": "8", "----.": "9",
-    ".-.-.-": ".", "--..--": ",", "..--..": "?", "-..-.": "/", "-...-": "=", ".-.-.": "+", "-....-": "-",
-    "-.--.": "(", "-.--.-": ")", ".----.": "'", "---...": ":", "-.-.-.": ";", ".-..-.": '"', ".--.-.": "@",
-    "-.-.--": "!", "..--.-": "_",
-    # signes de procedure courants en radio
-    "...-.-": "<SK>", "-.--.": "<KN>", "...-.": "<SN>", "........": "<HH>", ".-...": "<AS>",
-    "-.-.-": "<KA>",
+    # ponctuation (UIT)
+    ".-.-.-": ".", "--..--": ",", "..--..": "?", ".----.": "'", "-.-.--": "!", "-..-.": "/",
+    "-.--.-": ")", "---...": ":", "-.-.-.": ";", "-....-": "-", "..--.-": "_", ".-..-.": '"',
+    "...-..-": "$", ".--.-.": "@", "-...-": "=",
+    # lettres accentuees et autres langues
+    ".--.-": "À", ".-.-": "Ä", "-.-..": "Ç", "----": "CH", "..-..": "É", ".-..-": "È", "--.--": "Ñ",
+    "---.": "Ö", "..--": "Ü", "..--.": "Ð", "--.-.": "Ĝ", ".---.": "Ĵ", "...-.": "Ŝ", ".--..": "Þ",
+    "..-.-": "¿", "--...-": "¡",
+    # signes de procedure (prosignes) employes en radio
+    ".-.-.": "<AR>", "...-.-": "<SK>", "-.--.": "<KN>", ".-...": "<AS>", "-.-.-": "<KA>",
+    "........": "<HH>", "...---...": "<SOS>", "-...-.-": "<BK>", "-.-..-..": "<CL>", "...-.--": "<VA>",
 }
-MORSE["-.--."] = "<KN>"          # « ( » s'emploie surtout comme KN en radio
-TO_MORSE = {v: k for k, v in MORSE.items() if len(v) == 1}
-TO_MORSE["("] = "-.--."
+# pour fabriquer le son (essais, bouton « Essai ») : caracteres simples et prosignes <..>
+TO_MORSE = {v: k for k, v in MORSE.items()}
+TO_MORSE.update({"+": ".-.-.", "(": "-.--.", "&": ".-...", "Å": ".--.-", "Æ": ".-.-"})
 
 FS = 8000                # frequence apres reduction
 DECIM = 6                # 48000 / 6
@@ -52,7 +59,17 @@ def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, farnsworth=None):
     seq = []                                  # (cle baissee ?, duree)
     words = text.upper().split()
     for wi, w in enumerate(words):
-        for ci, ch in enumerate(w):
+        toks = []
+        i = 0
+        while i < len(w):
+            j = w.find(">", i) if w[i] == "<" else -1
+            if j > i:
+                toks.append(w[i:j + 1])
+                i = j + 1
+            else:
+                toks.append(w[i])
+                i += 1
+        for ci, ch in enumerate(toks):
             code = TO_MORSE.get(ch)
             if not code:
                 continue
@@ -60,7 +77,7 @@ def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, farnsworth=None):
                 seq.append((True, dot if e == "." else 3 * dot))
                 if ei < len(code) - 1:
                     seq.append((False, dot))
-            if ci < len(w) - 1:
+            if ci < len(toks) - 1:
                 seq.append((False, 3 * dot))
         if wi < len(words) - 1:
             seq.append((False, 7 * dot))
@@ -139,7 +156,9 @@ class MorseDecoder:
         self._nmeas = 0
         self.top = 0.0
         self._relearn = 0
-        self._lock_emitted = 0
+        self._clock = 0                  # echantillons (8 kHz) recus
+        self._replayed = False
+        self._emitted = collections.deque(maxlen=400)   # (moment, nombre de caracteres) ecrits
         self._zs = collections.deque(maxlen=3)
         self._pend = 0
         self._coh_num, self._coh_den, self._coh_n = 0j, 0.0, 0
@@ -170,8 +189,8 @@ class MorseDecoder:
     def _emit(self, s):
         if self._mute:
             return
-        if self._relearn > 0:
-            self._lock_emitted += len(s)
+        if s:
+            self._emitted.append((self._clock, len(s)))
         for c in s:
             self.text.append(c)
             self.total += 1
@@ -207,8 +226,10 @@ class MorseDecoder:
             n = len(x) // dec * dec
             self._dec_rest = x[n:].copy()
             y = x[:n].reshape(-1, dec).mean(axis=1) if dec > 1 else x[:n]
+            self._replayed = False
             self._remember(y)
-            buf = np.concatenate([self._carry, y])
+            # apres une relecture, y a deja ete mesure : on reprend juste apres la derniere mesure
+            buf = self._carry if self._replayed else np.concatenate([self._carry, y])
             i = 0
             while i + WIN <= len(buf):
                 self._measure(buf[i:i + WIN])
@@ -219,6 +240,7 @@ class MorseDecoder:
         """Garde les 2 dernieres secondes et cherche la note toutes les 0,25 s."""
         self._hist_buf.append(y)
         self._hist_n += len(y)
+        self._clock += len(y)
         while self._hist_n - len(self._hist_buf[0]) >= FS * 2:
             self._hist_n -= len(self._hist_buf.popleft())
         self._since_fft += len(y)
@@ -247,7 +269,6 @@ class MorseDecoder:
         if abs(newf - self.freq) > 40:
             self.freq = newf
             self._relearn = 4                # nouveau signal : on relit les 2 dernieres secondes,
-            self._lock_emitted = 0           # puis encore pendant 1 s (plus de points et de traits connus)
             self._replay(a)
         else:
             self.freq = newf
@@ -258,10 +279,11 @@ class MorseDecoder:
     def _replay(self, a):
         """Nouvelle note trouvee : on reapprend les niveaux et la vitesse sur les 2 dernieres secondes
         (sans rien ecrire), puis on les relit pour ecrire : le debut du message n'est pas perdu."""
-        for _ in range(min(self._lock_emitted, len(self.text))):    # on reecrit ce qui a ete lu depuis
-            self.text.pop()
-            self.total -= 1
-        self._lock_emitted = 0
+        start = self._clock - len(a)          # ce qui a ete ecrit pendant ces 2 s est reecrit
+        while self._emitted and self._emitted[-1][0] >= start:
+            for _ in range(min(self._emitted.pop()[1], len(self.text))):
+                self.text.pop()
+                self.total -= 1
         self.noise, self.peak = 1e-4, 1e-3
         self._mags.clear()
         self._nmeas = 0
@@ -272,10 +294,13 @@ class MorseDecoder:
             self._pend = 0
             self.char_done = self.word_done = True
             self.marks.clear()
-            for i in range(0, len(a) - WIN + 1, HOP):
+            i = 0
+            while i + WIN <= len(a):
                 self._measure(a[i:i + WIN])
+                i += HOP
         self._mute = False
-        self._carry = np.zeros(0, np.float32)
+        self._carry = a[i:].copy()
+        self._replayed = True
 
     def _measure(self, w):
         # force de la note (comme Goertzel) sur 8 ms, fenetre de Hann
@@ -367,7 +392,7 @@ class MorseDecoder:
         self.dot += (dot_est - self.dot) * 0.2
         self.char_done = False
         self.word_done = False
-        if len(self.symbol) > 9:                  # bruit : on oublie
+        if len(self.symbol) > 9:                  # bruit (rien n'a plus de 9 elements, SOS) : on oublie
             self.symbol = ""
             self.char_done = True
 

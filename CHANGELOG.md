@@ -4,6 +4,7 @@
 
 - Nouveau bouton **CW** (fenêtre principale) : LiveCam **décode le morse** reçu par un poste et écrit le texte **sur la vidéo** (aperçu et direct), dans un encadré, avec la vitesse en mots/minute. Les spectateurs lisent le QSO en direct.
 - La fenêtre **Décodeur morse** s'ouvre avec le bouton (ou double-clic sur le texte, ou clic droit sur l'aperçu) : choix du **poste écouté** (Poste 1, 2, 3 ou micro, comme dans Son), **note** trouvée toute seule ou fixée à la main (300 à 1500 Hz), texte décodé en grand, boutons **Effacer** et **Copier**.
+- **Tous les caractères** : lettres, chiffres, ponctuation (. , ? ' ! / ( ) : ; = + - _ " $ @), lettres accentuées (É È À Ç Ä Ö Ü Ñ, CH...) et signes de procédure (<AR> <SK> <KN> <BK> <AS> <KA> <CL> <SOS>, <HH> = erreur).
 - La **vitesse** est apprise toute seule (de 5 à 50 mots/minute environ) et suit l'opérateur s'il accélère ou ralentit. Le décodeur suit le QSB, et les petits trous dans un trait (QSB rapide, AGC) ne le coupent plus en deux (M n'est plus lu W).
 - **Squelch réglable** : une barre montre la force du signal au-dessus du bruit (en dB) ; en dessous du squelch, rien ne s'écrit. Les parasites et le bruit de bande ne font plus de lettres.
 - Bouton **Enregistrer 30 s** : garde 30 secondes du son écouté dans un fichier WAV sur le bureau, pour l'envoyer à F4GOP et améliorer le décodeur.
