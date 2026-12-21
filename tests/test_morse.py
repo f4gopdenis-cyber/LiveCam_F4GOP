@@ -149,6 +149,9 @@ def main():
     p = extras.morse_patch(mc, 1920, 1080, 120, 1.0, "CQ", 20)
     assert p.x < 960 and p.y + p.src.shape[0] <= 1080 - 120
 
+    if os.environ.get("LIVECAM_LANG"):              # captures du guide dans une autre langue
+        from stationlive import i18n
+        i18n.load(os.environ["LIVECAM_LANG"])
     from stationlive.ui import MainWindow, MorseWindow
     cfg = config.load_config()
     assert cfg["images"]["morse"]["enabled"] is False

@@ -101,11 +101,12 @@ def PIC(name, width_mm, caption=None, raw=False):
 def PICS(names, width_mm, caption=None):
     """Deux captures côte à côte, avec une légende commune."""
     cells = []
-    for name in names:
+    widths = width_mm if isinstance(width_mm, (list, tuple)) else [width_mm] * len(names)
+    for name, width_mm in zip(names, widths):
         p = os.path.join(IMG, name)
         w, h = PImage.open(p).size
         cells.append(Image(p, width=width_mm * mm, height=width_mm * mm * h / w))
-    t = Table([cells], colWidths=[(width_mm + 4) * mm] * len(cells))
+    t = Table([cells], colWidths=[(w + 4) * mm for w in widths])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 2),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
     out = [t]
@@ -271,6 +272,20 @@ TXT = {
             "Le zoom et la place sont gardés pour chaque caméra.",
         ],
         "n_zoom_cap": "À gauche, zoom à 200 % ; à droite, image réduite à 60 % et placée en haut à droite.",
+        "n_cw_t": "Décodeur morse (CW)",
+        "n_cw": [
+            "Le bouton <b>CW</b> ouvre le <b>décodeur morse</b> : LiveCam écoute le son d'un poste (choisi en haut "
+            "de la fenêtre) et écrit le texte reçu, avec tous les caractères (lettres, chiffres, ponctuation, "
+            "accents). La <b>note</b> est trouvée toute seule ; un clic sur le <b>spectre</b> choisit un autre "
+            "signal, un double-clic revient en automatique.",
+            "Le <b>squelch</b> évite d'écrire des lettres sur le bruit : monte-le si des caractères apparaissent "
+            "sans CW. Le <b>filtre</b> étroit aide pour les signaux faibles. <b>Essai</b> fait passer un message "
+            "de test ; <b>Enregistrer 30 s</b> garde le son sur le Bureau.",
+            "Sur la vidéo : le texte dans une bande, ou (bouton <b>Réglages de l'affichage…</b>) <b>la fenêtre du "
+            "décodeur elle-même</b>. Ses commandes marchent directement sur l'aperçu ; on la déplace en la "
+            "prenant par le texte, le coin bas-droit change sa taille.",
+        ],
+        "n_cw_cap": "La fenêtre du décodeur, et la même fenêtre incrustée sur la vidéo.",
         "n_power_t": "Puissance et antenne dans le bandeau des postes",
         "n_power": "Juste après le nom du poste, le bandeau montre <b>la puissance</b> (pastille orange, "
                    "<b>rouge pendant l'émission</b>) et <b>l'antenne</b> (pastille verte). Ordre : poste, "
@@ -476,6 +491,20 @@ TXT = {
             "Zoom and place are kept for each camera.",
         ],
         "n_zoom_cap": "Left, 200 % zoom; right, picture reduced to 60 % and placed at the top right.",
+        "n_cw_t": "Morse (CW) decoder",
+        "n_cw": [
+            "The <b>CW</b> button opens the <b>Morse decoder</b>: LiveCam listens to the sound of a radio (chosen "
+            "at the top of the window) and writes the received text, with every character (letters, figures, "
+            "punctuation, accents). The <b>pitch</b> is found automatically; click the <b>spectrum</b> to pick "
+            "another signal, double-click to go back to automatic.",
+            "The <b>squelch</b> stops letters from appearing on noise: raise it if characters show up without "
+            "CW. The narrow <b>filter</b> helps with weak signals. <b>Test</b> plays a test message; "
+            "<b>Record 30 s</b> saves the sound on the Desktop.",
+            "On the video: the text in a band, or (button <b>Display settings…</b>) <b>the decoder window "
+            "itself</b>. Its controls work directly on the preview; drag it by the text to move it, the "
+            "bottom-right corner changes its size.",
+        ],
+        "n_cw_cap": "The decoder window, and the same window shown on the video.",
         "n_power_t": "Power and antenna in the radio banner",
         "n_power": "Right after the radio name, the banner shows <b>the power</b> (orange tag, <b>red while "
                    "transmitting</b>) and <b>the antenna</b> (green tag). Order: radio, power, antenna, "
@@ -605,6 +634,9 @@ def build(lang):
                        + PIC("%s_reglages_bandeau.png" % lang, 115, raw=True)),
           KeepTogether([P(t["n_zoom_t"], "h2")] + BUL(t["n_zoom"])
                        + [PICS(["%s_zoom_200.jpg" % lang, "%s_zoom_reduit.jpg" % lang], 81, t["n_zoom_cap"])]),
+          KeepTogether([P(t["n_cw_t"], "h2")] + BUL(t["n_cw"])
+                       + [PICS(["%s_morse_fenetre.png" % lang, "%s_morse_video.jpg" % lang], [52, 110],
+                               t["n_cw_cap"])]),
           KeepTogether([P(t["n_power_t"], "h2"), P(t["n_power"])]
                        + PIC("%s_bandeau_puissance.jpg" % lang, 150, t["n_power_cap"], raw=True)),
           KeepTogether([P(t["n_paste_t"], "h2")] + BUL(t["n_paste"])

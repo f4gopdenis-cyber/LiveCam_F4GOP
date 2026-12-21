@@ -262,12 +262,12 @@ class MorseDecoder:
         x = np.asarray(data, np.float32)
         if x.ndim == 2:
             x = x.mean(axis=1)
-        if self.rec is not None and self.rec_left > 0:
-            part = x[:self.rec_left].copy()
-            self.rec.append(part)
-            self.rec_left -= len(part)
         dec = DECIM if rate == 48000 else max(1, int(round(rate / FS)))
         with self.lock:
+            if self.rec is not None and self.rec_left > 0:      # sous le verrou : jamais trop long
+                part = x[:self.rec_left].copy()
+                self.rec.append(part)
+                self.rec_left -= len(part)
             # reduction a 8 kHz : moyenne de dec echantillons (suffit pour une note < 1,5 kHz)
             x = np.concatenate([self._dec_rest, x])
             n = len(x) // dec * dec
