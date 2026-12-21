@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.3 — guide PDF mis à jour
+
+- Le **guide PDF** (bouton **Guide (PDF)**), en français et en anglais, explique les nouveautés depuis la 0.16 : **bulle de texte** et sa pointe, **GIF animés** collés, **horloge UTC**, arrêt du direct sans question, **décodeur morse** (bande de texte, fenêtre sur la vidéo, clic droit pour effacer).
+- Captures d'écran refaites avec les nouveaux boutons, et tableau « Souris et clavier » complété.
+
+*English: the PDF guide now covers the text bubble, animated GIFs, the UTC clock, stopping the stream without a question and the Morse decoder, with new screenshots.*
+
 ## Version 0.19.2 — effacer le texte morse au clic droit
 
 - **Clic droit** sur le texte morse de l'aperçu (bande ou fenêtre du décodeur incrustée) : « **Effacer le texte décodé** » efface le texte sur la vidéo et dans la fenêtre, quand on veut. Le décodeur garde la note et la vitesse apprises.

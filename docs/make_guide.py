@@ -1,6 +1,6 @@
 """Guide d'installation de LiveCam F4GOP (PDF), en français et en anglais.
 
-    python docs/make_guide.py 0.15.0  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
+    python docs/make_guide.py 0.19.3  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
 
 Les PDF sont joints au programme (à côté de LiveCam_F4GOP.exe, bouton « Guide (PDF) »).
 Captures : docs/images (principal_*.jpg = photos de la station ; fr_*/en_* = fenêtre et onglets des
@@ -24,7 +24,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
 
 D = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(D, "images")
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.15.0"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.19.3"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
 _LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
@@ -61,9 +61,9 @@ ST = {
     "title": ParagraphStyle("title", fontName="DVB", fontSize=26, leading=32, textColor=NAVY, alignment=TA_CENTER),
     "sub": ParagraphStyle("sub", fontName="DV", fontSize=13, leading=18, textColor=GREEN, alignment=TA_CENTER),
     "center": ParagraphStyle("center", fontName="DV", fontSize=10, leading=14, alignment=TA_CENTER),
-    "h1": ParagraphStyle("h1", fontName="DVB", fontSize=16, leading=20, textColor=NAVY, spaceBefore=6,
+    "h1": ParagraphStyle("h1", keepWithNext=1, fontName="DVB", fontSize=16, leading=20, textColor=NAVY, spaceBefore=6,
                          spaceAfter=8),
-    "h2": ParagraphStyle("h2", fontName="DVB", fontSize=12, leading=16, textColor=GREEN, spaceBefore=8,
+    "h2": ParagraphStyle("h2", keepWithNext=1, fontName="DVB", fontSize=12, leading=16, textColor=GREEN, spaceBefore=8,
                          spaceAfter=4),
     "num": ParagraphStyle("num", fontName="DV", fontSize=10, leading=14, leftIndent=18, bulletIndent=2,
                           spaceAfter=3),
@@ -99,7 +99,7 @@ def PIC(name, width_mm, caption=None, raw=False):
 
 
 def PICS(names, width_mm, caption=None):
-    """Deux captures côte à côte, avec une légende commune."""
+    """Deux captures côte à côte, avec une légende commune (liste, à mettre dans un KeepTogether)."""
     cells = []
     widths = width_mm if isinstance(width_mm, (list, tuple)) else [width_mm] * len(names)
     for name, width_mm in zip(names, widths):
@@ -112,7 +112,7 @@ def PICS(names, width_mm, caption=None):
     out = [t]
     if caption:
         out.append(P(caption, "cap"))
-    return KeepTogether(out)
+    return out
 
 
 def BOX(text, bg=LIGHT, border=GREEN):
@@ -195,13 +195,13 @@ TXT = {
                 "en bas : la <b>scène</b>, les <b>caméras</b>, le S-mètre des <b>postes</b>, le <b>son</b> "
                 "(vumètre, volume, muet) et le bouton <b>DÉMARRER LE DIRECT</b>.",
         "main_cap1": "Scène « Écran et caméra côte à côte » : l'écran du PC à gauche, les deux caméras à droite.",
-        "main_cap2": "La fenêtre en version 0.15 : boutons Météo, Image, Diapo, Bandeau, Contour, Pause, la "
-                     "ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
-        "main_btns": "Les boutons <b>Météo</b>, <b>Image</b>, <b>Diapo</b>, <b>Bandeau</b>, <b>Contour</b> et "
-                     "<b>Pause</b> affichent ou retirent chaque élément, même pendant le direct. Juste en dessous, "
+        "main_cap2": "La fenêtre en version 0.19 : boutons Météo, Image, Diapo, Bulle, UTC, CW, Bandeau, "
+                     "Contour, Pause, la ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
+        "main_btns": "Les boutons <b>Météo</b>, <b>Image</b>, <b>Diapo</b>, <b>Bulle</b>, <b>UTC</b>, <b>CW</b>, "
+                     "<b>Bandeau</b>, <b>Contour</b> et <b>Pause</b> affichent ou retirent chaque élément, même pendant le direct. Juste en dessous, "
                      "les <b>7 boutons de réactions</b> (voir chapitre 6). Dans l'aperçu, fais glisser un élément à "
                      "la souris pour le placer ; la <b>molette</b> change sa taille ; un <b>double-clic</b> le remet "
-                     "à sa place.",
+                     "à sa place, ou ouvre ses réglages (bulle, horloge, morse).",
         "s5": "5. Les réglages, onglet par onglet",
         "set_intro": "Clique sur <b>Réglages…</b> en bas à droite. Pour un premier essai sans radio : onglet "
                      "Station, coche <b>Postes simulés</b>, et onglet Caméras, mets <b>test</b> comme source.",
@@ -284,8 +284,11 @@ TXT = {
             "Sur la vidéo : le texte dans une bande, ou (bouton <b>Réglages de l'affichage…</b>) <b>la fenêtre du "
             "décodeur elle-même</b>. Ses commandes marchent directement sur l'aperçu ; on la déplace en la "
             "prenant par le texte, le coin bas-droit change sa taille.",
+            "<b>Clic droit</b> sur le texte morse → <b>Effacer le texte décodé</b> : le texte s'efface sur la "
+            "vidéo et dans la fenêtre ; la note et la vitesse apprises sont gardées.",
         ],
-        "n_cw_cap": "La fenêtre du décodeur, et la même fenêtre incrustée sur la vidéo.",
+        "n_cw_cap": "La fenêtre du décodeur, et le texte dans une bande sur la vidéo.",
+        "n_cw_cap2": "La fenêtre du décodeur elle-même, incrustée sur la vidéo.",
         "n_power_t": "Puissance et antenne dans le bandeau des postes",
         "n_power": "Juste après le nom du poste, le bandeau montre <b>la puissance</b> (pastille orange, "
                    "<b>rouge pendant l'émission</b>) et <b>l'antenne</b> (pastille verte). Ordre : poste, "
@@ -303,21 +306,49 @@ TXT = {
             "<b>Fais-la glisser</b> pour la placer. Tire le <b>petit carré orange</b> du coin en bas à droite "
             "pour l'agrandir ou la réduire (la molette marche aussi). Le cadre pointillé et le carré ne se "
             "voient que dans l'aperçu, pas dans le direct.",
+            "Un <b>GIF animé</b> reste animé, dans le direct aussi : copie le fichier GIF puis <b>Ctrl+V</b>, ou "
+            "clic droit sur le GIF dans le navigateur → « Copier l'image » puis <b>Ctrl+V</b>, ou <b>glisse le "
+            "fichier</b> directement sur l'aperçu.",
             "<b>Clic droit</b> sur l'image → <b>Retirer l'image collée</b>. Une nouvelle image collée remplace "
             "l'ancienne. Le carré orange marche aussi pour l'image fixe (logo) et le diaporama.",
         ],
         "n_paste_cap": "Une image collée, avec son cadre pointillé et le carré orange pour changer sa taille.",
+        "n_bub_t": "Bulle de texte",
+        "n_bub": [
+            "Le bouton <b>Bulle</b> (ou clic droit sur l'aperçu → <b>Ajouter une bulle de texte…</b>) affiche ton "
+            "texte dans une bulle de bande dessinée. <b>Entrée</b> va à la ligne. On choisit la forme (bulle, "
+            "pensée ou cadre sans pointe), les couleurs, l'opacité et le gras ; tout se voit pendant que tu tapes.",
+            "<b>Fais-la glisser</b> pour la placer, tire le <b>carré orange</b> pour l'agrandir. Tire le <b>rond "
+            "orange</b> au bout de la pointe pour la diriger vers la personne qui parle ; un double-clic sur le "
+            "rond la remet comme au début.",
+            "<b>Double-clic</b> sur la bulle : changer le texte. <b>Clic droit</b> → <b>Retirer la bulle</b>.",
+        ],
+        "n_bub_cap": "La bulle avec sa pointe dirigée à la souris, et sa fenêtre de réglage.",
+        "n_utc_t": "Horloge UTC",
+        "n_utc": [
+            "Le bouton <b>UTC</b> affiche l'heure UTC sur la vidéo, avec l'heure locale en dessous : pratique "
+            "pour noter l'heure du QSO.",
+            "<b>Double-clic</b> sur l'horloge (ou clic droit → <b>Régler l'horloge…</b>) : secondes, date, heure "
+            "locale et le nom écrit à côté (vide = la ville de la météo), police, couleurs, fond et opacité.",
+            "<b>Fais-la glisser</b> pour la placer ; tire son coin ou utilise la <b>molette</b> pour la taille. "
+            "<b>Clic droit</b> → <b>Retirer l'horloge</b>.",
+        ],
+        "n_utc_cap": "L'horloge UTC avec les secondes, l'heure locale et la date, et sa fenêtre de réglage.",
         "n_mouse_t": "Souris et clavier : le résumé",
         "n_mouse_head": ["Action", "Résultat"],
         "n_mouse_rows": [
-            ["Glisser un élément (météo, image, diaporama, caméra incrustée)", "Le déplace"],
+            ["Glisser un élément (météo, image, diaporama, bulle, horloge, morse, caméra incrustée)", "Le déplace"],
             ["Molette sur un élément", "Change sa taille"],
-            ["Tirer le carré orange d'une image", "Change sa taille"],
+            ["Tirer le carré orange (image, bulle, horloge, morse)", "Change la taille"],
+            ["Tirer le rond orange de la bulle", "Dirige la pointe"],
             ["Molette sur l'image de la caméra", "Zoom (50 à 400 %)"],
             ["Ctrl + molette sur la caméra incrustée", "Zoom dans cette caméra"],
-            ["Double-clic", "Remet l'élément à sa place, ou la caméra à 100 %"],
-            ["Ctrl+V, ou clic droit → Coller une image", "Colle une image sur la vidéo"],
-            ["Clic droit sur l'image collée", "La retire"],
+            ["Double-clic (météo, image, diaporama, caméra)", "Remet l'élément à sa place, ou la caméra à 100 %"],
+            ["Double-clic sur la bulle, l'horloge ou le texte morse", "Ouvre ses réglages"],
+            ["Ctrl+V, clic droit → Coller une image, ou glisser le fichier", "Colle une image ou un GIF animé sur "
+             "la vidéo"],
+            ["Clic droit sur l'aperçu", "Menu : coller ou retirer l'image, la bulle, l'horloge, le texte morse"],
+            ["Clic droit sur le texte morse", "Effacer le texte décodé"],
             ["Ctrl+1 à Ctrl+7", "Réactions animées"],
         ],
         "s6": "7. Premier direct",
@@ -328,6 +359,8 @@ TXT = {
             "Regarde la ligne d'état sous l'aperçu : <b>vitesse 1.00x</b> veut dire que tout va bien. En dessous "
             "de 1 pendant plusieurs secondes, baisse la résolution, le débit ou le préréglage.",
             "Quand tout est bon, décoche le test et relance : tu es en direct sur Twitch.",
+            "<b>ARRÊTER LE DIRECT</b> arrête tout de suite, sans poser de question. C'est en fermant LiveCam "
+            "qu'il demande « Quitter LiveCam ? », même si le direct est déjà arrêté.",
         ],
         "s7": "8. Mises à jour",
         "upd": "Au démarrage, LiveCam propose les nouvelles versions dans un <b>bandeau orange</b>. "
@@ -346,6 +379,8 @@ TXT = {
              "suffit souvent pas pour deux webcams). LiveCam repasse tout seul en 640x480 si besoin."],
             ["L'image de la caméra est trop grande ou trop petite", "Un <b>double-clic</b> sur l'image la remet "
              "à 100 %."],
+            ["Le décodeur morse écrit des lettres sans signal", "Monte le <b>squelch</b>, ou choisis le filtre "
+             "étroit."],
             ["La puissance ne s'affiche pas", "Ton poste ne la donne pas : décoche « Lue sur le poste » et tape "
              "la puissance dans Réglages → Postes."],
             ["« FFmpeg introuvable »", "Réponds <b>Oui</b> quand LiveCam propose d'installer FFmpeg, ou "
@@ -418,12 +453,14 @@ TXT = {
                 "(level meter, volume, mute) and the <b>START THE STREAM</b> button.",
         "main_cap1": "\"Screen and camera side by side\" scene: the PC screen on the left, both cameras on the "
                      "right.",
-        "main_cap2": "The window in version 0.15: Weather, Image, Slides, Ticker, Frame, Pause buttons, the row "
-                     "of 7 reactions, the scrolling banner and the radio banner with power and antenna.",
-        "main_btns": "The <b>Weather</b>, <b>Image</b>, <b>Slides</b>, <b>Ticker</b>, <b>Frame</b> and "
+        "main_cap2": "The window in version 0.19: Weather, Image, Slides, Bubble, UTC, CW, Ticker, Frame, Pause "
+                     "buttons, the row of 7 reactions, the scrolling banner and the radio banner with power and antenna.",
+        "main_btns": "The <b>Weather</b>, <b>Image</b>, <b>Slides</b>, <b>Bubble</b>, <b>UTC</b>, <b>CW</b>, "
+                     "<b>Ticker</b>, <b>Frame</b> and "
                      "<b>Pause</b> buttons show or hide each element, even while live. Just below, the <b>7 "
                      "reaction buttons</b> (see chapter 6). In the preview, drag an element with the mouse to place "
-                     "it; the <b>mouse wheel</b> changes its size; a <b>double-click</b> puts it back.",
+                     "it; the <b>mouse wheel</b> changes its size; a <b>double-click</b> puts it back, or "
+                     "opens its settings (bubble, clock, Morse).",
         "s5": "5. Settings, tab by tab",
         "set_intro": "Click <b>Settings…</b> at the bottom right. For a first test without a radio: Station tab, "
                      "tick <b>Simulated radios</b>, and Cameras tab, enter <b>test</b> as the source.",
@@ -503,8 +540,11 @@ TXT = {
             "On the video: the text in a band, or (button <b>Display settings…</b>) <b>the decoder window "
             "itself</b>. Its controls work directly on the preview; drag it by the text to move it, the "
             "bottom-right corner changes its size.",
+            "<b>Right-click</b> the Morse text → <b>Clear the decoded text</b>: it is cleared on the video and in "
+            "the window; the pitch and speed already learnt are kept.",
         ],
-        "n_cw_cap": "The decoder window, and the same window shown on the video.",
+        "n_cw_cap": "The decoder window, and the text in a band on the video.",
+        "n_cw_cap2": "The decoder window itself, shown on the video.",
         "n_power_t": "Power and antenna in the radio banner",
         "n_power": "Right after the radio name, the banner shows <b>the power</b> (orange tag, <b>red while "
                    "transmitting</b>) and <b>the antenna</b> (green tag). Order: radio, power, antenna, "
@@ -522,21 +562,50 @@ TXT = {
             "<b>Drag it</b> to place it. Pull the <b>small orange square</b> in the bottom-right corner to make "
             "it bigger or smaller (the wheel works too). The dotted frame and the square only show in the "
             "preview, not on the stream.",
+            "An <b>animated GIF</b> stays animated, on the stream too: copy the GIF file then <b>Ctrl+V</b>, or "
+            "right-click the GIF in the browser → \"Copy image\" then <b>Ctrl+V</b>, or <b>drag the file</b> "
+            "straight onto the preview.",
             "<b>Right-click</b> the image → <b>Remove the pasted image</b>. A new pasted image replaces the old "
             "one. The orange square also works for the still image (logo) and the slideshow.",
         ],
         "n_paste_cap": "A pasted image, with its dotted frame and the orange square to resize it.",
+        "n_bub_t": "Text bubble",
+        "n_bub": [
+            "The <b>Bubble</b> button (or right-click the preview → <b>Add a text bubble…</b>) shows your text in "
+            "a comic speech bubble. <b>Enter</b> starts a new line. Choose the shape (speech bubble, thought, or "
+            "box without a tail), the colours, the opacity and bold; everything shows while you type.",
+            "<b>Drag it</b> to place it, pull the <b>orange square</b> to enlarge it. Pull the <b>orange dot</b> "
+            "at the end of the tail to point it at the person speaking; double-click the dot to reset it.",
+            "<b>Double-click</b> the bubble: change the text. <b>Right-click</b> → <b>Remove the bubble</b>.",
+        ],
+        "n_bub_cap": "The bubble with its tail pointed with the mouse, and its settings window.",
+        "n_utc_t": "UTC clock",
+        "n_utc": [
+            "The <b>UTC</b> button shows UTC time on the video, with local time underneath: handy for logging the "
+            "time of the QSO.",
+            "<b>Double-click</b> the clock (or right-click → <b>Clock settings…</b>): seconds, date, local time "
+            "and the name next to it (empty = the weather town), font, colours, background and opacity.",
+            "<b>Drag it</b> to place it; pull its corner or use the <b>wheel</b> to resize it. "
+            "<b>Right-click</b> → <b>Remove the clock</b>.",
+        ],
+        "n_utc_cap": "The UTC clock with seconds, local time and date, and its settings window.",
         "n_mouse_t": "Mouse and keyboard: summary",
         "n_mouse_head": ["Action", "Result"],
         "n_mouse_rows": [
-            ["Drag an element (weather, image, slideshow, picture-in-picture camera)", "Moves it"],
+            ["Drag an element (weather, image, slideshow, bubble, clock, Morse, picture-in-picture camera)",
+             "Moves it"],
             ["Wheel on an element", "Changes its size"],
-            ["Pull the orange square of an image", "Changes its size"],
+            ["Pull the orange square (image, bubble, clock, Morse)", "Changes the size"],
+            ["Pull the orange dot of the bubble", "Points the tail"],
             ["Wheel on the camera picture", "Zoom (50 to 400 %)"],
             ["Ctrl + wheel on the picture-in-picture camera", "Zoom inside that camera"],
-            ["Double-click", "Puts the element back, or the camera back to 100 %"],
-            ["Ctrl+V, or right-click → Paste an image", "Pastes an image on the video"],
-            ["Right-click the pasted image", "Removes it"],
+            ["Double-click (weather, image, slideshow, camera)", "Puts the element back, or the camera back to "
+             "100 %"],
+            ["Double-click the bubble, the clock or the Morse text", "Opens its settings"],
+            ["Ctrl+V, right-click → Paste an image, or drag the file", "Pastes an image or an animated GIF on the "
+             "video"],
+            ["Right-click the preview", "Menu: paste or remove the image, the bubble, the clock, the Morse text"],
+            ["Right-click the Morse text", "Clear the decoded text"],
             ["Ctrl+1 to Ctrl+7", "Animated reactions"],
         ],
         "s6": "7. Your first stream",
@@ -547,6 +616,8 @@ TXT = {
             "Watch the status line under the preview: <b>speed 1.00x</b> means all is well. Below 1 for several "
             "seconds, lower the resolution, bitrate or preset.",
             "When all is good, untick the test and start again: you are live on Twitch.",
+            "<b>STOP THE STREAM</b> stops at once, without asking. It is when you close LiveCam that it asks "
+            "\"Quit LiveCam?\", even if the stream is already stopped.",
         ],
         "s7": "8. Updates",
         "upd": "At startup LiveCam offers new versions in an <b>orange banner</b>. <b>Update</b> downloads the "
@@ -564,6 +635,8 @@ TXT = {
              "not enough for two webcams). LiveCam drops to 640x480 by itself if needed."],
             ["The camera picture is too big or too small", "<b>Double-click</b> the picture to put it back to "
              "100 %."],
+            ["The Morse decoder writes letters without a signal", "Raise the <b>squelch</b>, or choose the narrow "
+             "filter."],
             ["The power is not shown", "Your radio does not give it: untick \"Read from the radio\" and type the "
              "power in Settings → Radios."],
             ["\"FFmpeg not found\"", "Answer <b>Yes</b> when LiveCam offers to install FFmpeg, or download "
@@ -609,8 +682,8 @@ def build(lang):
     lin = NUM(t["lin"])
     s += [lin[0], P(t["lin_cmd"], "code")] + lin[1:]
     # 4
-    s += [P(t["s4"], "h1"), P(t["main"]), PIC("principal_cote_a_cote.jpg", 112, t["main_cap1"]),
-          PIC("%s_principal_nouveau.jpg" % lang, 140, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
+    s += [P(t["s4"], "h1"), P(t["main"]), PIC("principal_cote_a_cote.jpg", 100, t["main_cap1"]),
+          PIC("%s_principal_nouveau.jpg" % lang, 128, t["main_cap2"]), P(t["main_btns"]), PageBreak()]
     # 5
     s += [P(t["s5"], "h1"), P(t["set_intro"]),
           KeepTogether([P(t["station"])] + PIC("%s_reglages_station.png" % lang, 140, raw=True)),
@@ -633,12 +706,19 @@ def build(lang):
           KeepTogether([P(t["n_ticker_t"], "h2"), P(t["n_ticker"])]
                        + PIC("%s_reglages_bandeau.png" % lang, 115, raw=True)),
           KeepTogether([P(t["n_zoom_t"], "h2")] + BUL(t["n_zoom"])
-                       + [PICS(["%s_zoom_200.jpg" % lang, "%s_zoom_reduit.jpg" % lang], 81, t["n_zoom_cap"])]),
-          KeepTogether([P(t["n_cw_t"], "h2")] + BUL(t["n_cw"])
-                       + [PICS(["%s_morse_fenetre.png" % lang, "%s_morse_video.jpg" % lang], [52, 110],
-                               t["n_cw_cap"])]),
+                       + PICS(["%s_zoom_200.jpg" % lang, "%s_zoom_reduit.jpg" % lang], 81, t["n_zoom_cap"])),
+          KeepTogether([P(t["n_bub_t"], "h2")] + BUL(t["n_bub"])
+                       + PICS(["%s_bulle.jpg" % lang, "%s_bulle_fenetre.png" % lang], [100, 62],
+                               t["n_bub_cap"])),
+          KeepTogether([P(t["n_utc_t"], "h2")] + BUL(t["n_utc"])
+                       + PICS(["%s_horloge.jpg" % lang, "%s_horloge_fenetre.png" % lang], [100, 62],
+                               t["n_utc_cap"])),
           KeepTogether([P(t["n_power_t"], "h2"), P(t["n_power"])]
                        + PIC("%s_bandeau_puissance.jpg" % lang, 150, t["n_power_cap"], raw=True)),
+          KeepTogether([P(t["n_cw_t"], "h2")] + BUL(t["n_cw"])
+                       + PICS(["%s_morse_fenetre.png" % lang, "%s_morse_bande.jpg" % lang], [52, 110],
+                               t["n_cw_cap"])),
+          PIC("%s_morse_video.jpg" % lang, 100, t["n_cw_cap2"]),
           KeepTogether([P(t["n_paste_t"], "h2")] + BUL(t["n_paste"])
                        + PIC("%s_image_collee.jpg" % lang, 100, t["n_paste_cap"], raw=True)),
           KeepTogether([P(t["n_mouse_t"], "h2"), TAB(t["n_mouse_head"], t["n_mouse_rows"], [95, 75])]),
