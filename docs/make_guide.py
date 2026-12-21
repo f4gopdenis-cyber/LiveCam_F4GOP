@@ -1,6 +1,6 @@
 """Guide d'installation de LiveCam F4GOP (PDF), en français et en anglais.
 
-    python docs/make_guide.py 0.19.3  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
+    python docs/make_guide.py 0.19.5  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
 
 Les PDF sont joints au programme (à côté de LiveCam_F4GOP.exe, bouton « Guide (PDF) »).
 Captures : docs/images (principal_*.jpg = photos de la station ; fr_*/en_* = fenêtre et onglets des
@@ -24,7 +24,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
 
 D = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(D, "images")
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.19.3"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.19.5"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
 _LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
@@ -193,7 +193,8 @@ TXT = {
         "s4": "4. La fenêtre de LiveCam",
         "main": "À gauche, l'<b>aperçu</b> de ce qui part sur Twitch, avec le journal en dessous. À droite, de haut "
                 "en bas : la <b>scène</b>, les <b>caméras</b>, le S-mètre des <b>postes</b>, le <b>son</b> "
-                "(vumètre, volume, muet) et le bouton <b>DÉMARRER LE DIRECT</b>.",
+                "(vumètre, volume, muet) et le bouton <b>DÉMARRER LE DIRECT</b>. "
+                "Si tu réduis la fenêtre, cette colonne <b>défile</b> à la molette.",
         "main_cap1": "Scène « Écran et caméra côte à côte » : l'écran du PC à gauche, les deux caméras à droite.",
         "main_cap2": "La fenêtre en version 0.19 : boutons Météo, Image, Diapo, Bulle, UTC, CW, Bandeau, "
                      "Contour, Pause, la ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
@@ -450,7 +451,8 @@ TXT = {
         "s4": "4. The LiveCam window",
         "main": "On the left, the <b>preview</b> of what goes to Twitch, with the log below. On the right, from top "
                 "to bottom: the <b>scene</b>, the <b>cameras</b>, the radios' <b>S-meter</b>, the <b>audio</b> "
-                "(level meter, volume, mute) and the <b>START THE STREAM</b> button.",
+                "(level meter, volume, mute) and the <b>START THE STREAM</b> button. "
+                "If you make the window smaller, this column <b>scrolls</b> with the wheel.",
         "main_cap1": "\"Screen and camera side by side\" scene: the PC screen on the left, both cameras on the "
                      "right.",
         "main_cap2": "The window in version 0.19: Weather, Image, Slides, Bubble, UTC, CW, Ticker, Frame, Pause "
