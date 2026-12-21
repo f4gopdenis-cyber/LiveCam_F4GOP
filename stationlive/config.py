@@ -102,6 +102,7 @@ DEFAULT_CONFIG = {
         "morse": {"enabled": False, "corner": "bas-gauche", "pos": None, "size": 45, "opacity": 100,
                   "fg": "#FFD24A", "bg": "#101820", "box": True, "lines": 1, "wpm": True,
                   "channel": 0, "freq": 0, "squelch_db": 12, "filter": "moyen",
+                  "spectrum": False,  # spectre au-dessus du texte sur la video
                   "full": True},      # bande sur toute la largeur (taille = celle du texte)
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},

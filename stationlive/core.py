@@ -441,10 +441,13 @@ class Compositor(threading.Thread):
             text = dec.tail(n)
             live = bool(dec.key)
             wpm = round(dec.wpm) if dec.total else 0
-            key = (str(mc), text, wpm, live, self.band_h, extras.TOP_RESERVE[0], st.W, st.H)
+            spec = dec.spectrum if mc.get("spectrum") else None
+            key = (str(mc), text, wpm, live, self.band_h, extras.TOP_RESERVE[0], st.W, st.H,
+                   id(spec), round(dec.freq))
             if key != self.morse_key:
                 self.morse_key = key
-                self.morse_p = extras.morse_patch(mc, st.W, st.H, self.band_h, st.H / 1080.0, text, wpm, live)
+                self.morse_p = extras.morse_patch(mc, st.W, st.H, self.band_h, st.H / 1080.0, text, wpm, live,
+                                                  spec, dec.freq)
         except Exception as e:
             self.morse_p = None
             if not getattr(self, "_morse_err", False):

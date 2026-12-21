@@ -60,8 +60,10 @@ def wpm_from_dot(dot_s):
     return 1.2 / dot_s if dot_s > 0 else 0.0
 
 
-def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, farnsworth=None):
-    """Fabrique le son morse d'un texte (pour les essais et le bouton « Essai »)."""
+def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, weight=0.0, jitter=0.0, seed=0):
+    """Fabrique le son morse d'un texte (pour les essais et le bouton « Essai »).
+    weight : secondes ajoutees a chaque element et retirees aux espaces (manipulation « lourde ») ;
+    jitter : irregularite d'une manipulation a la main (0,2 = +-20 % sur chaque duree)."""
     dot = 1.2 / wpm
     seq = []                                  # (cle baissee ?, duree)
     words = text.upper().split()
@@ -89,6 +91,10 @@ def encode(text, wpm=20, freq=700, rate=48000, amp=0.5, farnsworth=None):
         if wi < len(words) - 1:
             seq.append((False, 7 * dot))
     seq.append((False, 10 * dot))
+    if weight or jitter:
+        rng = np.random.default_rng(seed)
+        seq = [(on, max(0.3 * dot, (d + (weight if on else -weight)) *
+                         (1 + jitter * rng.uniform(-1, 1)))) for on, d in seq]
     out = []
     t0 = 0
     ramp = int(0.004 * rate)                  # fronts adoucis (4 ms) comme un vrai poste
@@ -154,6 +160,8 @@ class MorseDecoder:
         self.run = 0                     # nombre de pas dans l'etat actuel
         self.dot = 0.060                 # 20 mots/minute pour commencer
         self.marks = collections.deque(maxlen=12)
+        self.gaps = collections.deque(maxlen=24)        # espaces entendus (pour les seuils)
+        self._thr = (2.0 * self.dot, 5.0 * self.dot)
         self.symbol = ""
         self.char_done = True
         self.word_done = True
@@ -287,7 +295,7 @@ class MorseDecoder:
         # un signal faible ressort tres bien, le bruit et les parasites non)
         self.tone_db = self._tone_snr(a[-FS:], self.freq)
         self._judge()
-        if self.listening:                   # petit spectre de la fenetre (300 a 1500 Hz, raies de 5 Hz)
+        if True:                             # petit spectre (fenetre et video), 300 a 1500 Hz
             b = a[-FS // 2:]
             sp = np.abs(np.fft.rfft(b * np.hanning(len(b))))
             f = np.fft.rfftfreq(len(b), 1.0 / FS)
@@ -362,6 +370,7 @@ class MorseDecoder:
             self._pend = 0
             self.char_done = self.word_done = True
             self.marks.clear()
+            self.gaps.clear()
             i = 0
             while i + self.win <= len(a):
                 self._measure(a[i:i + self.win])
@@ -463,18 +472,35 @@ class MorseDecoder:
         self.dot += (dot_est - self.dot) * 0.2
         self.char_done = False
         self.word_done = False
+        self._thr = self._thresholds()
         if len(self.symbol) > 9:                  # bruit (rien n'a plus de 9 elements, SOS) : on oublie
             self.symbol = ""
             self.char_done = True
 
     def _space(self, d):
         self._silence(d, final=True)
+        self.gaps.append(d)
+
+    def _thresholds(self):
+        """Seuils fin de lettre / fin de mot. Manipulation « lourde » (elements longs, espaces courts)
+        ou « legere » : on mesure l'espace entre elements d'une lettre (gap) et le point (marque).
+        unite u = (point + gap) / 2, poids w = (point - gap) / 2 ; entre elements u - w, entre lettres
+        3u - w, entre mots 7u - w : on coupe a mi-chemin (2u - w et 5u - w)."""
+        d = self.dot
+        small = [g for g in self.gaps if g < 2.0 * d]
+        if len(small) < 4:
+            return 2.0 * d, 5.0 * d
+        g1 = float(np.median(small))
+        g1 = max(0.4 * d, min(1.6 * d, g1))
+        u, w = (d + g1) / 2, (d - g1) / 2
+        return max(1.5 * g1, 2 * u - w), 5 * u - w
 
     def _silence(self, d, final=False):
-        if not self.char_done and d >= 2.0 * self.dot:
+        char_thr, word_thr = self._thr
+        if not self.char_done and d >= char_thr:
             self._emit(MORSE.get(self.symbol, "*") if self.symbol else "")
             self.symbol = ""
             self.char_done = True
-        if self.char_done and not self.word_done and d >= 5.0 * self.dot:
+        if self.char_done and not self.word_done and d >= word_thr:
             self._emit(" ")
             self.word_done = True

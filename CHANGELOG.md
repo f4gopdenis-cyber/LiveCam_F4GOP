@@ -9,6 +9,8 @@
 - **Squelch réglable** : il mesure si la note ressort du bruit autour d'elle (en dB) ; en dessous du squelch, rien ne s'écrit. Les parasites et le bruit de bande ne font plus de lettres, et le début d'un message n'est plus coupé (les lettres s'affichent ~0,5 s après).
 - **Signaux faibles** : filtre plus étroit, réglable (large, moyen, étroit), et **petit spectre** de 300 à 1500 Hz : un clic sur un signal le décode, double-clic pour revenir à la note automatique.
 - Bouton **Enregistrer 30 s** : garde 30 secondes du son écouté dans un fichier WAV sur le bureau, pour l'envoyer à F4GOP et améliorer le décodeur.
+- La vitesse **et les espaces** sont appris sur la manipulation de l'opérateur : une manipulation « lourde » ou à la main ne coupe plus les indicatifs (« G 0GP H ») et ne colle plus les mots (« DEG4 »).
+- Option **spectre sur la vidéo**, au-dessus du texte. Les réglages de l'affichage sur la vidéo sont dans leur propre fenêtre (bouton « Réglages de l'affichage… ») : la fenêtre du décodeur reste petite.
 - Bouton **Essai** : envoie « CQ CQ DE (votre indicatif) » en morse dans le décodeur, pour voir que tout marche sans signal sur le poste.
 - Le texte s'affiche dans une **bande sur toute la largeur de l'image**, sur une ligne (« CW 23 WPM » au début). Sur l'aperçu, on **fait glisser** la bande vers le haut ou le bas, et on **tire son coin** (ou la molette) pour grossir le texte. Réglages : toute la largeur ou encadré, nombre de lignes, couleur du texte, fond, opacité, vitesse affichée ou non.
 - Le son du poste est décodé même s'il est en **Muet** dans le direct.

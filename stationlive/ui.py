@@ -1830,10 +1830,22 @@ class MorseWindow(QDialog):
         row.addStretch(1)
         lay.addLayout(row)
 
+        # reglages de l'affichage sur la video : a part, dans leur propre fenetre (la fenetre du
+        # decodeur reste petite : poste, note, spectre, squelch et texte)
+        row = QHBoxLayout()
+        self.show_video = QCheckBox(tr("Afficher le texte sur la vidéo"))
+        row.addWidget(self.show_video)
+        row.addStretch(1)
+        b_vid = QPushButton(tr("Réglages de l'affichage..."))
+        b_vid.setToolTip(tr("Largeur, lignes, couleurs et opacité du texte sur la vidéo"))
+        row.addWidget(b_vid)
+        lay.addLayout(row)
+        self.video_dlg = QDialog(self)
+        self.video_dlg.setWindowTitle(tr("Morse sur la vidéo"))
+        vlay = QVBoxLayout(self.video_dlg)
         g = QGroupBox(tr("Sur la vidéo"))
         gf = QFormLayout(g)
-        self.show_video = QCheckBox(tr("Afficher le texte sur la vidéo"))
-        gf.addRow(self.show_video)
+        b_vid.clicked.connect(lambda: (self.video_dlg.show(), self.video_dlg.raise_()))
         self.full = QCheckBox(tr("Toute la largeur de l'image"))
         self.full.setToolTip(tr("Bande de texte d'un bord à l'autre ; le coin ou la molette règlent la taille "
                                 "du texte"))
@@ -1843,6 +1855,9 @@ class MorseWindow(QDialog):
         self.lines.setRange(1, 6)
         self.lines.setValue(int(c.get("lines", 1)))
         gf.addRow(tr("Lignes"), self.lines)
+        self.show_spec = QCheckBox(tr("Afficher le spectre au-dessus du texte"))
+        self.show_spec.setChecked(bool(c.get("spectrum", False)))
+        gf.addRow(self.show_spec)
         self.show_wpm = QCheckBox(tr("Afficher la vitesse (mots/minute)"))
         self.show_wpm.setChecked(bool(c.get("wpm", True)))
         gf.addRow(self.show_wpm)
@@ -1867,19 +1882,20 @@ class MorseWindow(QDialog):
         tip.setProperty("role", "hint")
         tip.setWordWrap(True)
         gf.addRow(tip)
-        lay.addWidget(g)
+        vlay.addWidget(g)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
-        bb.rejected.connect(self.close)
-        lay.addWidget(bb)
+        bb.rejected.connect(self.video_dlg.close)
+        vlay.addWidget(bb)
+        self.video_dlg.setMinimumWidth(420)
         self.setMinimumWidth(440)
-        self.resize(480, 780)
+        self.resize(480, 560)
 
         self.sync()
         self.channel.currentIndexChanged.connect(self.set_channel)
         self.auto.toggled.connect(self.set_freq)
         self.freq.valueChanged.connect(self.set_freq)
         self.show_video.toggled.connect(lambda on: self.win.toggle_extra("morse", on))
-        for w in (self.show_wpm, self.box, self.full):
+        for w in (self.show_wpm, self.box, self.full, self.show_spec):
             w.toggled.connect(self.apply)
         self.lines.valueChanged.connect(self.apply)
         self.opacity.valueChanged.connect(self.apply)
@@ -1913,7 +1929,7 @@ class MorseWindow(QDialog):
 
     def apply(self):
         self.mc().update({"lines": self.lines.value(), "wpm": self.show_wpm.isChecked(),
-                          "full": self.full.isChecked(),
+                          "full": self.full.isChecked(), "spectrum": self.show_spec.isChecked(),
                           "fg": self.fg.property("color"), "bg": self.bg.property("color"),
                           "box": self.box.isChecked(), "opacity": self.opacity.value()})
         self.bg.setEnabled(self.box.isChecked())

@@ -787,7 +787,7 @@ def morse_rows(text, cols, lines):
     return [""] * (lines - len(rows)) + rows
 
 
-def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None):
+def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, spectrum=None, freq=0.0):
     """0.19.0 : encadre du texte morse decode (police a chasse fixe, lignes du bas = les plus recentes).
     text_width : largeur qui donne la taille du texte (MORSE_COLS caracteres) quand la bande est plus large
     que ca (toute la largeur de l'image) : la taille ne change pas, il tient juste plus de lettres."""
@@ -817,8 +817,9 @@ def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None):
         cols = max(4, int((width - 2 * pad - head_w) / max(1.0, fm.horizontalAdvance("M"))))
     head_h = fmh.height() * 1.05 if head and not inline else 0
     lh = fm.height()
+    spec_h = lh * 1.5 if mc.get("spectrum") else 0      # spectre au-dessus du texte (option)
     w = int(math.ceil(width))
-    h = int(math.ceil(head_h + lh * lines + 2 * pad * 0.6))
+    h = int(math.ceil(head_h + spec_h + lh * lines + 2 * pad * 0.6))
     img = QImage(max(8, w), max(8, h), QImage.Format_ARGB32_Premultiplied)
     img.fill(Qt.transparent)
     p = QPainter(img)
@@ -854,6 +855,9 @@ def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None):
     if head and not inline:
         draw_head(pad, y + fmh.ascent())
         y += head_h
+    if spec_h:
+        _draw_spectrum(p, QRectF(pad, y + lh * 0.1, w - 2 * pad, spec_h - lh * 0.25), spectrum, freq, fg, s)
+        y += spec_h
     if inline:                                    # etiquette centree sur la ligne de texte
         draw_head(pad, y + (lh + fmh.ascent() - fmh.descent()) / 2 - fm.descent() / 2)
     p.setFont(f)
@@ -870,15 +874,44 @@ def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None):
     return img
 
 
-def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False):
+def _draw_spectrum(p, r, spectrum, freq, fg, s):
+    """0.19.0 : spectre 300-1500 Hz (comme dans la fenetre du decodeur), trait a la note decodee."""
+    from PySide6.QtGui import QPolygonF
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(0, 0, 0, 90))
+    p.drawRoundedRect(r, 4 * s, 4 * s)
+    lo, hi = 300.0, 1500.0
+
+    def x(f):
+        return r.left() + (f - lo) / (hi - lo) * r.width()
+    if spectrum is not None and len(spectrum[0]):
+        fr, db = spectrum
+        top = float(np.max(db))
+        poly = QPolygonF()
+        poly.append(QPointF(r.left(), r.bottom()))
+        for f, v in zip(fr, db):
+            k = max(0.0, min(1.0, (v - (top - 50)) / 50.0))
+            poly.append(QPointF(x(f), r.bottom() - k * r.height()))
+        poly.append(QPointF(r.right(), r.bottom()))
+        p.setPen(QPen(QColor(90, 180, 255, 230), max(1.0, 1.2 * s)))
+        p.setBrush(QColor(90, 180, 255, 80))
+        p.drawPolygon(poly)
+    if freq:
+        p.setPen(QPen(QColor("#3DDC97"), max(1.5, 2 * s)))
+        p.drawLine(QPointF(x(freq), r.top()), QPointF(x(freq), r.bottom()))
+    p.restore()
+
+
+def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False, spectrum=None, freq=0.0):
     """Patch du texte morse place dans son coin (ou la ou il a ete pose a la souris).
     Toute la largeur : bande d'un bord a l'autre, size = taille du texte."""
     text_w = max(60, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
     if mc.get("full", True):
         m = int(12 * s)
-        img = morse_image(mc, W - 2 * m, text, wpm, s, live, text_width=text_w)
+        img = morse_image(mc, W - 2 * m, text, wpm, s, live, text_width=text_w, spectrum=spectrum, freq=freq)
         _, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
         return Patch(m, int(y), img)
-    img = morse_image(mc, text_w, text, wpm, s, live)
+    img = morse_image(mc, text_w, text, wpm, s, live, spectrum=spectrum, freq=freq)
     x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
     return Patch(int(x), int(y), img)

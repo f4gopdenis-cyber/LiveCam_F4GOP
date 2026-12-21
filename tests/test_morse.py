@@ -60,6 +60,13 @@ def decoder_tests():
     ratio = difflib.SequenceMatcher(None, out, txt).ratio()
     print("Signal faible (+3 dB dans 500 Hz) : %.0f %% juste" % (100 * ratio))
     assert ratio > 0.8, out
+    # manipulation lourde ou a la main : les espaces sont appris (pas de « G 0GP H » ni de « DEG4 »)
+    txt = "CQ CQ DE G0GPH G0GPH PSE K TNX FER CALL UR RST 599 OP PETER QTH TRYTE"
+    for wt, jit in ((0.02, 0.0), (0.012, 0.25), (-0.012, 0.15)):
+        snd = np.concatenate([np.zeros(24000, np.float32), morse.encode(txt, 22, 650, amp=.3, weight=wt,
+                                                                        jitter=jit, seed=1)])
+        out = " ".join(decode(snd).tail(300).split())
+        assert out == txt, (wt, jit, out)
     # tous les caracteres : lettres, chiffres, ponctuation, accents, prosignes (<AR>, <SK>, <KN>...)
     for code, ch in morse.MORSE.items():
         for wpm in (18, 28):
@@ -238,7 +245,15 @@ def main():
     assert win.cw.win == morse.FILTERS["etroit"] and c["filter"] == "etroit"
     mw.filter.setCurrentIndex(mw.filter.findData("moyen"))
     shot("2_fenetre_decodeur.png", mw)
+    mw.video_dlg.show()
+    wait(0.3)
+    shot("4_reglages_affichage.png", mw.video_dlg)
+    mw.video_dlg.close()
     shot("1_morse_sur_la_video.png")
+    mw.show_spec.setChecked(True)                   # option : le spectre aussi sur la video
+    wait(0.6)
+    assert c["spectrum"] and comp.boxes()["morse"][3] > 30
+    shot("1b_spectre_sur_la_video.png")
 
     def mouse(kind, pt, btn=Qt.LeftButton):
         ev = QMouseEvent(kind, pt, pv.mapToGlobal(pt), btn, btn if kind != QMouseEvent.MouseButtonRelease
