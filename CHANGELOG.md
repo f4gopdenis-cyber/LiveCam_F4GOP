@@ -1,5 +1,16 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.0 — décodeur morse (CW)
+
+- Nouveau bouton **CW** (fenêtre principale) : LiveCam **décode le morse** reçu par un poste et écrit le texte **sur la vidéo** (aperçu et direct), dans un encadré, avec la vitesse en mots/minute. Les spectateurs lisent le QSO en direct.
+- La fenêtre **Décodeur morse** s'ouvre avec le bouton (ou double-clic sur le texte, ou clic droit sur l'aperçu) : choix du **poste écouté** (Poste 1, 2, 3 ou micro, comme dans Son), **note** trouvée toute seule ou fixée à la main (300 à 1500 Hz), texte décodé en grand, boutons **Effacer** et **Copier**.
+- La **vitesse** est apprise toute seule (de 5 à 50 mots/minute environ) et suit l'opérateur s'il accélère ou ralentit. Le décodeur suit le QSB et ne décode rien quand il n'y a que du bruit.
+- Bouton **Essai** : envoie « CQ CQ DE (votre indicatif) » en morse dans le décodeur, pour voir que tout marche sans signal sur le poste.
+- Sur l'aperçu, on **fait glisser** le texte pour le placer et on **tire son coin** (ou la molette) pour l'agrandir. Réglages de l'encadré : nombre de lignes, couleur du texte, fond, opacité, vitesse affichée ou non.
+- Le son du poste est décodé même s'il est en **Muet** dans le direct.
+
+*English: new CW button: LiveCam decodes the Morse code received by a radio and shows the text on the video; the Morse decoder window lets you pick the radio, set the pitch (or let it find it), and copy or clear the text; speed is learnt automatically; a Test button plays a CQ call into the decoder.*
+
 ## Version 0.18.1 — arrêter le direct sans question
 
 - Le bouton **ARRÊTER LE DIRECT** arrête maintenant le direct **tout de suite**, sans demander « Oui / Non ».

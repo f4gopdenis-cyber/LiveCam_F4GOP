@@ -23,7 +23,7 @@ from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
 from .meter import RigPanel
 from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EXT
-from . import cadres, emotes
+from . import cadres, emotes, morse
 from . import weather as weather_mod
 from . import updater
 from . import twitch
@@ -193,8 +193,8 @@ class PreviewLabel(QLabel):
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
     dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
     0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
-    ORDER = ("horloge", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
-    RESIZABLE = ("horloge", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
+    ORDER = ("horloge", "morse", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
+    RESIZABLE = ("horloge", "morse", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
@@ -478,6 +478,9 @@ class PreviewLabel(QLabel):
             if key == "horloge":
                 tip = tr("Glisser pour déplacer · molette ou coin pour la taille · double-clic pour régler "
                          "l'horloge · clic droit pour la retirer")
+            if key == "morse":
+                tip = tr("Glisser pour déplacer · molette ou coin pour la taille · double-clic pour ouvrir "
+                         "le décodeur morse · clic droit pour le retirer")
             if key == "bulle":
                 tip = tr("Glisser pour déplacer · tirer le coin pour la taille · tirer le rond pour diriger "
                          "la pointe · double-clic pour changer le texte · clic droit pour la retirer")
@@ -528,6 +531,10 @@ class PreviewLabel(QLabel):
             self.drag = None
             self.win.edit_clock()
             return
+        if key == "morse":                              # 0.19.0 : double-clic = fenetre du decodeur
+            self.drag = None
+            self.win.open_morse()
+            return
         if key:
             c = self.elem_cfg(key)
             if key not in ("pip", "pip2"):
@@ -561,7 +568,7 @@ class PreviewLabel(QLabel):
             c["scale"] = max(40, min(300, int(c.get("scale", 100)) + 10 * step))
         elif key in ("pip", "pip2"):
             c["size"] = max(10, min(60, int(c.get("size", 30)) + 2 * step))
-        elif key in ("colle", "logo", "slideshow", "horloge"):
+        elif key in ("colle", "logo", "slideshow", "horloge", "morse"):
             # 0.17.0 : molette = agrandir / reduire d'environ 10 % par cran, autour du milieu de l'image
             st = self.win.station
             box = st.compositor.boxes().get(key) if st and st.compositor else None
@@ -617,6 +624,10 @@ class PreviewLabel(QLabel):
         hl_on = self.win.cfg["images"].get("horloge", {}).get("enabled")
         a_hl = m.addAction(tr("Régler l'horloge...") if hl_on else tr("Afficher l'horloge UTC"))
         a_hdel = m.addAction(tr("Retirer l'horloge")) if hl_on else None
+        m.addSeparator()                                # 0.19.0 : decodeur morse
+        a_cw = m.addAction(tr("Décodeur morse (CW)..."))
+        a_cwdel = m.addAction(tr("Retirer le texte morse")) if self.win.cfg["images"].get("morse", {}).get("enabled") \
+            else None
         a = m.exec(ev.globalPos())
         if a is a_paste:
             self.win.paste_image()
@@ -633,6 +644,10 @@ class PreviewLabel(QLabel):
                 self.win.toggle_extra("horloge", True)
         elif a is not None and a is a_hdel:
             self.win.toggle_extra("horloge", False)
+        elif a is a_cw:
+            self.win.open_morse()
+        elif a is not None and a is a_cwdel:
+            self.win.toggle_extra("morse", False)
 
     def leaveEvent(self, ev):
         self.hover = None
@@ -651,6 +666,8 @@ class MainWindow(QMainWindow):
         self.cfg, self.journal, self.debug = cfg, journal, debug
         self.default_style = default_style
         self.station = None
+        self.cw = morse.MorseDecoder(freq=(cfg["images"].get("morse") or {}).get("freq") or None)   # 0.19.0
+        self.morse_win = None
         self.seen = 0
         self.slow_since = None
         self.setWindowTitle("%s  v%s" % (APP_NAME, VERSION))
@@ -715,7 +732,7 @@ class MainWindow(QMainWindow):
             b.toggled.connect(lambda on, k=key: on and self.set_scene(k))
             v.addWidget(b)
             self.scene_buttons[key] = b
-        extra_row = QGridLayout()                # 0.18.0 : 8 boutons -> 2 lignes de 4 (lisibles en entier)
+        extra_row = QGridLayout()                # 0.19.0 : 9 boutons -> 2 lignes de 5 (lisibles en entier)
         extra_row.setSpacing(3)
         self.extra_buttons = {}
         for key, label, tip in (("weather", tr("Météo"), tr("Afficher la météo sur la vidéo")),
@@ -725,6 +742,8 @@ class MainWindow(QMainWindow):
                                                           "changer le texte)")),
                                 ("horloge", tr("UTC"), tr("Horloge UTC sur la vidéo (double-clic dessus pour "
                                                             "la régler)")),
+                                ("morse", tr("CW"), tr("Décodeur morse : le texte reçu s'affiche sur la vidéo "
+                                                       "(double-clic dessus pour le régler)")),
                                 ("ticker", tr("Bandeau"), tr("Bandeau de texte défilant")),
                                 ("frame", tr("Contour"), tr("Contour décoratif autour de l'image")),
                                 ("pause", tr("Pause"), tr("Écran de pause en plein écran"))):
@@ -734,7 +753,7 @@ class MainWindow(QMainWindow):
             b.setMinimumWidth(10)
             b.setStyleSheet("QPushButton { padding:3px 2px; }")
             b.clicked.connect(lambda on, k=key: self.toggle_extra(k, on))
-            extra_row.addWidget(b, len(self.extra_buttons) // 4, len(self.extra_buttons) % 4)
+            extra_row.addWidget(b, len(self.extra_buttons) // 5, len(self.extra_buttons) % 5)
             self.extra_buttons[key] = b
         v.addLayout(extra_row)
         # 0.10.0 : reactions animees : un clic fait monter l'emoticone sur l'image du direct
@@ -905,6 +924,7 @@ class MainWindow(QMainWindow):
             finally:
                 QApplication.restoreOverrideCursor()
         self.station = Station(self.cfg, self.journal, self.debug)
+        self.station.cw = self.cw                # 0.19.0 : le texte morse reste quand on change les reglages
         self.station.start()
         # detection des encodeurs en arriere-plan (quelques secondes)
         threading.Thread(target=self.station.available_encoders, daemon=True).start()
@@ -1027,6 +1047,14 @@ class MainWindow(QMainWindow):
         save_config(self.cfg)
         self.refresh_extra_buttons()
 
+    def open_morse(self):
+        """0.19.0 : fenetre du decodeur morse (reste ouverte a cote de la fenetre principale)."""
+        if self.morse_win is None:
+            self.morse_win = MorseWindow(self)
+        self.morse_win.show()
+        self.morse_win.raise_()
+        self.morse_win.activateWindow()
+
     def remove_pasted_image(self):
         c = self.cfg["images"].setdefault("colle", {})
         self._forget_pasted(c.get("path"))
@@ -1063,6 +1091,12 @@ class MainWindow(QMainWindow):
                 QMessageBox.information(self, APP_NAME, tr("Écrivez d'abord un message dans Réglages > Bandeau défilant."))
                 on = False
         c["active" if key == "pause" else "enabled"] = on
+        if key == "morse":                              # 0.19.0 : la fenetre montre le poste ecoute
+            save_config(self.cfg)
+            if on:
+                self.open_morse()
+            if self.morse_win is not None:
+                self.morse_win.sync()
         if key == "weather" and on and getattr(self.station, "weather", None):
             self.station.weather.refresh_now()
         self.refresh_extra_buttons()
@@ -1607,6 +1641,234 @@ class ClockDialog(QDialog):
         self.c.clear()
         self.c.update(self.before)
         super().reject()
+
+
+class MorseWindow(QDialog):
+    """0.19.0 : decodeur morse (CW). Ecoute le son d'un poste, montre le texte decode, la note et la
+    vitesse, et regle l'encadre affiche sur la video. Fenetre non bloquante."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.win, self.cfg = win, win.cfg
+        self.dec = win.cw
+        self.setWindowTitle(tr("Décodeur morse (CW)"))
+        self.setModal(False)
+        c = self.mc()
+        lay = QVBoxLayout(self)
+        f = QFormLayout()
+        self.channel = QComboBox()
+        for ch in self.cfg["audio"]["channels"]:
+            self.channel.addItem(ch["label"] + ("" if ch.get("device") else " " + tr("(aucun)")))
+        self.channel.setCurrentIndex(max(0, min(self.channel.count() - 1, int(c.get("channel", 0)))))
+        self.channel.setToolTip(tr("Son du poste à décoder (celui réglé dans Réglages > Son)"))
+        f.addRow(tr("Poste écouté"), self.channel)
+        row = QHBoxLayout()
+        self.auto = QCheckBox(tr("Automatique"))
+        self.auto.setChecked(not c.get("freq"))
+        self.auto.setToolTip(tr("La note du signal le plus fort est trouvée toute seule"))
+        self.freq = QSpinBox()
+        self.freq.setRange(300, 1500)
+        self.freq.setSingleStep(10)
+        self.freq.setSuffix(" Hz")
+        self.freq.setValue(int(c.get("freq") or 700))
+        row.addWidget(self.auto)
+        row.addWidget(self.freq)
+        row.addStretch(1)
+        f.addRow(tr("Note"), row)
+        lay.addLayout(f)
+        info = QHBoxLayout()
+        self.led = QLabel("●")
+        self.led.setToolTip(tr("Allumé quand la clé est baissée (signal reçu)"))
+        self.stats = QLabel("")
+        self.stats.setFont(QFont("Consolas", 10))
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 40)
+        self.bar.setTextVisible(False)
+        self.bar.setMaximumHeight(10)
+        self.bar.setToolTip(tr("Force du signal au-dessus du bruit"))
+        info.addWidget(self.led)
+        info.addWidget(self.stats, 1)
+        info.addWidget(self.bar)
+        lay.addLayout(info)
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        ft = QFont("Consolas", 13)
+        ft.setStyleHint(QFont.Monospace)
+        ft.setBold(True)
+        self.text.setFont(ft)
+        self.text.setMinimumHeight(150)
+        lay.addWidget(self.text, 1)
+        row = QHBoxLayout()
+        b_clear = QPushButton(tr("Effacer"))
+        b_clear.clicked.connect(self.clear)
+        b_copy = QPushButton(tr("Copier"))
+        b_copy.clicked.connect(lambda: QApplication.clipboard().setText(self.text.toPlainText()))
+        self.b_test = QPushButton(tr("Essai"))
+        self.b_test.setToolTip(tr("Envoie un appel CQ en morse dans le décodeur, pour voir s'il marche "
+                                  "sans signal sur le poste"))
+        self.b_test.clicked.connect(self.test)
+        for b in (b_clear, b_copy, self.b_test):
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+        g = QGroupBox(tr("Sur la vidéo"))
+        gf = QFormLayout(g)
+        self.show_video = QCheckBox(tr("Afficher le texte sur la vidéo"))
+        gf.addRow(self.show_video)
+        self.lines = QSpinBox()
+        self.lines.setRange(1, 6)
+        self.lines.setValue(int(c.get("lines", 2)))
+        gf.addRow(tr("Lignes"), self.lines)
+        self.show_wpm = QCheckBox(tr("Afficher la vitesse (mots/minute)"))
+        self.show_wpm.setChecked(bool(c.get("wpm", True)))
+        gf.addRow(self.show_wpm)
+        self.fg = QPushButton()
+        self.bg = QPushButton()
+        self._swatch(self.fg, c.get("fg") or "#FFD24A")
+        self._swatch(self.bg, c.get("bg") or "#101820")
+        self.fg.clicked.connect(lambda: self._pick(self.fg))
+        self.bg.clicked.connect(lambda: self._pick(self.bg))
+        gf.addRow(tr("Couleur du texte"), self.fg)
+        self.box = QCheckBox(tr("Fond derrière le texte"))
+        self.box.setChecked(bool(c.get("box", True)))
+        gf.addRow(self.box)
+        gf.addRow(tr("Couleur du fond"), self.bg)
+        self.opacity = QSpinBox()
+        self.opacity.setRange(20, 100)
+        self.opacity.setSuffix(" %")
+        self.opacity.setValue(int(c.get("opacity", 100)))
+        gf.addRow(tr("Opacité"), self.opacity)
+        tip = QLabel(tr("Sur l'aperçu : glissez le texte pour le placer, tirez son coin (ou la molette) pour "
+                        "l'agrandir, double-clic pour revenir ici, clic droit pour le retirer."))
+        tip.setProperty("role", "hint")
+        tip.setWordWrap(True)
+        gf.addRow(tip)
+        lay.addWidget(g)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.close)
+        lay.addWidget(bb)
+        self.setMinimumWidth(440)
+        self.resize(480, 600)
+
+        self.sync()
+        self.channel.currentIndexChanged.connect(self.set_channel)
+        self.auto.toggled.connect(self.set_freq)
+        self.freq.valueChanged.connect(self.set_freq)
+        self.show_video.toggled.connect(lambda on: self.win.toggle_extra("morse", on))
+        for w in (self.show_wpm, self.box):
+            w.toggled.connect(self.apply)
+        self.lines.valueChanged.connect(self.apply)
+        self.opacity.valueChanged.connect(self.apply)
+        self.freq.setEnabled(not self.auto.isChecked())
+        self.shown_total = None
+        self.testing = None
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh)
+        self.timer.start(100)
+
+    _swatch = BubbleDialog._swatch
+
+    def mc(self):
+        return self.cfg["images"].setdefault("morse", {})
+
+    def _pick(self, btn):
+        col = QColorDialog.getColor(QColor(btn.property("color") or "#FFFFFF"), self, tr("Choisir une couleur"))
+        if col.isValid():
+            self._swatch(btn, col.name())
+            self.apply()
+
+    def sync(self):
+        """Case « sur la video » comme le bouton CW de la fenetre principale."""
+        self.show_video.blockSignals(True)
+        self.show_video.setChecked(bool(self.mc().get("enabled")))
+        self.show_video.blockSignals(False)
+
+    def apply(self):
+        self.mc().update({"lines": self.lines.value(), "wpm": self.show_wpm.isChecked(),
+                          "fg": self.fg.property("color"), "bg": self.bg.property("color"),
+                          "box": self.box.isChecked(), "opacity": self.opacity.value()})
+        self.bg.setEnabled(self.box.isChecked())
+        save_config(self.cfg)
+
+    def set_channel(self, i):
+        self.mc()["channel"] = int(i)
+        self.dec.restart()
+        save_config(self.cfg)
+
+    def set_freq(self, *_):
+        auto = self.auto.isChecked()
+        self.freq.setEnabled(not auto)
+        hz = 0 if auto else self.freq.value()
+        self.mc()["freq"] = hz
+        self.dec.set_freq(hz or None)
+        self.dec.restart()
+        save_config(self.cfg)
+
+    def clear(self):
+        self.dec.reset()
+        self.text.clear()
+        self.shown_total = None
+
+    def test(self):
+        """Fait passer « CQ CQ DE <indicatif> » en morse dans le decodeur, a vitesse reelle."""
+        if self.testing and self.testing.is_alive():
+            return
+        call = (self.cfg.get("callsign") or "F4GOP").upper()
+        msg = "CQ CQ DE %s %s K" % (call, call)
+        dec = self.dec
+
+        def run():
+            import numpy as np
+            snd = morse.encode(msg, wpm=22, freq=(dec.fixed_freq or 650), amp=0.3)
+            rng = np.random.default_rng()
+            snd = np.concatenate([np.zeros(12000, np.float32), snd])
+            snd = snd + rng.normal(0, 0.01, len(snd)).astype(np.float32)
+            dec.testing = True
+            try:
+                t0 = time.perf_counter()
+                for i in range(0, len(snd), 960):
+                    dec.feed(snd[i:i + 960])
+                    delay = t0 + (i + 960) / 48000 - time.perf_counter()
+                    if delay > 0:
+                        time.sleep(delay)
+            finally:
+                dec.testing = False
+        self.testing = threading.Thread(target=run, daemon=True)
+        self.dec.restart()
+        self.testing.start()
+
+    def refresh(self):
+        d = self.dec
+        if d.total != self.shown_total:
+            self.shown_total = d.total
+            self.text.setPlainText(d.tail(4000))
+            sb = self.text.verticalScrollBar()
+            sb.setValue(sb.maximum())
+        on = bool(d.key)
+        acc = (getattr(self.win, "colors", None) or {}).get("accent", "#3DDC97")
+        self.led.setStyleSheet("color:%s; font-size:16px;" % (acc if on else "#555555"))
+        snr = d.snr_db if d.top > 0 else 0.0
+        self.bar.setValue(int(max(0, min(40, snr))))
+        heard = time.time() - d.last_activity < 5
+        if heard:
+            self.stats.setText(tr("Note %d Hz · %d mots/min") % (round(d.freq), round(d.wpm)))
+        else:
+            self.stats.setText(tr("Note %d Hz · en attente d'un signal") % round(d.freq))
+
+    def showEvent(self, ev):
+        self.dec.listening = True
+        self.sync()
+        super().showEvent(ev)
+
+    def closeEvent(self, ev):
+        self.dec.listening = False
+        save_config(self.cfg)
+        super().closeEvent(ev)
+
+    def hideEvent(self, ev):
+        self.dec.listening = False
+        super().hideEvent(ev)
 
 
 class TwitchLoginDialog(QDialog):

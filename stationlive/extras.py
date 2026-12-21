@@ -16,7 +16,7 @@ CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
-                  "bulle": "centre", "horloge": "bas-droite"}
+                  "bulle": "centre", "horloge": "bas-droite", "morse": "bas-gauche"}
 
 
 def _font(px, bold=False):
@@ -757,4 +757,109 @@ def clock_patch(hc, W, H, band, s, now=None, place_name=""):
     width = max(40, int(W * max(4, min(60, int(hc.get("size", 14)))) / 100))
     img = clock_image(hc, width, now, place_name, s)
     x, y = place(hc.get("corner", "bas-droite"), img.width(), img.height(), W, H, band, s, hc.get("pos"))
+    return Patch(int(x), int(y), img)
+
+
+# ------------------------------------------------------------------ 0.19.0 : decodeur morse (CW)
+MORSE_COLS = 30          # caracteres par ligne (la taille du texte suit la largeur choisie)
+
+
+def morse_rows(text, cols, lines):
+    """Dernieres lignes du texte decode, coupees entre les mots quand c'est possible."""
+    words = " ".join((text or "").split(" ")).split(" ")
+    rows, cur = [], ""
+    for w in words:
+        while len(w) > cols:                      # mot trop long (bruit) : coupe net
+            if cur:
+                rows.append(cur)
+                cur = ""
+            rows.append(w[:cols])
+            w = w[cols:]
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= cols:
+            cur += " " + w
+        else:
+            rows.append(cur)
+            cur = w
+    rows.append(cur)
+    rows = rows[-lines:]
+    return [""] * (lines - len(rows)) + rows
+
+
+def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False):
+    """0.19.0 : encadre du texte morse decode (police a chasse fixe, lignes du bas = les plus recentes)."""
+    from PySide6.QtGui import QFontMetricsF
+    lines = max(1, min(6, int(mc.get("lines", 2))))
+    cols = MORSE_COLS
+    f = QFont("Consolas")
+    f.setStyleHint(QFont.Monospace)
+    f.setBold(True)
+    f.setPixelSize(100)
+    fm = QFontMetricsF(f)
+    pad_ref = 30.0 if mc.get("box", True) else 6.0
+    k = max(0.03, width / (fm.horizontalAdvance("M") * cols + 2 * pad_ref))
+    f.setPixelSize(max(6, int(100 * k)))
+    fm = QFontMetricsF(f)
+    pad = pad_ref * k
+    head = mc.get("wpm", True)
+    fh = QFont("Segoe UI")
+    fh.setBold(True)
+    fh.setPixelSize(max(6, int(55 * k)))
+    fmh = QFontMetricsF(fh)
+    head_h = fmh.height() * 1.05 if head else 0
+    lh = fm.height()
+    w = int(math.ceil(width))
+    h = int(math.ceil(head_h + lh * lines + 2 * pad * 0.6))
+    img = QImage(max(8, w), max(8, h), QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, int(mc.get("opacity", 100)) / 100.0)))
+    fg = QColor(mc.get("fg") or "#FFD24A")
+    if mc.get("box", True):
+        bg = QColor(mc.get("bg") or "#101820")
+        bg.setAlpha(215)
+        p.setPen(QPen(QColor(fg.red(), fg.green(), fg.blue(), 70), max(1.0, 1.5 * s)))
+        p.setBrush(bg)
+        r = min(h, w) * 0.10
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), r, r)
+    shadow = not mc.get("box", True)
+    y = pad * 0.6
+    if head:
+        p.setFont(fh)
+        dim = QColor(fg)
+        dim.setAlpha(170)
+        lab = "CW" + ("  %d WPM" % round(wpm) if wpm >= 4 else "")
+        if shadow:
+            p.setPen(QColor(0, 0, 0, 170))
+            p.drawText(QPointF(pad + 2 * s, y + fmh.ascent() + 2 * s), lab)
+        p.setPen(dim)
+        p.drawText(QPointF(pad, y + fmh.ascent()), lab)
+        if live:                                  # petit rond : signal en cours de reception
+            rr = fmh.ascent() * 0.32
+            cx = pad + fmh.horizontalAdvance(lab) + rr * 2.2
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#3DDC97"))
+            p.drawEllipse(QPointF(cx, y + fmh.ascent() * 0.62), rr, rr)
+        y += head_h
+    p.setFont(f)
+    for row in morse_rows(text, cols, lines):
+        base = y + fm.ascent()
+        if shadow:
+            p.setPen(QColor(0, 0, 0, 170))
+            p.drawText(QPointF(pad + 2 * s, base + 2 * s), row)
+        p.setPen(fg)
+        p.drawText(QPointF(pad, base), row)
+        y += lh
+    p.end()
+    return img
+
+
+def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False):
+    """Patch du texte morse place dans son coin (ou la ou il a ete pose a la souris)."""
+    width = max(60, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
+    img = morse_image(mc, width, text, wpm, s, live)
+    x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
     return Patch(int(x), int(y), img)
