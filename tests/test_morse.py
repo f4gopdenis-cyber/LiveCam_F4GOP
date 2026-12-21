@@ -277,8 +277,8 @@ def main():
         win.cw.total += 1
     mw.refresh()
     assert mw.text.verticalScrollBar().value() == 0, mw.text.verticalScrollBar().value()
-    win.cw.clear()
-    mw.refresh()
+    win.clear_morse_text()                           # clic droit « Effacer le texte décodé »
+    assert not win.cw.tail(100) and not mw.text.toPlainText()
     # les commandes de la fenetre incrustee marchent directement sur l'apercu
     from PySide6.QtGui import QMouseEvent as _ME
 

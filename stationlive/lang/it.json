@@ -168,6 +168,7 @@
  "Ecran : capture impossible (%s) - nouvel essai toutes les 5 s": "Schermo: cattura impossibile (%s) - nuovo tentativo ogni 5 s",
  "Ecran : module mss absent (pip install mss)": "Schermo: modulo mss assente (pip install mss)",
  "Effacer": "Cancella",
+ "Effacer le texte décodé": "Cancella il testo decodificato",
  "Effet miroir": "Effetto specchio",
  "Elles montent": "Salgono",
  "Emplacement": "Posizione",
