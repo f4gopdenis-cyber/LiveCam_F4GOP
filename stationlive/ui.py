@@ -9,7 +9,7 @@ import numpy as np
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtCore import QRectF
-from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap, QTextCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
@@ -2180,8 +2180,10 @@ class MorseWindow(QDialog):
         if d.total != self.shown_total:
             self.shown_total = d.total
             self.text.setPlainText(d.tail(4000))
-            sb = self.text.verticalScrollBar()
-            sb.setValue(sb.maximum())
+            # 0.19.1 : pas sb.setValue(sb.maximum()) : fenetre cachee (incrustee sur la video), le maximum
+            # est faux et seule la derniere ligne restait en haut : le texte « partait et revenait »
+            self.text.moveCursor(QTextCursor.End)
+            self.text.ensureCursorVisible()
         on = bool(d.key)
         acc = (getattr(self.win, "colors", None) or {}).get("accent", "#3DDC97")
         self.led.setStyleSheet("color:%s; font-size:16px;" % (acc if on else "#555555"))

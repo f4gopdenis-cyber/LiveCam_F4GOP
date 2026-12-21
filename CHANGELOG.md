@@ -1,5 +1,9 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.1 — texte du décodeur morse stable sur la vidéo
+
+- Fenêtre du décodeur incrustée sur la vidéo : le texte décodé ne « part et revient » plus. Quand la fenêtre était fermée, il n'en restait parfois que la dernière ligne, en haut, un court instant.
+
 ## Version 0.19.0 — décodeur morse (CW)
 
 - Nouveau bouton **CW** (fenêtre principale) : LiveCam **décode le morse** reçu par un poste et écrit le texte **sur la vidéo** (aperçu et direct), dans un encadré, avec la vitesse en mots/minute. Les spectateurs lisent le QSO en direct.

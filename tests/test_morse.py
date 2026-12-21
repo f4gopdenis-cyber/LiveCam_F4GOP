@@ -271,6 +271,14 @@ def main():
     mw.close()                                      # fenetre fermee : elle reste sur la video
     wait(0.8)
     assert "morse" in comp.boxes() and comp.morse_key[0] == "panel"
+    # fenetre cachee : un texte de quelques lignes reste affiche en entier (il ne « part » plus)
+    with win.cw.lock:
+        win.cw.text.extend("CQ IT9VDQ IT9VDQ 5NN TU " * 8)
+        win.cw.total += 1
+    mw.refresh()
+    assert mw.text.verticalScrollBar().value() == 0, mw.text.verticalScrollBar().value()
+    win.cw.clear()
+    mw.refresh()
     # les commandes de la fenetre incrustee marchent directement sur l'apercu
     from PySide6.QtGui import QMouseEvent as _ME
 
