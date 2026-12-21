@@ -110,6 +110,7 @@ class Station:
         self.audio = None
         self.encoder = None
         self.compositor = None
+        self.cw = None                   # 0.19.0 : decodeur morse (garde par la fenetre principale)
         self.latest = None
         self.ffmpeg = find_ffmpeg()
         self.encoders = None
@@ -166,7 +167,7 @@ class Station:
             self.screen.start()
 
         self.audio = AudioEngine(cfg["audio"], self.journal, self._audio_sink,
-                                 test_tone=cfg.get("_test_tone", False))
+                                 test_tone=cfg.get("_test_tone", False), tap=self._cw_tap)
         self.audio.start()
 
         self.weather = Weather(cfg, self.journal)
@@ -206,6 +207,20 @@ class Station:
                 if t.is_alive():
                     self.journal.write(tr("Attention : '%s' ne s'est pas arrêté à temps")
                                        % getattr(t, "name", "?"))
+
+    def _cw_tap(self, i, data):
+        """0.19.0 : le son du poste choisi part aussi vers le decodeur morse (avant volume et muet)."""
+        dec = self.cw
+        if dec is None:
+            return
+        mc = (self.cfg.get("images") or {}).get("morse") or {}
+        if (mc.get("enabled") or dec.listening) and int(mc.get("channel", 0)) == i and not dec.testing:
+            try:
+                dec.feed(data)
+            except Exception as e:
+                if not getattr(self, "_cw_err", False):
+                    self._cw_err = True
+                    self.journal.write(tr("Décodeur morse : erreur %s") % e)
 
     def _audio_sink(self, data):
         enc = self.encoder
@@ -352,6 +367,8 @@ class Compositor(threading.Thread):
         self.colle_key = None
         self.horloge_p = None                  # 0.18.0 : horloge UTC
         self.horloge_key = None
+        self.morse_p = None                    # 0.19.0 : texte morse decode
+        self.morse_key = None
         self.hit_boxes = {}
         self.base_boxes = {}
         self.band_h = 0
@@ -409,6 +426,44 @@ class Compositor(threading.Thread):
             self.patches = self.renderer.render(state, blink)
         self._extras()
         self._horloge(now)
+        self._morse()
+
+    def _morse(self):
+        """0.19.0 : texte du decodeur morse, redessine seulement quand il change."""
+        st = self.st
+        mc = (st.cfg.get("images") or {}).get("morse") or {}
+        dec = st.cw
+        if not mc.get("enabled") or dec is None:
+            self.morse_p = None
+            return
+        try:
+            n = max(1, min(6, int(mc.get("lines", 1)))) * extras.MORSE_COLS * 4 + 40   # toute la largeur
+            text = dec.tail(n)
+            pimg = getattr(dec, "panel_img", None)
+            if mc.get("panel") and pimg is not None:
+                # la vraie fenetre du decodeur, copiee de l'ecran 4 fois par seconde
+                key = ("panel", id(pimg), mc.get("size"), mc.get("corner"), str(mc.get("pos")),
+                       mc.get("opacity"), self.band_h, st.W, st.H)
+                if key != self.morse_key:
+                    self.morse_key = key
+                    self.morse_p = extras.panel_patch(mc, st.W, st.H, self.band_h, st.H / 1080.0, pimg)
+                return
+            live = bool(dec.key)
+            wpm = round(dec.wpm) if dec.active else 0          # pas de vitesse sans CW
+            info = (round(dec.freq), int(max(0, min(40, dec.tone_db))), dec.tone_db >= dec.squelch_db) \
+                if mc.get("panel") else None
+            spec = dec.spectrum if mc.get("spectrum") or mc.get("panel") else None
+            key = (str(mc), text, wpm, live, self.band_h, extras.TOP_RESERVE[0], st.W, st.H,
+                   id(spec), round(dec.freq), info)
+            if key != self.morse_key:
+                self.morse_key = key
+                self.morse_p = extras.morse_patch(mc, st.W, st.H, self.band_h, st.H / 1080.0, text, wpm, live,
+                                                  spec, dec.freq, info)
+        except Exception as e:
+            self.morse_p = None
+            if not getattr(self, "_morse_err", False):
+                self._morse_err = True
+                st.journal.write(tr("Décodeur morse : erreur %s") % e)
 
     def _horloge(self, now):
         """0.18.0 : horloge UTC (et heure locale), redessinee seulement quand l'heure affichee change."""
@@ -637,6 +692,8 @@ class Compositor(threading.Thread):
                 self.weather_p.blend(out)          # la meteo reste visible pendant la pause
             if self.horloge_p is not None:
                 self.horloge_p.blend(out)          # 0.18.0 : l'horloge aussi
+            if self.morse_p is not None:
+                self.morse_p.blend(out)            # 0.19.0 : et le morse
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
             self._reactions(out, band)
             for p in self.patches:
@@ -727,6 +784,8 @@ class Compositor(threading.Thread):
         self._cadre(out, band)
         for p in self.extra_patches:
             p.blend(out)
+        if self.morse_p is not None:                 # 0.19.0 : texte morse decode
+            self.morse_p.blend(out)
         if self.horloge_p is not None:               # 0.18.0 : horloge UTC
             self.horloge_p.blend(out)
         self._ticker(out, band)
@@ -795,6 +854,9 @@ class Compositor(threading.Thread):
         hp = self.horloge_p
         if hp is not None:
             b["horloge"] = (hp.x, hp.y, hp.src.shape[1], hp.src.shape[0])
+        mp = self.morse_p
+        if mp is not None:
+            b["morse"] = (mp.x, mp.y, mp.src.shape[1], mp.src.shape[0])
         return b
 
     def camera_at(self, x, y):

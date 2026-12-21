@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.18.1"
+VERSION = "0.19.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -97,6 +97,14 @@ DEFAULT_CONFIG = {
         "horloge": {"enabled": False, "corner": "bas-droite", "pos": None, "size": 14, "opacity": 100,
                     "fg": "#FFFFFF", "bg": "#101820", "box": True, "font": "Segoe UI", "bold": True,
                     "seconds": False, "local": True, "local_label": "", "date": False},
+        # 0.19.0 : decodeur morse (CW) : texte decode sur la video ; channel = son du poste ecoute,
+        # freq = note fixe en Hz (0 = trouvee toute seule)
+        "morse": {"enabled": False, "corner": "bas-gauche", "pos": None, "size": 45, "opacity": 100,
+                  "fg": "#FFD24A", "bg": "#101820", "box": True, "lines": 1, "wpm": True,
+                  "channel": 0, "freq": 0, "squelch_db": 12, "filter": "moyen",
+                  "spectrum": False,  # spectre au-dessus du texte sur la video
+                  "panel": False,     # « comme la fenetre du decodeur » sur la video
+                  "full": True},      # bande sur toute la largeur (taille = celle du texte)
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",

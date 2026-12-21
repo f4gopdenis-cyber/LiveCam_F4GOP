@@ -140,6 +140,20 @@ def selftest(path):
     check("Liste des postes Hamlib %s" % rigs.HAMLIB_VERSION, lambda: "(%d postes)" % len(rigs.HAMLIB))
     check("Hamlib rigctld integre", t_rigctld)
     check("Bandeau et meteo", t_overlay)
+
+    def t_morse():                      # 0.19.0 : decodeur morse
+        from stationlive import morse
+        d = morse.MorseDecoder()
+        import numpy as np
+        snd = np.concatenate([np.zeros(24000, np.float32), morse.encode("CQ DE F4GOP K", 22, 650, amp=0.3),
+                              np.zeros(48000, np.float32)])
+        for i in range(0, len(snd), 960):
+            d.feed(snd[i:i + 960])
+        txt = d.tail(100).strip()
+        if txt != "CQ DE F4GOP K":
+            raise RuntimeError("decode : %r" % txt)
+        return "(%s, %d WPM)" % (txt, round(d.wpm))
+    check("Decodeur morse", t_morse)
     def t_logo():
         from stationlive import extras
         img = extras.load_qimage(extras.LOGO_PATH)

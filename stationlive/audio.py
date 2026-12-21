@@ -108,7 +108,7 @@ class Channel:
 
 
 class AudioEngine(threading.Thread):
-    def __init__(self, audio_cfg, journal, sink, test_tone=False):
+    def __init__(self, audio_cfg, journal, sink, test_tone=False, tap=None):
         super().__init__(daemon=True)
         self.cfg = audio_cfg
         self.journal = journal
@@ -118,6 +118,7 @@ class AudioEngine(threading.Thread):
         if test_tone and self.channels:
             self.channels[0].tone = True
         self.master_db = -90.0
+        self.tap = tap                   # 0.19.0 : tap(numero, son) : le decodeur morse ecoute un poste
 
     def _open(self, ch):
         name = ch.cfg.get("device", "")
@@ -154,12 +155,14 @@ class AudioEngine(threading.Thread):
         phase = 0
         while not self.stop_event.is_set():
             mix = np.zeros((BLOCK, 2), np.float32)
-            for ch in self.channels:
+            for i, ch in enumerate(self.channels):
                 if ch.tone:
                     t = (np.arange(BLOCK) + phase) / RATE
                     data = np.repeat((0.2 * np.sin(2 * math.pi * 800 * t)).astype(np.float32)[:, None], 2, 1)
                 else:
                     data = ch.pull(BLOCK)
+                if self.tap is not None:
+                    self.tap(i, data)
                 data = data * float(ch.cfg.get("gain", 1.0))
                 peak = float(np.max(np.abs(data))) if data.size else 0.0
                 ch.level_db = 20 * math.log10(peak) if peak > 1e-5 else -90.0

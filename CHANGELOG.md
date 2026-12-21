@@ -1,5 +1,22 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.19.0 — décodeur morse (CW)
+
+- Nouveau bouton **CW** (fenêtre principale) : LiveCam **décode le morse** reçu par un poste et écrit le texte **sur la vidéo** (aperçu et direct), dans un encadré, avec la vitesse en mots/minute. Les spectateurs lisent le QSO en direct.
+- La fenêtre **Décodeur morse** s'ouvre avec le bouton (ou double-clic sur le texte, ou clic droit sur l'aperçu) : choix du **poste écouté** (Poste 1, 2, 3 ou micro, comme dans Son), **note** trouvée toute seule ou fixée à la main (300 à 1500 Hz), texte décodé en grand, boutons **Effacer** et **Copier**.
+- **Tous les caractères** : lettres, chiffres, ponctuation (. , ? ' ! / ( ) : ; = + - _ " $ @), lettres accentuées (É È À Ç Ä Ö Ü Ñ, CH...) et signes de procédure (<AR> <SK> <KN> <BK> <AS> <KA> <CL> <SOS>, <HH> = erreur).
+- La **vitesse** est apprise toute seule (de 5 à 50 mots/minute environ) et suit l'opérateur s'il accélère ou ralentit. Le décodeur suit le QSB, et les petits trous dans un trait (QSB rapide, AGC) ne le coupent plus en deux (M n'est plus lu W).
+- **Squelch réglable** : il mesure si la note ressort du bruit autour d'elle (en dB) ; en dessous du squelch, rien ne s'écrit. Les parasites et le bruit de bande ne font plus de lettres, et le début d'un message n'est plus coupé (les lettres s'affichent ~0,5 s après).
+- **Signaux faibles** : filtre plus étroit, réglable (large, moyen, étroit), et **petit spectre** de 300 à 1500 Hz : un clic sur un signal le décode, double-clic pour revenir à la note automatique.
+- Bouton **Enregistrer 30 s** : garde 30 secondes du son écouté dans un fichier WAV sur le bureau, pour l'envoyer à F4GOP et améliorer le décodeur.
+- La vitesse **et les espaces** sont appris sur la manipulation de l'opérateur : une manipulation « lourde » ou à la main ne coupe plus les indicatifs (« G 0GP H ») et ne colle plus les mots (« DEG4 »).
+- Option **fenêtre du décodeur sur la vidéo** : la vraie fenêtre « Décodeur morse », telle qu'on la voit à l'écran (poste, note, filtre, spectre, signal, squelch, texte), est incrustée sur l'image, déplaçable et redimensionnable à la souris. **Ses commandes marchent directement sur l'aperçu** : boutons, cases, menus (poste, filtre), note, squelch (clic, glisser ou molette), clic sur le spectre ; on la déplace en la prenant par le texte, ou seulement le **spectre** au-dessus de la bande de texte. Sans CW, la vitesse n'est plus affichée (elle n'apprend plus sur le bruit). Les réglages de l'affichage sur la vidéo sont dans leur propre fenêtre (bouton « Réglages de l'affichage… ») : la fenêtre du décodeur reste petite.
+- Bouton **Essai** : envoie « CQ CQ DE (votre indicatif) » en morse dans le décodeur, pour voir que tout marche sans signal sur le poste.
+- Le texte s'affiche dans une **bande sur toute la largeur de l'image**, sur une ligne (« CW 23 WPM » au début). Sur l'aperçu, on **fait glisser** la bande vers le haut ou le bas, et on **tire son coin** (ou la molette) pour grossir le texte. Réglages : toute la largeur ou encadré, nombre de lignes, couleur du texte, fond, opacité, vitesse affichée ou non.
+- Le son du poste est décodé même s'il est en **Muet** dans le direct.
+
+*English: new CW button: LiveCam decodes the Morse code received by a radio and shows the text on the video; the Morse decoder window lets you pick the radio, set the pitch (or let it find it), and copy or clear the text; speed is learnt automatically; an adjustable squelch stops letters on noise; a Test button plays a CQ call into the decoder.*
+
 ## Version 0.18.1 — arrêter le direct sans question
 
 - Le bouton **ARRÊTER LE DIRECT** arrête maintenant le direct **tout de suite**, sans demander « Oui / Non ».

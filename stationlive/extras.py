@@ -16,7 +16,7 @@ CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
-                  "bulle": "centre", "horloge": "bas-droite"}
+                  "bulle": "centre", "horloge": "bas-droite", "morse": "bas-gauche"}
 
 
 def _font(px, bold=False):
@@ -757,4 +757,202 @@ def clock_patch(hc, W, H, band, s, now=None, place_name=""):
     width = max(40, int(W * max(4, min(60, int(hc.get("size", 14)))) / 100))
     img = clock_image(hc, width, now, place_name, s)
     x, y = place(hc.get("corner", "bas-droite"), img.width(), img.height(), W, H, band, s, hc.get("pos"))
+    return Patch(int(x), int(y), img)
+
+
+# ------------------------------------------------------------------ 0.19.0 : decodeur morse (CW)
+MORSE_COLS = 30          # caracteres par ligne (la taille du texte suit la largeur choisie)
+
+
+def morse_rows(text, cols, lines):
+    """Dernieres lignes du texte decode, coupees entre les mots quand c'est possible."""
+    words = " ".join((text or "").split(" ")).split(" ")
+    rows, cur = [], ""
+    for w in words:
+        while len(w) > cols:                      # mot trop long (bruit) : coupe net
+            if cur:
+                rows.append(cur)
+                cur = ""
+            rows.append(w[:cols])
+            w = w[cols:]
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= cols:
+            cur += " " + w
+        else:
+            rows.append(cur)
+            cur = w
+    rows.append(cur)
+    rows = rows[-lines:]
+    return [""] * (lines - len(rows)) + rows
+
+
+def morse_image(mc, width, text, wpm=0.0, s=1.0, live=False, text_width=None, spectrum=None, freq=0.0,
+                info=None):
+    """0.19.0 : encadre du texte morse decode (police a chasse fixe, lignes du bas = les plus recentes).
+    text_width : largeur qui donne la taille du texte (MORSE_COLS caracteres) quand la bande est plus large
+    que ca (toute la largeur de l'image) : la taille ne change pas, il tient juste plus de lettres."""
+    from PySide6.QtGui import QFontMetricsF
+    lines = max(1, min(6, int(mc.get("lines", 1))))
+    panel = info is not None                      # « comme la fenetre du decodeur » : note, signal, spectre
+    if panel:
+        lines = max(3, lines)
+    f = QFont("Consolas")
+    f.setStyleHint(QFont.Monospace)
+    f.setBold(True)
+    f.setPixelSize(100)
+    fm = QFontMetricsF(f)
+    pad_ref = 30.0 if mc.get("box", True) else 6.0
+    k = max(0.03, (text_width or width) / (fm.horizontalAdvance("M") * MORSE_COLS + 2 * pad_ref))
+    f.setPixelSize(max(6, int(100 * k)))
+    fm = QFontMetricsF(f)
+    pad = pad_ref * k
+    cols = max(4, int((width - 2 * pad) / max(1.0, fm.horizontalAdvance("M"))))
+    head = mc.get("wpm", True)
+    fh = QFont("Segoe UI")
+    fh.setBold(True)
+    fh.setPixelSize(max(6, int(55 * k)))
+    fmh = QFontMetricsF(fh)
+    lab = "CW" + ("  %d Hz" % info[0] if panel else "") + ("  %d WPM" % round(wpm) if wpm >= 4 else "")
+    # une seule ligne et toute la largeur : « CW 23 WPM » a gauche du texte, pas au-dessus (bande basse)
+    head = head or panel
+    inline = head and lines == 1 and text_width is not None
+    head_w = fmh.horizontalAdvance(lab + "  ") + fmh.ascent() * 0.7 if inline else 0
+    if inline:
+        cols = max(4, int((width - 2 * pad - head_w) / max(1.0, fm.horizontalAdvance("M"))))
+    head_h = fmh.height() * 1.05 if head and not inline else 0
+    lh = fm.height()
+    spec_h = lh * (2.4 if panel else 1.5) if (mc.get("spectrum") or panel) else 0   # spectre (option)
+    w = int(math.ceil(width))
+    h = int(math.ceil(head_h + spec_h + lh * lines + 2 * pad * 0.6))
+    img = QImage(max(8, w), max(8, h), QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, int(mc.get("opacity", 100)) / 100.0)))
+    fg = QColor(mc.get("fg") or "#FFD24A")
+    if mc.get("box", True):
+        bg = QColor(mc.get("bg") or "#101820")
+        bg.setAlpha(215)
+        p.setPen(QPen(QColor(fg.red(), fg.green(), fg.blue(), 70), max(1.0, 1.5 * s)))
+        p.setBrush(bg)
+        r = min(h, w) * 0.10
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), r, r)
+    shadow = not mc.get("box", True)
+    y = pad * 0.6
+    dim = QColor(fg)
+    dim.setAlpha(170)
+
+    def draw_head(x, base):
+        p.setFont(fh)
+        if shadow:
+            p.setPen(QColor(0, 0, 0, 170))
+            p.drawText(QPointF(x + 2 * s, base + 2 * s), lab)
+        p.setPen(dim)
+        p.drawText(QPointF(x, base), lab)
+        if live:                                  # petit rond : signal en cours de reception
+            rr = fmh.ascent() * 0.32
+            cx = x + fmh.horizontalAdvance(lab) + rr * 2.2
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#3DDC97"))
+            p.drawEllipse(QPointF(cx, base - fmh.ascent() * 0.38), rr, rr)
+    if head and not inline:
+        draw_head(pad, y + fmh.ascent())
+        if panel:                                 # barre du signal (comme dans la fenetre), a droite
+            bw, bh = w * 0.3, fmh.ascent() * 0.7
+            br = QRectF(w - pad - bw, y + (fmh.ascent() - bh) / 2 + fmh.descent() * 0.3, bw, bh)
+            p.setPen(QPen(QColor(fg.red(), fg.green(), fg.blue(), 90), max(1.0, s)))
+            p.setBrush(QColor(0, 0, 0, 90))
+            p.drawRect(br)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#3DDC97") if info[2] else QColor(150, 150, 150))
+            p.drawRect(QRectF(br.left(), br.top(), br.width() * info[1] / 40.0, br.height()))
+            p.setFont(fh)
+            p.setPen(dim)
+            p.drawText(QPointF(br.left() - fmh.horizontalAdvance("40 dB  "), y + fmh.ascent()), "%d dB" % info[1])
+        y += head_h
+    if spec_h:
+        _draw_spectrum(p, QRectF(pad, y + lh * 0.1, w - 2 * pad, spec_h - lh * 0.25), spectrum, freq, fg, s)
+        y += spec_h
+    if inline:                                    # etiquette centree sur la ligne de texte
+        draw_head(pad, y + (lh + fmh.ascent() - fmh.descent()) / 2 - fm.descent() / 2)
+    p.setFont(f)
+    x0 = pad + head_w
+    for row in morse_rows(text, cols, lines):
+        base = y + fm.ascent()
+        if shadow:
+            p.setPen(QColor(0, 0, 0, 170))
+            p.drawText(QPointF(x0 + 2 * s, base + 2 * s), row)
+        p.setPen(fg)
+        p.drawText(QPointF(x0, base), row)
+        y += lh
+    p.end()
+    return img
+
+
+def _draw_spectrum(p, r, spectrum, freq, fg, s):
+    """0.19.0 : spectre 300-1500 Hz (comme dans la fenetre du decodeur), trait a la note decodee."""
+    from PySide6.QtGui import QPolygonF
+    p.save()
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(0, 0, 0, 90))
+    p.drawRoundedRect(r, 4 * s, 4 * s)
+    lo, hi = 300.0, 1500.0
+
+    def x(f):
+        return r.left() + (f - lo) / (hi - lo) * r.width()
+    if spectrum is not None and len(spectrum[0]):
+        fr, db = spectrum
+        top = float(np.max(db))
+        poly = QPolygonF()
+        poly.append(QPointF(r.left(), r.bottom()))
+        for f, v in zip(fr, db):
+            k = max(0.0, min(1.0, (v - (top - 50)) / 50.0))
+            poly.append(QPointF(x(f), r.bottom() - k * r.height()))
+        poly.append(QPointF(r.right(), r.bottom()))
+        p.setPen(QPen(QColor(90, 180, 255, 230), max(1.0, 1.2 * s)))
+        p.setBrush(QColor(90, 180, 255, 80))
+        p.drawPolygon(poly)
+    if freq:
+        p.setPen(QPen(QColor("#3DDC97"), max(1.5, 2 * s)))
+        p.drawLine(QPointF(x(freq), r.top()), QPointF(x(freq), r.bottom()))
+    p.restore()
+
+
+def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False, spectrum=None, freq=0.0, info=None):
+    """Patch du texte morse place dans son coin (ou la ou il a ete pose a la souris).
+    Toute la largeur : bande d'un bord a l'autre, size = taille du texte."""
+    text_w = max(60, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
+    if info is not None:                          # fenetre du decodeur sur la video
+        img = morse_image(mc, text_w, text, wpm, s, live, spectrum=spectrum, freq=freq, info=info)
+        x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+        return Patch(int(x), int(y), img)
+    if mc.get("full", True):
+        m = int(12 * s)
+        img = morse_image(mc, W - 2 * m, text, wpm, s, live, text_width=text_w, spectrum=spectrum, freq=freq)
+        _, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+        return Patch(m, int(y), img)
+    img = morse_image(mc, text_w, text, wpm, s, live, spectrum=spectrum, freq=freq)
+    x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+    return Patch(int(x), int(y), img)
+
+
+def panel_patch(mc, W, H, band, s, qimg):
+    """0.19.0 : la fenetre du decodeur (copie de l'ecran) posee sur la video, large de size % de l'image."""
+    width = max(80, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
+    height = max(20, int(qimg.height() * width / max(1, qimg.width())))
+    height = min(height, max(20, H - band - 10))
+    img = qimg.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    img = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    op = int(mc.get("opacity", 100))
+    if op < 100:
+        out = QImage(img.size(), QImage.Format_ARGB32_Premultiplied)
+        out.fill(Qt.transparent)
+        p = QPainter(out)
+        p.setOpacity(max(0.1, op / 100.0))
+        p.drawImage(0, 0, img)
+        p.end()
+        img = out
+    x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
     return Patch(int(x), int(y), img)
