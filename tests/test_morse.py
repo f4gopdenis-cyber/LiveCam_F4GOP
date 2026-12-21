@@ -256,8 +256,16 @@ def main():
     shot("1b_spectre_sur_la_video.png")
     mw.panel.setChecked(True)                       # option : la fenetre du decodeur sur la video
     wait(0.6)
-    assert c["panel"] and not mw.full.isEnabled() and comp.boxes()["morse"][2] < win.station.W * 0.7
+    assert c["panel"] and not mw.full.isEnabled()
+    wait(0.6)
+    assert win.cw.panel_img is not None and not win.cw.panel_img.isNull()
+    b = comp.boxes()["morse"]
+    assert b[2] < win.station.W * 0.7 and abs(b[3] / b[2] - mw.height() / mw.width()) < 0.05, b
     shot("1c_fenetre_sur_la_video.png")
+    mw.close()                                      # fenetre fermee : elle reste sur la video
+    wait(0.8)
+    assert "morse" in comp.boxes() and comp.morse_key[0] == "panel"
+    mw.show()
     mw.panel.setChecked(False)
 
     def mouse(kind, pt, btn=Qt.LeftButton):

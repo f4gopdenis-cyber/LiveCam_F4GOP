@@ -936,3 +936,23 @@ def morse_patch(mc, W, H, band, s, text, wpm=0.0, live=False, spectrum=None, fre
     img = morse_image(mc, text_w, text, wpm, s, live, spectrum=spectrum, freq=freq)
     x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
     return Patch(int(x), int(y), img)
+
+
+def panel_patch(mc, W, H, band, s, qimg):
+    """0.19.0 : la fenetre du decodeur (copie de l'ecran) posee sur la video, large de size % de l'image."""
+    width = max(80, int(W * max(10, min(90, int(mc.get("size", 45)))) / 100))
+    height = max(20, int(qimg.height() * width / max(1, qimg.width())))
+    height = min(height, max(20, H - band - 10))
+    img = qimg.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    img = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    op = int(mc.get("opacity", 100))
+    if op < 100:
+        out = QImage(img.size(), QImage.Format_ARGB32_Premultiplied)
+        out.fill(Qt.transparent)
+        p = QPainter(out)
+        p.setOpacity(max(0.1, op / 100.0))
+        p.drawImage(0, 0, img)
+        p.end()
+        img = out
+    x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+    return Patch(int(x), int(y), img)

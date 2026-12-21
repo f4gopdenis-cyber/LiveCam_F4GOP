@@ -1404,7 +1404,25 @@ class MainWindow(QMainWindow):
         self.cfg["meter_rig"] = idx
         save_config(self.cfg)
 
+    def grab_morse_panel(self):
+        """0.19.0 : « fenetre du decodeur sur la video » : copie de la vraie fenetre (meme si elle est
+        fermee ou cachee derriere), 4 fois par seconde, pour l'incruster dans l'apercu et le direct."""
+        mc = self.cfg["images"].get("morse") or {}
+        if not (mc.get("enabled") and mc.get("panel")):
+            self.cw.panel_img = None
+            return
+        if self.morse_win is None:
+            self.morse_win = MorseWindow(self)
+        w = self.morse_win
+        if not w.isVisible():
+            w.refresh()
+        self.cw.panel_img = w.grab().toImage()
+
     def update_info(self):
+        try:
+            self.grab_morse_panel()
+        except Exception:
+            pass
         self.seen, lines = self.journal.since(self.seen)
         for line in lines:
             self.log.appendPlainText(line)
@@ -1846,7 +1864,7 @@ class MorseWindow(QDialog):
         g = QGroupBox(tr("Sur la vidéo"))
         gf = QFormLayout(g)
         b_vid.clicked.connect(lambda: (self.video_dlg.show(), self.video_dlg.raise_()))
-        self.panel = QCheckBox(tr("Comme la fenêtre du décodeur (note, signal, spectre et texte)"))
+        self.panel = QCheckBox(tr("La fenêtre du décodeur elle-même, comme à l'écran"))
         self.panel.setChecked(bool(c.get("panel", False)))
         gf.addRow(self.panel)
         self.full = QCheckBox(tr("Toute la largeur de l'image"))

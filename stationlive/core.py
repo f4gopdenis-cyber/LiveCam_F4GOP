@@ -439,6 +439,15 @@ class Compositor(threading.Thread):
         try:
             n = max(1, min(6, int(mc.get("lines", 1)))) * extras.MORSE_COLS * 4 + 40   # toute la largeur
             text = dec.tail(n)
+            pimg = getattr(dec, "panel_img", None)
+            if mc.get("panel") and pimg is not None:
+                # la vraie fenetre du decodeur, copiee de l'ecran 4 fois par seconde
+                key = ("panel", id(pimg), mc.get("size"), mc.get("corner"), str(mc.get("pos")),
+                       mc.get("opacity"), self.band_h, st.W, st.H)
+                if key != self.morse_key:
+                    self.morse_key = key
+                    self.morse_p = extras.panel_patch(mc, st.W, st.H, self.band_h, st.H / 1080.0, pimg)
+                return
             live = bool(dec.key)
             wpm = round(dec.wpm) if dec.active else 0          # pas de vitesse sans CW
             info = (round(dec.freq), int(max(0, min(40, dec.tone_db))), dec.tone_db >= dec.squelch_db) \
