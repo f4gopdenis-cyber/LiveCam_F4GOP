@@ -23,7 +23,7 @@ from .config import APP_NAME, SCENES, VERSION, config_path, log_exception, save_
 from .core import Station, ZOOM_MAX, ZOOM_MIN, zoom_center, zoom_value
 from .devices import list_cameras, list_monitors
 from .encoder import ENCODER_NAMES
-from .meter import RigPanel
+from .meter import METER_H, RigPanel
 from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EXT
 from . import cadres, emotes, morse
 from . import weather as weather_mod
@@ -907,7 +907,13 @@ class MainWindow(QMainWindow):
         self.log.setFont(mono(9))
         self.log.setMaximumHeight(120)
         self.log.setMinimumHeight(40)
-        left.addWidget(self.log)
+        # 0.20.2 : sur un ecran bas, la case Twitch vient ici, a cote du journal
+        self.bottom = QWidget()
+        self.bottom_row = QHBoxLayout(self.bottom)
+        self.bottom_row.setContentsMargins(0, 0, 0, 0)
+        self.bottom_row.addWidget(self.log, 1)
+        self.bottom.setMinimumSize(1, 40)                # ne bloque pas la reduction de la fenetre
+        left.addWidget(self.bottom)
 
         # ---- colonne droite : commandes
         right = QVBoxLayout()
@@ -920,10 +926,12 @@ class MainWindow(QMainWindow):
         g = QGroupBox(tr("Scène"))
         v = QVBoxLayout(g)
         self.scene_buttons = {}
+        self.scene_grid = QGridLayout()
+        v.addLayout(self.scene_grid)
         for key, label in SCENES:
             b = QRadioButton(label)
             b.toggled.connect(lambda on, k=key: on and self.set_scene(k))
-            v.addWidget(b)
+            self.scene_grid.addWidget(b, len(self.scene_buttons), 0)
             self.scene_buttons[key] = b
         extra_row = QGridLayout()                # 0.19.0 : 9 boutons -> 2 lignes de 5 (lisibles en entier)
         extra_row.setSpacing(3)
@@ -961,8 +969,10 @@ class MainWindow(QMainWindow):
         row.setSpacing(3)
         from PySide6.QtCore import QSize
         from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+        self.emote_buttons = []
         for n, (key, label) in enumerate(emotes.EMOTES):
             b = QPushButton()
+            self.emote_buttons.append(b)
             b.setIcon(QIcon(emotes.icon(key, 56)))
             b.setIconSize(QSize(22, 22))
             b.setFixedHeight(30)
@@ -1030,6 +1040,11 @@ class MainWindow(QMainWindow):
         v.addLayout(row)
         right.addWidget(g)
         right.addStretch(1)
+        self.twitch_box = g
+        self.right = right
+        self.compact = self.twitch_low = False           # 0.20.2 : voir fit_controls
+        self._need_rest = 0
+        self._boxes = [b.layout() for b in panel.findChildren(QGroupBox)]
 
         self.style_live_button(False)
         self.apply_appearance()
@@ -1059,9 +1074,103 @@ class MainWindow(QMainWindow):
     def start_size(self):
         """0.19.4 : taille a l'ouverture : toutes les commandes visibles si l'ecran est assez haut."""
         m = self.centralWidget().layout().contentsMargins()
-        need = self.controls.panel.sizeHint().height() + m.top() + m.bottom()
+        need = self.normal_height() + m.top() + m.bottom()
         room = self.screen().availableGeometry().height() - 40      # barre de titre
         self.resize(1280, max(480, min(max(760, need), room)))
+        self.fit_controls()
+
+    # ---------------------------------------------------------------- ecrans bas
+    # 0.20.2 : PC portable en 1920 x 1080 avec Windows agrandi a 150 % = 640 points de haut
+    # seulement. Quand la colonne ne tient pas, elle passe en disposition compacte.
+    COMPACT_W, COMPACT_H = 960, 480                  # en dessous, la case Twitch reste dans la colonne
+
+    def _rest_height(self):
+        """Hauteur de la colonne sans la case des postes."""
+        for lay in self._boxes:
+            lay.activate()
+        self.right.activate()
+        return self.right.sizeHint().height() - self.rig_panel.height()
+
+    def normal_height(self):
+        """Hauteur de la colonne en disposition normale."""
+        if not self.compact:
+            self._need_rest = self._rest_height()
+        return self._need_rest + self.rig_panel.height_for(METER_H)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self.fit_controls()
+
+    def fit_controls(self):
+        if not hasattr(self, "right"):
+            return
+        m = self.centralWidget().layout().contentsMargins()
+        room = self.height() - m.top() - m.bottom()
+        compact = self.normal_height() > room
+        low = compact and self.width() >= self.COMPACT_W and self.height() >= self.COMPACT_H
+        if (compact, low) != (self.compact, self.twitch_low):
+            self.compact, self.twitch_low = compact, low
+            self._apply_compact()
+            QTimer.singleShot(0, self.fit_controls)      # une fois les cases vraiment redessinees
+        if compact:                                  # le cadran prend la place qui reste
+            self.rig_panel.set_meter_height(room - self._rest_height() - self.rig_panel.height_for(0))
+        else:
+            self.rig_panel.set_meter_height(METER_H)
+
+    def refit_controls(self):
+        """Contenu ou theme change : la hauteur normale est mesuree a nouveau."""
+        if not hasattr(self, "right"):
+            return
+        if self.compact:
+            self.compact = self.twitch_low = False
+            self._apply_compact()
+        self.fit_controls()
+
+    def _apply_compact(self):
+        for lay in self._boxes:
+            lay.setContentsMargins(-1, -1, -1, -1)       # -1 = marges et espacement du theme
+            lay.setSpacing(-1)
+            if self.compact:
+                m = lay.contentsMargins()
+                lay.setContentsMargins(m.left(), 3, m.right(), 4)
+                lay.setSpacing(3)
+        self.right.setContentsMargins(-1, -1, -1, -1)
+        self.right.setSpacing(-1)
+        if self.compact:
+            m = self.right.contentsMargins()
+            self.right.setContentsMargins(m.left(), 0, m.right(), 0)
+            self.right.setSpacing(3)
+        # les scenes sur une seule ligne, si les textes de la langue tiennent
+        radios = list(self.scene_buttons.values())
+        m = self._boxes[0].contentsMargins()
+        room = self.controls.panel.width() - 2 * self.right.contentsMargins().left() - m.left() - m.right() - 8
+        one = self.compact and sum(b.sizeHint().width() + 6 for b in radios) <= room
+        for i, b in enumerate(radios):
+            self.scene_grid.removeWidget(b)
+            self.scene_grid.addWidget(b, 0 if one else i, i if one else 0)
+        for b in self.emote_buttons:
+            b.setFixedHeight(26 if self.compact else 30)
+        self.dual_label.setVisible(not self.compact)
+        if self.twitch_low:
+            self.bottom_row.addWidget(self.twitch_box)
+        else:
+            self.right.insertWidget(self.right.count() - 1, self.twitch_box)
+        self.twitch_box.show()                           # Qt cache un element qui change de place
+        self._place_audio()
+
+    def _place_audio(self):
+        """Voies du son : deux lignes par voie, ou une seule en disposition compacte."""
+        for i, (name, mute, bar, gain) in enumerate(self.audio_widgets):
+            cells = ((name, i, 0), (bar, i, 1), (gain, i, 2), (mute, i, 3)) if self.compact else \
+                    ((name, i * 2, 0), (mute, i * 2, 1), (bar, i * 2 + 1, 0), (gain, i * 2 + 1, 1))
+            for w, r, c in cells:
+                self.audio_grid.removeWidget(w)
+                self.audio_grid.addWidget(w, r, c)
+                w.show()                                 # sinon la hauteur est mesuree sans lui
+            name.setToolTip(name.text() if self.compact else "")
+            name.setMinimumWidth(1 if self.compact else 0)
+        for c, st in enumerate((4, 3, 3, 0) if self.compact else (0, 0, 0, 0)):
+            self.audio_grid.setColumnStretch(c, st)
 
     # ---------------------------------------------------------------- FFmpeg
     def offer_ffmpeg(self):
@@ -1165,6 +1274,7 @@ class MainWindow(QMainWindow):
             if w:
                 w.deleteLater()
         self.audio_rows = []
+        self.audio_widgets = []
         for i, ch in enumerate(self.station.audio.channels):
             name = QLabel(ch.cfg["label"])
             bar = QProgressBar()
@@ -1181,11 +1291,10 @@ class MainWindow(QMainWindow):
             mute.toggled.connect(lambda on, c=ch: c.cfg.__setitem__("muted", on))
             if not ch.cfg.get("device"):
                 name.setText(ch.cfg["label"] + " " + tr("(aucun)"))
-            self.audio_grid.addWidget(name, i * 2, 0)
-            self.audio_grid.addWidget(mute, i * 2, 1)
-            self.audio_grid.addWidget(bar, i * 2 + 1, 0)
-            self.audio_grid.addWidget(gain, i * 2 + 1, 1)
+            self.audio_widgets.append((name, mute, bar, gain))
             self.audio_rows.append((ch, bar))
+        self._place_audio()
+        QTimer.singleShot(0, self.refit_controls)
 
     def apply_appearance(self):
         ap = self.cfg.setdefault("appearance", {})
@@ -1196,6 +1305,7 @@ class MainWindow(QMainWindow):
         self.refresh_camera_buttons()
         if hasattr(self, "extra_buttons"):
             self.refresh_extra_buttons()
+        QTimer.singleShot(0, self.refit_controls)
 
     def _extra_cfg(self, key):
         if key == "weather":
@@ -1638,7 +1748,10 @@ class MainWindow(QMainWindow):
         self.status.setToolTip(self.status.text())       # texte entier si la fenetre est etroite
 
         state = self.station.rig_state()
+        nb = self.rig_panel.nb
         self.rig_panel.set_state(state)
+        if self.rig_panel.nb != nb:                      # un poste de plus ou de moins : autre hauteur
+            self.fit_controls()
 
         for ch, bar in self.audio_rows:
             bar.setValue(int(max(0, min(60, ch.level_db + 60))))

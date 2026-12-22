@@ -15,6 +15,7 @@ SRED = QColor(215, 40, 40)
 FACE = QColor(236, 236, 230)
 HALF_ANGLE = 38            # demi-ouverture de l'echelle, en degres
 METER_W, METER_H = 316, 150
+METER_MIN_H = 72           # 0.20.2 : cadran le plus petit encore lisible
 
 
 def _font(px, bold=False, mono=False):
@@ -122,6 +123,8 @@ class RigPanel(QWidget):
         self.red = RED
         self.needle = 0.0
         self.target = 0.0
+        self.meter_h = METER_H      # 0.20.2 : hauteur du cadran (plus petit sur un ecran bas)
+        self.nb = 2
         self.setMinimumWidth(METER_W + 4)
         self._resize(2)
         self.timer = QTimer(self)
@@ -136,7 +139,19 @@ class RigPanel(QWidget):
         self.update()
 
     def _resize(self, nb):
-        self.setFixedHeight(METER_H + 44 + (30 if nb > 1 else 0))
+        self.nb = nb
+        self.setFixedHeight(self.height_for(self.meter_h))
+
+    def height_for(self, meter_h):
+        """Hauteur de la case pour un cadran de meter_h pixels."""
+        return int(meter_h) + 44 + (30 if self.nb > 1 else 0)
+
+    def set_meter_height(self, h):
+        h = max(METER_MIN_H, min(METER_H, int(h)))
+        if h != self.meter_h:
+            self.meter_h = h
+            self._resize(self.nb)
+            self.update()
 
     def _order(self):
         """Indice du poste montre en grand : celui choisi, sinon l'actif, sinon le premier."""
@@ -153,7 +168,7 @@ class RigPanel(QWidget):
             return
         y = ev.position().y() if hasattr(ev, "position") else ev.pos().y()
         others = [j for j in range(len(self.state["rigs"])) if j != i]
-        if others and y >= METER_H + 40:          # clic sur la ligne de l'autre poste
+        if others and y >= self.meter_h + 40:          # clic sur la ligne de l'autre poste
             self._set_pin(others[0])
         elif self.pinned is None:                 # clic sur le grand : on le garde
             self._set_pin(i)
@@ -201,9 +216,11 @@ class RigPanel(QWidget):
         online = r["connected"]
         tx = online and r["tx"]
         x0 = (self.width() - METER_W) / 2
-        draw_multimeter(p, QRectF(x0, 2, METER_W, METER_H), self.needle, tx, online)
+        mw = METER_W * self.meter_h / METER_H
+        mx = (self.width() - mw) / 2
+        draw_multimeter(p, QRectF(mx, 2, mw, self.meter_h), self.needle, tx, online)
         if len(rigs) > 1:      # poste choisi a la main : petite epingle ; sinon « AUTO »
-            tag = QRectF(x0 + 8, 8, 46, 16)
+            tag = QRectF(mx + 8 if self.meter_h > 120 else x0, 8, 46, 16)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(40, 40, 40, 150) if self.pinned is None else QColor(200, 25, 25, 200))
             p.drawRoundedRect(tag, 4, 4)
@@ -212,7 +229,7 @@ class RigPanel(QWidget):
             p.drawText(tag, Qt.AlignCenter, tr("AUTO") if self.pinned is None else tr("FIXÉ"))
 
         # ligne du poste actif
-        y = METER_H + 10
+        y = self.meter_h + 10
         p.setPen(self.red if tx else (self.accent if online else txt))
         p.setFont(_font(15, True))
         p.drawText(QRectF(x0 + 2, y, 78, 28), Qt.AlignLeft | Qt.AlignVCenter, r["label"])
@@ -240,7 +257,7 @@ class RigPanel(QWidget):
         others = [o for j, o in enumerate(rigs) if j != i]
         if others:
             o = others[0]
-            y2 = METER_H + 46
+            y2 = self.meter_h + 46
             p.setPen(QPen(self.palette().color(QPalette.Mid), 1))
             p.drawLine(QPointF(x0, y2 - 3), QPointF(x0 + METER_W, y2 - 3))
             otx = o["connected"] and o["tx"]
