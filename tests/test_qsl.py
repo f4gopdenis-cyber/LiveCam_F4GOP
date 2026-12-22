@@ -80,6 +80,7 @@ def main():
     assert d.date.text() == time.strftime("%d/%m/%Y", time.gmtime())
 
     # photo : 3 secondes, puis elle ne bouge plus
+    assert d.mode.findText("DRM") >= 0 and d.mode.findText("DATA3") >= 0
     assert d.photo() is not None and d.shot is None
     d.photo_btn.click()
     assert d.count == 3

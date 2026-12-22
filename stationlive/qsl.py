@@ -264,7 +264,7 @@ class QslDialog(QDialog):
         self.date, self.utc, self.mhz = QLineEdit(), QLineEdit(), QLineEdit()
         self.mode = QComboBox()
         self.mode.setEditable(True)
-        self.mode.addItems(["CW", "SSB", "FM", "AM", "RTTY", "FT8", "FT4", "SSTV"])
+        self.mode.addItems(["CW", "SSB", "FM", "AM", "RTTY", "FT8", "FT4", "SSTV", "DRM", "DATA3"])
         self.gear = QLineEdit()
         self.name = QLineEdit(self.c.get("name") or (win.cfg.get("weather") or {}).get("place", ""))
         self.name.setPlaceholderText(tr("Prénom, ville, pays"))
