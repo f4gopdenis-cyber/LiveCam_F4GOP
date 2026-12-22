@@ -24,6 +24,7 @@ from stationlive import cat, config
 def main():
     app = QApplication(sys.argv)
     from stationlive.ui import MainWindow
+    MainWindow.offer_ffmpeg = lambda self: None          # sous Windows sans FFmpeg : pas de question
     cfg = config.load_config()
     cfg["demo_rigs"] = True
     cfg["check_updates"] = False

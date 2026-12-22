@@ -33,6 +33,7 @@ def photo_run(self):
 sources.TestSource.run = photo_run
 app = QApplication([])
 from stationlive.ui import MainWindow  # noqa: E402
+MainWindow.offer_ffmpeg = lambda self: None
 cfg = config.load_config()
 cfg.update(demo_rigs=True, scene="camera", active_cameras=[0])
 cfg["cameras"][0]["source"] = "test"
@@ -40,7 +41,6 @@ cfg["screen"]["enabled"] = False
 cfg["weather"]["enabled"] = False
 cfg["rigs"] = cfg["rigs"][:nb]
 win = MainWindow(cfg, cat.Journal())
-win.offer_ffmpeg = lambda: None
 win.start_size()
 win.show()
 
