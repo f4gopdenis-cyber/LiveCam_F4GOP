@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.20.0 — ma carte QSL
+
+- Nouveau bouton **QSL** (fenêtre principale) : LiveCam fabrique ta **carte QSL** de 14 x 9 cm, une grande photo avec un bandeau en dessous (indicatif, locator, contact, matériel, message).
+- La photo est au choix l'**image de la caméra** (prise après 3 secondes, sans la météo, l'heure ni le bandeau du direct) ou une **image importée**. On la glisse pour la cadrer, la molette zoome, et **Image entière** la montre sans rien couper.
+- La **date**, l'**heure UTC**, la **fréquence** et le **mode** sont lus sur le poste choisi, avec sa puissance et son antenne ; il reste à taper l'indicatif du correspondant et le RST. Tout peut être corrigé à la main.
+- La carte s'enregistre en **image** (JPEG ou PNG) ou en **PDF à imprimer**.
+
+*English: new QSL button. LiveCam makes a 14 x 9 cm QSL card from the camera image or an imported picture, filled in with UTC time, frequency and mode read from the radio, and saves it as an image or a printable PDF.*
+
 ## Version 0.19.5 — guide PDF mis à jour
 
 - Le **guide PDF** (bouton **Guide (PDF)**), en français et en anglais, explique les nouveautés depuis la 0.16 : **bulle de texte** et sa pointe, **GIF animés** collés, **horloge UTC**, arrêt du direct sans question, **décodeur morse** (bande de texte, fenêtre sur la vidéo, clic droit pour effacer).

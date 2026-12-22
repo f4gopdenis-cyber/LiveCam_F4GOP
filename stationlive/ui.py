@@ -857,6 +857,7 @@ class MainWindow(QMainWindow):
                                      squelch=_mc.get("squelch_db", morse.SQUELCH_DB))
         self.cw.set_filter(_mc.get("filter", "moyen"))
         self.morse_win = None
+        self.qsl_win = None
         self.seen = 0
         self.slow_since = None
         self.setWindowTitle("%s  v%s" % (APP_NAME, VERSION))
@@ -947,6 +948,12 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda on, k=key: self.toggle_extra(k, on))
             extra_row.addWidget(b, len(self.extra_buttons) // 5, len(self.extra_buttons) % 5)
             self.extra_buttons[key] = b
+        self.qsl_btn = QPushButton(tr("QSL"))            # 0.20.0 : 10e case de la grille
+        self.qsl_btn.setToolTip(tr("Créer ma carte QSL avec l'image de la caméra ou une image importée"))
+        self.qsl_btn.setMinimumWidth(10)
+        self.qsl_btn.setStyleSheet("QPushButton { padding:3px 2px; }")
+        self.qsl_btn.clicked.connect(self.open_qsl)
+        extra_row.addWidget(self.qsl_btn, 1, 4)
         v.addLayout(extra_row)
         # 0.10.0 : reactions animees : un clic fait monter l'emoticone sur l'image du direct
         # (dans le groupe Scene, pour ne pas allonger la colonne sur les petits ecrans)
@@ -1253,6 +1260,17 @@ class MainWindow(QMainWindow):
         self.morse_win.show()
         self.morse_win.raise_()
         self.morse_win.activateWindow()
+
+    def open_qsl(self):
+        """0.20.0 : fenetre « Ma carte QSL » ; rouverte, elle reprend l'heure et la frequence du moment."""
+        if self.qsl_win is None or not self.qsl_win.isVisible():
+            from .qsl import QslDialog
+            if self.qsl_win is not None:
+                self.qsl_win.deleteLater()
+            self.qsl_win = QslDialog(self)
+        self.qsl_win.show()
+        self.qsl_win.raise_()
+        self.qsl_win.activateWindow()
 
     def remove_pasted_image(self):
         c = self.cfg["images"].setdefault("colle", {})

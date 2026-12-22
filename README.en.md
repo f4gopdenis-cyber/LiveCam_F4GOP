@@ -23,6 +23,7 @@ Live streaming of your radio station to **Twitch**, **without OBS**, in a single
 - banner with **1 to 3 radios** read by CAT (frequency, mode, S-meter, **ON AIR**): **Kenwood, Elecraft, FlexRadio, Yaesu (recent and FT-817/857/897), Icom, Xiegu**, and all the others through **Hamlib (rigctld)** or **flrig**
 - radio audio (USB sound card) and microphone, with level meter, volume and mute
 - local weather, still image, slideshow and pause screen, all placeable with the mouse
+- your own QSL card (QSL button) from the camera image or an imported picture, saved as an image or a printable PDF
 - **scrolling text banner**: up to 5 messages, each in its own colour (background, opacity, size and speed adjustable)
 - **animated reactions**: one click sends an animated emoticon up the picture (smile, laugh, wink, heart, thumbs up, star, 73)
 - **Morse (CW) decoder**: the Morse code received by a radio is written on the video automatically

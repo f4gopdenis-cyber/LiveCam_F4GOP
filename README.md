@@ -155,6 +155,10 @@ Dans la fenêtre principale, les boutons **Météo**, **Image**, **Diapo** et **
 
 **Zoom de la caméra** : la **molette** au-dessus de l'image de la caméra l'agrandit (jusqu'à 400 %) ou la réduit (jusqu'à 50 %), autour du point visé ; quand elle est agrandie, fais-la **glisser** pour choisir la partie montrée ; quand elle est réduite, fais-la **glisser** pour la placer où tu veux ; un **double-clic** la remet à 100 %. Pour une caméra en incrustation, c'est **Ctrl + molette** (la molette seule change sa taille). Le zoom est gardé pour chaque caméra.
 
+### Ma carte QSL
+
+Bouton **QSL** : fabrique une carte de 14 x 9 cm avec l'image de la caméra ou une image importée. La date, l'heure UTC, la fréquence et le mode viennent du poste ; tape l'indicatif du correspondant et le RST, puis enregistre la carte en image (JPEG, PNG) ou en PDF à imprimer.
+
 ## 8. Prochaines étapes
 
 - **Étape 2** : caméra automatique pendant l'émission, son qui suit le poste actif, Twitch et YouTube en même temps, enregistrement sur le disque.
