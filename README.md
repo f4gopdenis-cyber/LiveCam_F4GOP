@@ -47,6 +47,10 @@ Ou avec **la fenêtre du décodeur elle-même** sur la vidéo (poste écouté, n
 
 ![LiveCam : fenêtre du décodeur morse sur la vidéo](docs/images/presentation_morse_fenetre.jpg)
 
+**Ma carte QSL** — le bouton **QSL** fabrique une carte de 14 x 9 cm avec l'image de la caméra ou une image importée. La date, l'heure UTC, la fréquence et le mode viennent du poste ; la carte s'enregistre en image ou en PDF à imprimer :
+
+![LiveCam : fenêtre « Ma carte QSL » avec une image importée](docs/images/fr_qsl_importee.jpg)
+
 **Écran du PC et caméras côte à côte** (par exemple la fenêtre de HFImage, TxPix ou WSJT-X) :
 
 ![LiveCam : écran et caméras côte à côte](docs/images/principal_cote_a_cote.jpg)

@@ -1,6 +1,6 @@
 """Guide d'installation de LiveCam F4GOP (PDF), en français et en anglais.
 
-    python docs/make_guide.py 0.19.5  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
+    python docs/make_guide.py 0.20.1  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
 
 Les PDF sont joints au programme (à côté de LiveCam_F4GOP.exe, bouton « Guide (PDF) »).
 Captures : docs/images (principal_*.jpg = photos de la station ; fr_*/en_* = fenêtre et onglets des
@@ -24,7 +24,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
 
 D = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(D, "images")
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.19.5"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.20.1"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
 _LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
@@ -196,11 +196,11 @@ TXT = {
                 "(vumètre, volume, muet) et le bouton <b>DÉMARRER LE DIRECT</b>. "
                 "Si tu réduis la fenêtre, cette colonne <b>défile</b> à la molette.",
         "main_cap1": "Scène « Écran et caméra côte à côte » : l'écran du PC à gauche, les deux caméras à droite.",
-        "main_cap2": "La fenêtre en version 0.19 : boutons Météo, Image, Diapo, Bulle, UTC, CW, Bandeau, "
-                     "Contour, Pause, la ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
+        "main_cap2": "La fenêtre en version 0.20 : boutons Météo, Image, Diapo, Bulle, UTC, CW, Bandeau, "
+                     "Contour, Pause, QSL, la ligne des 7 réactions, le bandeau défilant et le bandeau des postes avec puissance et antenne.",
         "main_btns": "Les boutons <b>Météo</b>, <b>Image</b>, <b>Diapo</b>, <b>Bulle</b>, <b>UTC</b>, <b>CW</b>, "
                      "<b>Bandeau</b>, <b>Contour</b> et <b>Pause</b> affichent ou retirent chaque élément, même pendant le direct. Juste en dessous, "
-                     "les <b>7 boutons de réactions</b> (voir chapitre 6). Dans l'aperçu, fais glisser un élément à "
+                     "les <b>7 boutons de réactions</b>. Le bouton <b>QSL</b> ouvre la fenêtre de ta carte QSL (voir chapitre 6). Dans l'aperçu, fais glisser un élément à "
                      "la souris pour le placer ; la <b>molette</b> change sa taille ; un <b>double-clic</b> le remet "
                      "à sa place, ou ouvre ses réglages (bulle, horloge, morse).",
         "s5": "5. Les réglages, onglet par onglet",
@@ -290,6 +290,21 @@ TXT = {
         ],
         "n_cw_cap": "La fenêtre du décodeur, et le texte dans une bande sur la vidéo.",
         "n_cw_cap2": "La fenêtre du décodeur elle-même, incrustée sur la vidéo.",
+        "n_qsl_t": "Ma carte QSL",
+        "n_qsl": [
+            "Le bouton <b>QSL</b> fabrique une carte de <b>14 x 9 cm</b> : une grande photo, et un bandeau avec "
+            "ton indicatif, ton locator et le contact. Rien ne s'affiche dans le direct.",
+            "<b>Image de la caméra</b> : <b>Prendre la photo</b> la prend après 3 secondes, sans la météo, l'heure "
+            "ni le bandeau des postes. <b>Image importée</b> : choisis une image sur ton PC.",
+            "<b>Fais glisser</b> la photo pour la cadrer, la <b>molette</b> zoome. <b>Image entière</b> la montre "
+            "sans rien couper.",
+            "La date, l'heure UTC, la fréquence, le mode, la puissance et l'antenne viennent du <b>poste</b> "
+            "choisi. Tape l'<b>indicatif</b> du correspondant et le <b>RST</b> ; tout peut être corrigé à la main. "
+            "<b>Relire l'heure et le poste</b> reprend les valeurs du moment.",
+            "<b>Enregistrer l'image</b> (JPEG ou PNG) pour l'envoyer, ou <b>PDF à imprimer</b>.",
+        ],
+        "n_qsl_cap": "La fenêtre « Ma carte QSL » avec l'image de la caméra.",
+        "n_qsl_cap2": "La carte enregistrée, ici avec une image importée.",
         "n_power_t": "Puissance et antenne dans le bandeau des postes",
         "n_power": "Juste après le nom du poste, le bandeau montre <b>la puissance</b> (pastille orange, "
                    "<b>rouge pendant l'émission</b>) et <b>l'antenne</b> (pastille verte). Ordre : poste, "
@@ -455,12 +470,12 @@ TXT = {
                 "If you make the window smaller, this column <b>scrolls</b> with the wheel.",
         "main_cap1": "\"Screen and camera side by side\" scene: the PC screen on the left, both cameras on the "
                      "right.",
-        "main_cap2": "The window in version 0.19: Weather, Image, Slides, Bubble, UTC, CW, Ticker, Frame, Pause "
+        "main_cap2": "The window in version 0.20: Weather, Image, Slides, Bubble, UTC, CW, Ticker, Frame, Pause, QSL "
                      "buttons, the row of 7 reactions, the scrolling banner and the radio banner with power and antenna.",
         "main_btns": "The <b>Weather</b>, <b>Image</b>, <b>Slides</b>, <b>Bubble</b>, <b>UTC</b>, <b>CW</b>, "
                      "<b>Ticker</b>, <b>Frame</b> and "
                      "<b>Pause</b> buttons show or hide each element, even while live. Just below, the <b>7 "
-                     "reaction buttons</b> (see chapter 6). In the preview, drag an element with the mouse to place "
+                     "reaction buttons</b>. The <b>QSL</b> button opens the window of your QSL card (see chapter 6). In the preview, drag an element with the mouse to place "
                      "it; the <b>mouse wheel</b> changes its size; a <b>double-click</b> puts it back, or "
                      "opens its settings (bubble, clock, Morse).",
         "s5": "5. Settings, tab by tab",
@@ -547,6 +562,21 @@ TXT = {
         ],
         "n_cw_cap": "The decoder window, and the text in a band on the video.",
         "n_cw_cap2": "The decoder window itself, shown on the video.",
+        "n_qsl_t": "My QSL card",
+        "n_qsl": [
+            "The <b>QSL</b> button makes a <b>14 x 9 cm</b> card: a large photo, and a banner with your callsign, "
+            "your locator and the contact. Nothing shows on the stream.",
+            "<b>Camera image</b>: <b>Take the photo</b> takes it after 3 seconds, without the weather, the clock "
+            "or the radio banner. <b>Imported image</b>: choose a picture on your PC.",
+            "<b>Drag</b> the photo to frame it, the <b>wheel</b> zooms. <b>Whole image</b> shows it with nothing "
+            "cut off.",
+            "The date, UTC time, frequency, mode, power and antenna come from the chosen <b>radio</b>. Type the "
+            "other station's <b>callsign</b> and the <b>RST</b>; everything can be corrected by hand. <b>Read time "
+            "and radio again</b> takes the current values.",
+            "<b>Save the image</b> (JPEG or PNG) to send it, or <b>PDF to print</b>.",
+        ],
+        "n_qsl_cap": "The \"My QSL card\" window with the camera image.",
+        "n_qsl_cap2": "The saved card, here with an imported picture.",
         "n_power_t": "Power and antenna in the radio banner",
         "n_power": "Right after the radio name, the banner shows <b>the power</b> (orange tag, <b>red while "
                    "transmitting</b>) and <b>the antenna</b> (green tag). Order: radio, power, antenna, "
@@ -721,6 +751,9 @@ def build(lang):
                        + PICS(["%s_morse_fenetre.png" % lang, "%s_morse_bande.jpg" % lang], [52, 110],
                                t["n_cw_cap"])),
           PIC("%s_morse_video.jpg" % lang, 100, t["n_cw_cap2"]),
+          KeepTogether([P(t["n_qsl_t"], "h2")] + BUL(t["n_qsl"])
+                       + PIC("%s_qsl_camera.jpg" % lang, 140, t["n_qsl_cap"], raw=True)),
+          PIC("%s_qsl_carte.jpg" % lang, 100, t["n_qsl_cap2"]),
           KeepTogether([P(t["n_paste_t"], "h2")] + BUL(t["n_paste"])
                        + PIC("%s_image_collee.jpg" % lang, 100, t["n_paste_cap"], raw=True)),
           KeepTogether([P(t["n_mouse_t"], "h2"), TAB(t["n_mouse_head"], t["n_mouse_rows"], [95, 75])]),
