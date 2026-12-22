@@ -51,6 +51,10 @@ Or with **the decoder window itself** on the video (radio, pitch, filter, spectr
 
 ![LiveCam: Morse decoder window on the video](docs/images/presentation_morse_fenetre.jpg)
 
+**My QSL card** — the **QSL** button makes a 14 x 9 cm card from the camera image or an imported picture. The date, UTC time, frequency and mode come from the radio; the card is saved as an image or a printable PDF:
+
+![LiveCam: "My QSL card" window with an imported picture](docs/images/en_qsl_importee.jpg)
+
 **PC screen and cameras side by side** (for example HFImage, TxPix or WSJT-X):
 
 ![LiveCam: screen and cameras side by side](docs/images/principal_cote_a_cote.jpg)

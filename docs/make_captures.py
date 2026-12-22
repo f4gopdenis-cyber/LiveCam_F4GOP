@@ -237,6 +237,30 @@ def run(lang):
     mw.close()
     win.toggle_extra("morse", False)
 
+    # carte QSL (0.20) : image de la caméra, puis image importée (docs/images/station_f4gop.jpg)
+    from stationlive import qsl
+    cfg["cameras"][0]["zoom"] = {"z": 1.0, "cx": 0.5, "cy": 0.5}
+    cfg["appearance"].update(call_color="#FFFF00", loc_color="#3DDC91")
+    cfg["qsl"]["name"] = "Denis, La Lande-Patry, France"
+    win.open_qsl()
+    q = win.qsl_win
+    q.rig.setCurrentIndex(0)
+    q.his.setText("F1XYZ")
+    q.rst.setText("59")
+    q.shot = q.camera_image()
+    q.update_photo_button()
+    q.refresh()
+    wait(0.6)
+    q.grab().save(os.path.join(IMG, "%s_qsl_camera.jpg" % lang), "JPG", 92)
+    q.load_import(os.path.join(IMG, "station_f4gop.jpg"))
+    q.src_file.setChecked(True)
+    wait(0.6)
+    q.grab().save(os.path.join(IMG, "%s_qsl_importee.jpg" % lang), "JPG", 92)
+    card = qsl.card_image(q.data(), q.photo(), q.frame(), (1200, 771), **q.colors())
+    card.save(os.path.join(IMG, "%s_qsl_carte.jpg" % lang), "JPG", 90)
+    q.close()
+    cfg["appearance"].update(call_color="", loc_color="")
+
     # réglages
     cfg["weather"]["text_color"] = "#FFD24A"
     settings(1, "postes")
