@@ -1,5 +1,11 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.20.1 — LSB et USB sur la carte QSL
+
+- Carte QSL : **LSB** et **USB** ajoutés à la liste des modes. Le mode lu sur le poste est écrit tel quel (LSB ou USB) au lieu de SSB ; SSB reste dans la liste.
+
+*English: LSB and USB added to the QSL card modes; the mode read from the radio is now written as LSB or USB instead of SSB.*
+
 ## Version 0.20.0 — ma carte QSL
 
 - Nouveau bouton **QSL** (fenêtre principale) : LiveCam fabrique ta **carte QSL** de 14 x 9 cm, une grande photo avec un bandeau en dessous (indicatif, locator, contact, matériel, message).
