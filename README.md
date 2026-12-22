@@ -24,6 +24,7 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 - son des postes (carte son USB) et micro, avec vumètre, volume et coupure
 - **bandeau de texte défilant** : jusqu'à 5 messages, chacun dans sa couleur (fond, opacité, taille, vitesse réglables)
 - **réactions animées** : un clic fait monter une émoticône animée sur l'image (sourire, rire, clin d'œil, cœur, pouce, étoile, 73)
+- **décodeur morse (CW)** : le morse reçu par un poste s'écrit tout seul sur la vidéo
 - encodage automatique : NVENC, AMF, QuickSync, ou x264 sur le processeur
 - reconnexion automatique si la connexion est coupée
 - **langues : français, English, Deutsch, Español, Italiano** (Réglages → Station → Langue ; par défaut, celle du système)
@@ -35,6 +36,16 @@ Diffusion en direct de la station radio vers **Twitch**, **sans OBS**, dans un s
 **Caméra plein écran, deuxième caméra en incrustation, image QSL, météo et bandeau des deux postes lus par CAT :**
 
 ![LiveCam : caméra plein écran avec incrustation](docs/images/principal_incrustation.jpg)
+
+**Décodeur morse (CW)** — le bouton **CW** décode le morse reçu par un poste et écrit le texte sur la vidéo : les spectateurs lisent le QSO en direct. La note et la vitesse sont trouvées toutes seules, et un squelch réglable évite les lettres sur le bruit.
+
+En **bande sur toute la largeur**, avec le spectre au-dessus du texte et la vitesse en mots/minute (WPM) :
+
+![LiveCam : texte morse décodé en bande sur la vidéo, avec le spectre](docs/images/presentation_morse_bande.jpg)
+
+Ou avec **la fenêtre du décodeur elle-même** sur la vidéo (poste écouté, note, filtre, spectre, signal, squelch et texte) :
+
+![LiveCam : fenêtre du décodeur morse sur la vidéo](docs/images/presentation_morse_fenetre.jpg)
 
 **Écran du PC et caméras côte à côte** (par exemple la fenêtre de HFImage, TxPix ou WSJT-X) :
 
