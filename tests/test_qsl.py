@@ -29,7 +29,7 @@ def main():
 
     # contact
     assert [qsl.qso_mode(m) for m in ("CW-R", "LSB", "USB", "FSK-R", "FM", "")] == \
-        ["CW", "SSB", "SSB", "RTTY", "FM", ""]
+        ["CW", "LSB", "USB", "RTTY", "FM", ""]
     assert qsl.fmt_mhz(7014031) == "7,014" and qsl.fmt_mhz(0) == ""
     assert qsl.file_name("F4GOP", "EA8/F1XYZ/P", "20261222", "0757") == "QSL_F4GOP_EA8-F1XYZ-P_20261222_0757"
 
@@ -80,7 +80,7 @@ def main():
     assert d.date.text() == time.strftime("%d/%m/%Y", time.gmtime())
 
     # photo : 3 secondes, puis elle ne bouge plus
-    assert d.mode.findText("DRM") >= 0 and d.mode.findText("DATA3") >= 0
+    assert all(d.mode.findText(m) >= 0 for m in ("LSB", "USB", "DRM", "DATA3"))
     assert d.photo() is not None and d.shot is None
     d.photo_btn.click()
     assert d.count == 3

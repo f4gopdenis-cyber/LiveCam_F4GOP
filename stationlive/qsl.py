@@ -32,12 +32,10 @@ GRIS2 = QColor("#9FB0C0")
 
 # ---------------------------------------------------------------- contact
 def qso_mode(mode):
-    """Mode lu sur le poste -> mode ecrit sur une QSL (CW-R -> CW, LSB / USB -> SSB)."""
+    """Mode lu sur le poste -> mode ecrit sur une QSL (CW-R -> CW) ; LSB et USB restent ecrits comme sur le poste."""
     m = (mode or "").strip().upper()
     if m.startswith("CW"):
         return "CW"
-    if m in ("LSB", "USB"):
-        return "SSB"
     if m.startswith(("RTTY", "FSK")):
         return "RTTY"
     return m
@@ -264,7 +262,7 @@ class QslDialog(QDialog):
         self.date, self.utc, self.mhz = QLineEdit(), QLineEdit(), QLineEdit()
         self.mode = QComboBox()
         self.mode.setEditable(True)
-        self.mode.addItems(["CW", "SSB", "FM", "AM", "RTTY", "FT8", "FT4", "SSTV", "DRM", "DATA3"])
+        self.mode.addItems(["CW", "LSB", "USB", "SSB", "FM", "AM", "RTTY", "FT8", "FT4", "SSTV", "DRM", "DATA3"])
         self.gear = QLineEdit()
         self.name = QLineEdit(self.c.get("name") or (win.cfg.get("weather") or {}).get("place", ""))
         self.name.setPlaceholderText(tr("Prénom, ville, pays"))
