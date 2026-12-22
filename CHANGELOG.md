@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.20.2 — tout visible sur un PC portable
+
+- Sur un écran bas (PC portable en 1920 x 1080 avec Windows agrandi à 125 ou 150 %), la fenêtre principale passe toute seule en **disposition compacte** : toutes les commandes sont visibles **sans faire défiler**.
+- La case **Twitch** vient sous l'aperçu, à côté du journal, chaque voie du **Son** tient sur une ligne et le vu-mètre s'adapte à la place disponible.
+- Sur un écran assez haut, rien ne change.
+
+*English: on a low screen (laptop with Windows scaled to 125 or 150 %), the main window switches to a compact layout by itself, so every control is visible without scrolling.*
+
 ## Version 0.20.1 — LSB et USB sur la carte QSL
 
 - Carte QSL : **LSB** et **USB** ajoutés à la liste des modes. Le mode lu sur le poste est écrit tel quel (LSB ou USB) au lieu de SSB ; SSB reste dans la liste.

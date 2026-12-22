@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 SHOTS = os.environ.get("LIVECAM_SHOTS")
 
 try:
-    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtCore import QPoint, QPointF, QRect, Qt
     from PySide6.QtGui import QWheelEvent
     from PySide6.QtWidgets import QApplication
 except ImportError:
@@ -24,6 +24,7 @@ from stationlive import cat, config
 def main():
     app = QApplication(sys.argv)
     from stationlive.ui import MainWindow
+    MainWindow.offer_ffmpeg = lambda self: None          # sous Windows sans FFmpeg : pas de question
     cfg = config.load_config()
     cfg["demo_rigs"] = True
     cfg["check_updates"] = False
@@ -56,7 +57,7 @@ def main():
 
     wait(3)
     area = win.controls
-    gain = win.audio_grid.itemAtPosition(1, 1).widget()
+    gain = win.audio_widgets[0][3]
 
     # fenetre haute : tout est visible, pas de barre, la molette regle le volume comme avant
     win.resize(1280, 1100)
@@ -100,9 +101,29 @@ def main():
     shot("4_direct.png")
     assert win.preview.geometry().bottom() < win.status.geometry().top()
     assert win.status.geometry().bottom() < win.warning.geometry().top()
-    assert win.warning.geometry().bottom() < win.log.geometry().top()
+    assert win.warning.geometry().bottom() < win.bottom.geometry().top()
     win.warning.setText("")
     win.t_info.start(250)
+
+    # 0.20.2 : PC portable 1920 x 1080 agrandi a 150 % : tout est visible sans defiler
+    for w, h in ((1280, 632), (1366, 690), (1536, 784)):
+        win.resize(w, h)
+        wait(0.5)
+        shot("6_portable_%dx%d.png" % (w, h))
+        print("%d x %d : cadran %d" % (w, h, win.rig_panel.meter_h))
+        assert win.compact and not area.scrolling(), "la colonne defile en %d x %d" % (w, h)
+        for b in [win.live_btn, win.settings_btn, win.guide_btn, win.qsl_btn] + [x for r in win.audio_widgets for x in r]:
+            p = b.mapTo(win, QPoint(0, 0))
+            assert b.isVisible() and win.rect().contains(QRect(p, b.size())), b
+    win.reload_controls()                               # reglages changes : la disposition reste
+    wait(0.5)
+    assert win.compact and not area.scrolling() and win.live_btn.isVisible()
+
+    # retour a une grande fenetre : disposition normale
+    win.resize(1280, 1100)
+    wait(0.5)
+    assert not win.compact and not area.scrolling() and win.rig_panel.meter_h == 150
+    assert win.controls.panel.isAncestorOf(win.live_btn) and win.dual_label.isVisible()
 
     win.resize(900, 600)
     wait(0.5)
