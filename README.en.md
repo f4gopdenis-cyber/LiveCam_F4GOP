@@ -25,6 +25,7 @@ Live streaming of your radio station to **Twitch**, **without OBS**, in a single
 - local weather, still image, slideshow and pause screen, all placeable with the mouse
 - **scrolling text banner**: up to 5 messages, each in its own colour (background, opacity, size and speed adjustable)
 - **animated reactions**: one click sends an animated emoticon up the picture (smile, laugh, wink, heart, thumbs up, star, 73)
+- **Morse (CW) decoder**: the Morse code received by a radio is written on the video automatically
 - automatic encoder choice: NVENC, AMF, QuickSync, or x264 on the processor
 - automatic reconnection, automatic updates
 - **languages: Français, English, Deutsch, Español, Italiano** (Settings → Station → Language; the system language by default)
@@ -38,6 +39,16 @@ Author: Denis F4GOP — f4gop.denis@gmail.com — MIT licence
 **Full-screen camera, second camera as picture-in-picture, QSL image, weather and the banner with both radios read by CAT:**
 
 ![LiveCam: full-screen camera with picture-in-picture](docs/images/principal_incrustation.jpg)
+
+**Morse (CW) decoder** — the **CW** button decodes the Morse code received by a radio and writes the text on the video, so viewers can read the QSO live. Pitch and speed are found automatically, and an adjustable squelch prevents letters on noise.
+
+As a **full-width strip**, with the spectrum above the text and the speed in words per minute (WPM):
+
+![LiveCam: decoded Morse text in a strip on the video, with the spectrum](docs/images/presentation_morse_bande.jpg)
+
+Or with **the decoder window itself** on the video (radio, pitch, filter, spectrum, signal, squelch and text):
+
+![LiveCam: Morse decoder window on the video](docs/images/presentation_morse_fenetre.jpg)
 
 **PC screen and cameras side by side** (for example HFImage, TxPix or WSJT-X):
 
