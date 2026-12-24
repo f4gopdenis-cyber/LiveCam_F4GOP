@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.20.2"
+VERSION = "0.21.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -112,7 +112,8 @@ DEFAULT_CONFIG = {
     },
     # 0.20.0 : carte QSL ; source "cam" ou "file" (image importee), cadrage de la photo pour chacune
     "qsl": {"source": "cam", "path": "", "name": "", "message": "", "folder": "",
-            "frame_cam": {}, "frame_file": {}},
+            "frame_cam": {}, "frame_file": {},
+            "colors": {}},      # 0.21.0 : bg, call, accent, text (absent = couleur d'origine)
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
         "key": "",

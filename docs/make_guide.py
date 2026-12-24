@@ -1,6 +1,6 @@
 """Guide d'installation de LiveCam F4GOP (PDF), en français et en anglais.
 
-    python docs/make_guide.py 0.20.1  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
+    python docs/make_guide.py 0.21.0  -> docs/LiveCam_F4GOP_Installation_FR.pdf et _EN.pdf
 
 Les PDF sont joints au programme (à côté de LiveCam_F4GOP.exe, bouton « Guide (PDF) »).
 Captures : docs/images (principal_*.jpg = photos de la station ; fr_*/en_* = fenêtre et onglets des
@@ -24,7 +24,7 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Simpl
 
 D = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(D, "images")
-VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.20.1"
+VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.21.0"
 REPO = "github.com/f4gopdenis-cyber/LiveCam_F4GOP"
 REL = "https://" + REPO + "/releases/latest"
 _LINK = '<link href="https://' + REPO + '/releases/latest/download/{0}" color="#1f6fd0"><u>{0}</u></link>'
@@ -301,6 +301,8 @@ TXT = {
             "La date, l'heure UTC, la fréquence, le mode, la puissance et l'antenne viennent du <b>poste</b> "
             "choisi. Tape l'<b>indicatif</b> du correspondant et le <b>RST</b> ; tout peut être corrigé à la main. "
             "<b>Relire l'heure et le poste</b> reprend les valeurs du moment.",
+            "<b>Couleurs de la carte</b> : choisis celles du fond, des indicatifs, du locator et des textes. Elles "
+            "sont gardées ; <b>Couleurs d'origine</b> remet celles de départ.",
             "<b>Enregistrer l'image</b> (JPEG ou PNG) pour l'envoyer, ou <b>PDF à imprimer</b>.",
         ],
         "n_qsl_cap": "La fenêtre « Ma carte QSL » avec l'image de la caméra.",
@@ -573,6 +575,8 @@ TXT = {
             "The date, UTC time, frequency, mode, power and antenna come from the chosen <b>radio</b>. Type the "
             "other station's <b>callsign</b> and the <b>RST</b>; everything can be corrected by hand. <b>Read time "
             "and radio again</b> takes the current values.",
+            "<b>Card colours</b>: choose those of the background, the callsigns, the locator and the texts. They are "
+            "kept; <b>Original colours</b> puts the first ones back.",
             "<b>Save the image</b> (JPEG or PNG) to send it, or <b>PDF to print</b>.",
         ],
         "n_qsl_cap": "The \"My QSL card\" window with the camera image.",

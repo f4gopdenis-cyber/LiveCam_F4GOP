@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.21.0 — couleurs de la carte QSL
+
+- Carte QSL : les **couleurs** se choisissent dans la fenêtre (fond du bandeau, indicatifs, locator et trait, textes). La carte change tout de suite, les couleurs sont gardées pour les suivantes, et **Couleurs d'origine** remet celles de départ.
+- Le **guide PDF** livré avec le programme explique la carte QSL.
+
+*English: the QSL card colours can now be chosen (background, callsigns, locator and line, texts), with a button to go back to the original ones.*
+
 ## Version 0.20.2 — tout visible sur un PC portable
 
 - Sur un écran bas (PC portable en 1920 x 1080 avec Windows agrandi à 125 ou 150 %), la fenêtre principale passe toute seule en **disposition compacte** : toutes les commandes sont visibles **sans faire défiler**.
