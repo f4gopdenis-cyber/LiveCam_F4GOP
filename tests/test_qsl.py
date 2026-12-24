@@ -14,7 +14,7 @@ SHOTS = os.environ.get("LIVECAM_SHOTS")
 try:
     from PySide6.QtCore import QPointF, Qt
     from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter
-    from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+    from PySide6.QtWidgets import QApplication, QColorDialog, QFileDialog, QMessageBox
 except ImportError:
     print("PySide6 absent : partie fenetre ignoree\nQSL OK")
     sys.exit(0)
@@ -149,6 +149,18 @@ def main():
     assert d.frame()["whole"]
     shot("fenetre_image_entiere.png", d)
 
+    # couleurs : choisies, visibles sur la carte, gardees, puis d'origine
+    assert "bg" not in d.colors() and not d.reset_btn.isEnabled()
+    for key, col in (("bg", "#7A1020"), ("call", "#FFFFFF"), ("accent", "#FFC040"), ("text", "#FFE8D0")):
+        QColorDialog.getColor = staticmethod(lambda *k, c=col: QColor(c))
+        d.color_btns[key].click()
+    card = qsl.card_image(d.data(), d.photo(), d.frame(), **d.colors())
+    assert card.pixelColor(1640, 1050).name() == "#7a1020" and card.pixelColor(800, 759).name() == "#ffc040"
+    shot("fenetre_couleurs.png", d)
+    QColorDialog.getColor = staticmethod(lambda *k: QColor())      # annule : rien ne change
+    d.color_btns["bg"].click()
+    assert d.c["colors"]["bg"] == "#7a1020"
+
     # fermee puis rouverte : meme image, meme cadrage, meme nom
     d.name.setText("Denis, Flers")
     d.close()
@@ -156,6 +168,9 @@ def main():
     assert c["source"] == "file" and c["path"] == src and c["frame_file"]["whole"] and c["name"] == "Denis, Flers"
     win.qsl_btn.click()
     d = win.qsl_win
+    assert config.load_config()["qsl"]["colors"]["text"] == "#ffe8d0" and "bg" in d.colors()
+    d.reset_btn.click()
+    assert "bg" not in d.colors() and d.shown_color("bg") == qsl.FOND
     assert d.from_file() and d.whole.isChecked() and d.name.text() == "Denis, Flers" and d.his.text() == ""
 
     # sans camera : la carte le dit, sans erreur
