@@ -7,15 +7,16 @@ import time
 
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QPageSize, QPainter, QPdfWriter, QPixmap)
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPushButton, QRadioButton, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QRadioButton,
+                               QVBoxLayout)
 
 from . import i18n
 from .config import APP_NAME, save_config
 from .extras import IMG_EXT
 from .i18n import tr
 from .overlay import fmt_power
-from .theme import band_color
+from .theme import band_color, best_text, mix
 
 W, H = 1400.0, 900.0            # unites du dessin : 1 mm = 10
 PHOTO_H = 640.0                 # hauteur de la photo, le bandeau est en dessous
@@ -28,6 +29,7 @@ JAUNE = QColor("#FFFF00")
 BLANC = QColor("#FFFFFF")
 GRIS = QColor("#B8C4D0")
 GRIS2 = QColor("#9FB0C0")
+TRAIT = QColor("#2A3440")
 
 
 # ---------------------------------------------------------------- contact
@@ -99,14 +101,22 @@ def _text(p, rect, text, px, color, bold=False, align=Qt.AlignLeft):
     return w
 
 
-def draw_card(p, w, h, data, photo, frame, call_color=None, loc_color=None):
-    """Dessine la carte sur w x h (image de l'apercu, fichier image ou page PDF)."""
+def draw_card(p, w, h, data, photo, frame, call_color=None, loc_color=None, bg=None, call=None, accent=None, text=None):
+    """Dessine la carte sur w x h (image de l'apercu, fichier image ou page PDF).
+    call_color, loc_color : couleurs du bandeau du direct ; bg, call, accent, text : celles choisies pour
+    la carte (0.21.0), qui passent avant."""
+    fond, vert = bg or FOND, accent or VERT
+    c_call, c_his, c_loc = call or call_color or JAUNE, call or JAUNE, accent or loc_color or VERT
+    c_text, gris, gris2, trait = BLANC, GRIS, GRIS2, TRAIT
+    if bg or text:                      # textes discrets et trait : entre le texte et le fond choisis
+        c_text = text or BLANC
+        gris, gris2, trait = mix(c_text, fond, 0.22), mix(c_text, fond, 0.35), mix(fond, c_text, 0.2)
     p.save()
     p.scale(w / W, h / H)
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.TextAntialiasing)
     p.setRenderHint(QPainter.SmoothPixmapTransform)
-    p.fillRect(QRectF(0, 0, W, H), FOND)
+    p.fillRect(QRectF(0, 0, W, H), fond)
     if photo is not None and not photo.isNull():
         src, dst = photo_rects(photo.width(), photo.height(), frame)
         if frame.get("whole"):          # autour de l'image entiere : la meme image, floue et sombre
@@ -124,19 +134,19 @@ def draw_card(p, w, h, data, photo, frame, call_color=None, loc_color=None):
         else:
             p.drawImage(dst, photo, src)
     else:
-        _text(p, QRectF(100, 0, W - 200, PHOTO_H), data.get("no_photo", ""), 40, GRIS, align=Qt.AlignHCenter)
+        _text(p, QRectF(100, 0, W - 200, PHOTO_H), data.get("no_photo", ""), 40, gris, align=Qt.AlignHCenter)
 
-    p.fillRect(QRectF(0, PHOTO_H, W, H - PHOTO_H), FOND)
-    p.fillRect(QRectF(0, PHOTO_H, W, 5), VERT)
-    p.fillRect(QRectF(470, PHOTO_H + 5, 2, H - PHOTO_H), QColor("#2A3440"))
+    p.fillRect(QRectF(0, PHOTO_H, W, H - PHOTO_H), fond)
+    p.fillRect(QRectF(0, PHOTO_H, W, 5), vert)
+    p.fillRect(QRectF(470, PHOTO_H + 5, 2, H - PHOTO_H), trait)
     # station
-    _text(p, QRectF(48, 664, 390, 124), data["call"], 112, call_color or JAUNE, True)
-    _text(p, QRectF(48, 790, 390, 40), data["locator"], 30, loc_color or VERT, True)
-    _text(p, QRectF(48, 832, 390, 36), data["name"], 24, GRIS)
+    _text(p, QRectF(48, 664, 390, 124), data["call"], 112, c_call, True)
+    _text(p, QRectF(48, 790, 390, 40), data["locator"], 30, c_loc, True)
+    _text(p, QRectF(48, 832, 390, 36), data["name"], 24, gris)
     # contact
     x0, x1 = 514.0, 1352.0
-    n = _text(p, QRectF(x0, 664, 500, 48), tr("QSO confirmé avec") + " ", 32, BLANC, True)
-    _text(p, QRectF(x0 + n, 664, x1 - x0 - n, 48), data["his"], 32, JAUNE, True)
+    n = _text(p, QRectF(x0, 664, 500, 48), tr("QSO confirmé avec") + " ", 32, c_text, True)
+    _text(p, QRectF(x0 + n, 664, x1 - x0 - n, 48), data["his"], 32, c_his, True)
     cols = [(tr("Date"), data["date"]), ("UTC", data["utc"]), ("MHz", data["mhz"]),
             (tr("Mode"), data["mode"]), ("RST", data["rst"])]
     fb, fs = QFontMetricsF(_font(37, True)), QFontMetricsF(_font(21))
@@ -146,13 +156,13 @@ def draw_card(p, w, h, data, photo, frame, call_color=None, loc_color=None):
     gap = (x1 - x0 - sum(widths) * k) / 4
     x = x0
     for (t, v), cw in zip(cols, widths):
-        _text(p, QRectF(x, 726, cw * k + 1, 30), t, 21, GRIS2)
-        _text(p, QRectF(x, 754, cw * k + 1, 50), v, 37, BLANC, True)
+        _text(p, QRectF(x, 726, cw * k + 1, 30), t, 21, gris2)
+        _text(p, QRectF(x, 754, cw * k + 1, 50), v, 37, c_text, True)
         x += cw * k + gap
     # le message garde sa place a droite, le materiel prend le reste
     mw = min(400.0, QFontMetricsF(_font(24, True)).horizontalAdvance(data["message"]) + 2)
-    _text(p, QRectF(x1 - mw, 826, mw, 40), data["message"], 24, VERT, True, Qt.AlignRight)
-    _text(p, QRectF(x0, 826, x1 - x0 - mw - 24, 40), data["station"], 24, GRIS)
+    _text(p, QRectF(x1 - mw, 826, mw, 40), data["message"], 24, vert, True, Qt.AlignRight)
+    _text(p, QRectF(x0, 826, x1 - x0 - mw - 24, 40), data["station"], 24, gris)
     p.restore()
 
 
@@ -275,6 +285,22 @@ class QslDialog(QDialog):
                          (tr("Nom et ville"), self.name), (tr("Message"), self.message)):
             f.addRow(label, w)
         self.name.setMinimumWidth(250)
+        g = QGroupBox(tr("Couleurs de la carte"))        # 0.21.0
+        grid = QGridLayout(g)
+        self.color_btns = {}
+        for n, (key, label) in enumerate((("bg", tr("Fond")), ("call", tr("Indicatifs")),
+                                          ("accent", tr("Locator et trait")), ("text", tr("Textes")))):
+            b = QPushButton(label)
+            b.setToolTip(tr("Choisir une couleur"))
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, k=key: self.pick_color(k))
+            grid.addWidget(b, n // 2, n % 2)
+            self.color_btns[key] = b
+        self.reset_btn = QPushButton(tr("Couleurs d'origine"))
+        self.reset_btn.setAutoDefault(False)
+        self.reset_btn.clicked.connect(self.reset_colors)
+        grid.addWidget(self.reset_btn, 2, 0, 1, 2)
+        right.addWidget(g)
         right.addStretch(1)
         self.info = QLabel("")
         self.info.setWordWrap(True)
@@ -314,6 +340,7 @@ class QslDialog(QDialog):
         self.counter.setInterval(1000)
         self.counter.timeout.connect(self._tick)
         self.name.setCursorPosition(0)
+        self.show_colors()
         self.update_photo_button()
         self.refresh()
         self.his.setFocus()
@@ -358,7 +385,36 @@ class QslDialog(QDialog):
 
     def colors(self):
         ap = self.win.cfg.get("appearance", {})
-        return {"call_color": band_color(ap, "call_color"), "loc_color": band_color(ap, "loc_color")}
+        out = {"call_color": band_color(ap, "call_color"), "loc_color": band_color(ap, "loc_color")}
+        for key, val in (self.c.get("colors") or {}).items():
+            if key in self.color_btns and val and QColor(val).isValid():
+                out[key] = QColor(val)
+        return out
+
+    def shown_color(self, key):
+        """Couleur visible sur la carte : celle choisie, sinon celle d'origine."""
+        c = self.colors()
+        return QColor(c.get(key) or {"bg": FOND, "call": c["call_color"] or JAUNE,
+                                     "accent": c["loc_color"] or VERT, "text": BLANC}[key])
+
+    def show_colors(self):
+        for key, b in self.color_btns.items():
+            col = self.shown_color(key).name()
+            b.setStyleSheet("QPushButton { background:%s; color:%s; border:1px solid #888; border-radius:4px;"
+                            " padding:4px 8px; }" % (col, best_text(col)))
+        self.reset_btn.setEnabled(bool(self.c.get("colors")))
+
+    def pick_color(self, key):
+        col = QColorDialog.getColor(self.shown_color(key), self, tr("Choisir une couleur"))
+        if col.isValid():
+            self.c.setdefault("colors", {})[key] = col.name()
+            self.show_colors()
+            self.refresh()
+
+    def reset_colors(self):
+        self.c["colors"] = {}
+        self.show_colors()
+        self.refresh()
 
     # ---- photo
     def from_file(self):
