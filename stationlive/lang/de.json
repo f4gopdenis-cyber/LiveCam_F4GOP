@@ -6,6 +6,7 @@
  " (pilote Hamlib « %s »)": " (Hamlib-Treiber „%s“)",
  " (test de bande passante)": " (Bandbreitentest)",
  "%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s": "%s  %02d:%02d:%02d  |  %d kbps  |  %.0f B/s  |  Tempo %.2fx  |  %s",
+ "%s : la caméra n'envoie que %d images/s (%d demandées), l'image peut saccader. Essayez avec plus de lumière.": "%s: die Kamera liefert nur %d Bilder/s (%d angefordert), das Bild kann ruckeln. Versuchen Sie es mit mehr Licht.",
  "%s : aucune image - prise USB saturée ? Caméra passée en 640x480 15 i/s (autre prise USB conseillée)": "%s: kein Bild - USB-Anschluss überlastet? Kamera auf 640x480 15 B/s umgestellt (anderer USB-Anschluss empfohlen)",
  "%s : faire monter l'émoticône sur l'image (Ctrl+%d)": "%s: Emoticon über das Bild aufsteigen lassen (Strg+%d)",
  "%s : impossible d'ouvrir la source '%s' - nouvel essai toutes les 5 s": "%s: Quelle '%s' kann nicht geöffnet werden - neuer Versuch alle 5 s",

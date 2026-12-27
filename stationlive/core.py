@@ -241,15 +241,17 @@ class Station:
         return {"callsign": self.cfg["callsign"], "locator": self.cfg["locator"],
                 "active": active, "rigs": rigs}
 
-    def camera_frames(self):
+    def camera_frames(self, flow=False):
         """Images des cameras activees, dans l'ordre d'affichage (inverse si demande).
-        Une camera activee mais sans image donne None a sa place."""
+        Une camera activee mais sans image donne None a sa place.
+        flow=True (composition seulement) : images prises une par une, dans l'ordre."""
         items = []
         cams_cfg = self.cfg.get("cameras", [])
         for idx in self.cfg.get("active_cameras", []):
             if 0 <= idx < len(self.cameras) and self.cameras[idx]:
                 zc = cams_cfg[idx].get("zoom") if idx < len(cams_cfg) else None
-                items.append((idx, zoom_view(self.cameras[idx].read(), zc)))   # 0.12.0 : zoom
+                cam = self.cameras[idx]
+                items.append((idx, zoom_view(cam.next_frame() if flow else cam.read(), zc)))   # 0.12.0 : zoom
         r = int(self.cfg.get("cam_rotate", 0) or 0) % max(1, len(items))
         items = items[r:] + items[:r]            # 0.8.0 : « Tourner » met la camera suivante en grand
         self.shown_cams = [idx for idx, _ in items]
@@ -297,7 +299,8 @@ class Station:
         self.journal.write(tr("Essai de l'encodage (1 s)..."))
         pre = Encoder(self.ffmpeg, self.W, self.H, self.fps, "essai", enc, st, self.journal,
                       self.ffmpeg_major)
-        pre.latest_frame = self.latest
+        if self.latest is not None:
+            pre.push_video(self.latest)
         self.encoder = pre                  # recoit images et son pendant l'essai
         ok, lines = pre.preflight()
         self.encoder = None
@@ -403,7 +406,7 @@ class Compositor(threading.Thread):
             delay = nxt - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
-            elif delay < -1:
+            elif delay < -3 * period:        # gros retard : on repart d'ici, sans rafale d'images
                 nxt = time.perf_counter()
 
     def _overlay(self):
@@ -680,7 +683,7 @@ class Compositor(threading.Thread):
         self._overlay()
         band = self.patches[0].src.shape[0] if self.patches else 0
         scene = st.cfg.get("scene", "camera")
-        cams = st.camera_frames()
+        cams = st.camera_frames(flow=True)
         scr = st.screen_frame()
         top_h = H - band          # zone au-dessus du bandeau pour les scenes avec l'ecran
         no_cam = tr("Camera desactivee") if not cams else tr("Camera non disponible")
