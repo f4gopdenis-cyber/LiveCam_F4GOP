@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.21.1 — image plus fluide
+
+- L'**aperçu** de la fenêtre principale montre maintenant **toutes les images** (30 par seconde) ; avant, il n'en montrait que 15.
+- Dans le **direct** aussi, l'image de la caméra est plus fluide : des images étaient montrées deux fois et d'autres sautées.
+- Si la caméra envoie moins d'images que demandé (souvent par manque de lumière), le **journal** le dit.
+
+*English: smoother picture. The preview now shows every frame (30 per second instead of 15), and the stream no longer repeats and skips camera frames. The log tells you when the camera sends fewer frames than requested (often because of low light).*
+
 ## Version 0.21.0 — couleurs de la carte QSL
 
 - Carte QSL : les **couleurs** se choisissent dans la fenêtre (fond du bandeau, indicatifs, locator et trait, textes). La carte change tout de suite, les couleurs sont gardées pour les suivantes, et **Couleurs d'origine** remet celles de départ.

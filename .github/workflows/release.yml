@@ -61,6 +61,8 @@ jobs:
         run: python tests/test_puissance_antenne.py | tee puissance.log && grep -q "PUISSANCE ANTENNE OK" puissance.log
       - name: Mise à jour automatique (faux GitHub)
         run: python tests/test_mise_a_jour.py | tee maj.log && grep -q "MISE A JOUR OK" maj.log
+      - name: Image fluide (file d'attente des images)
+        run: python tests/test_fluidite.py | tee fluidite.log && grep -q "FLUIDITE OK" fluidite.log
       - name: Langues (tous les textes traduits)
         run: python tests/test_langues.py
       - name: Connexion au compte Twitch (faux serveur Twitch)

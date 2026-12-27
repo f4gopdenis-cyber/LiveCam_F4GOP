@@ -1052,7 +1052,9 @@ class MainWindow(QMainWindow):
 
         self.t_preview = QTimer(self)
         self.t_preview.timeout.connect(self.update_preview)
-        self.t_preview.start(66)
+        self.t_preview.setTimerType(Qt.PreciseTimer)
+        self._shown, self._next_preview = None, 0.0
+        self.t_preview.start(8)                  # 0.21.1 : chaque nouvelle image (avant : 15 i/s)
         self.t_info = QTimer(self)
         self.t_info.timeout.connect(self.update_info)
         self.t_info.start(250)
@@ -1687,8 +1689,10 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- affichage
     def update_preview(self):
         frame = self.station.latest if self.station else None
-        if frame is None:
+        start = time.perf_counter()
+        if frame is None or frame is self._shown or start < self._next_preview:
             return
+        self._shown = frame
         h, w = frame.shape[:2]
         img = QImage(frame.data, w, h, w * 3, QImage.Format_BGR888)
         pix = QPixmap.fromImage(img).scaled(self.preview.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
@@ -1704,6 +1708,8 @@ class MainWindow(QMainWindow):
             p.drawRect(QRectF(box[0] * k - 2, box[1] * k - 2, box[2] * k + 4, box[3] * k + 4))
             p.end()
         self.preview.setPixmap(pix)
+        # 30 i/s au plus ; moins si le PC est lent, pour laisser la place a la composition et au direct
+        self._next_preview = start + max(0.025, 3 * (time.perf_counter() - start))
 
     def _pin_meter(self, idx):
         """Poste choisi pour le grand vu-metre (None = automatique)."""

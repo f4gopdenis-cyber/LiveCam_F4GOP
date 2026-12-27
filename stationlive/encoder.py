@@ -11,6 +11,7 @@ import threading
 import time
 
 from .config import app_dir
+from .cadence import FrameQueue
 from .i18n import tr
 
 HW_ENCODERS = ["h264_nvenc", "h264_amf", "h264_qsv"]
@@ -121,7 +122,7 @@ class Encoder:
         self.encoder = encoder
         self.cfg = stream_cfg
         self.journal = journal
-        self.latest_frame = None
+        self.frames = FrameQueue()
         self.t_video0 = None
         self.sock = None
         self.sock_lock = threading.Lock()
@@ -132,7 +133,7 @@ class Encoder:
 
     # --------------------------------------------------------------- entrees
     def push_video(self, frame):
-        self.latest_frame = frame
+        self.frames.push(frame)
 
     def push_audio(self, data):
         with self.sock_lock:
@@ -273,8 +274,9 @@ class Encoder:
                 with self.sock_lock:
                     # silence = temps ecoule depuis la 1re image : son et image partent du meme zero
                     # + retard reglable : compense la latence de la camera
+                    # + une image : l'avance gardee pour que l'image ne saccade pas (0.21.1)
                     lead = int((time.perf_counter() - (self.t_video0 or time.perf_counter())
-                                + int(self.cfg.get("audio_delay_ms", 100)) / 1000.0) * 48000)
+                                + int(self.cfg.get("audio_delay_ms", 100)) / 1000.0 + 1.0 / self.fps) * 48000)
                     s.sendall(b"\x00" * (lead * 4))
                     self.sock = s
                 break
@@ -291,9 +293,13 @@ class Encoder:
         return code, lines
 
     def _write_video(self, proc):
-        """Envoie exactement fps images par seconde : la derniere image composee a chaque top."""
-        while self.latest_frame is None and proc.poll() is None:
+        """Envoie exactement fps images par seconde : l'image composee suivante a chaque top
+        (la meme une deuxieme fois si la composition est en retard)."""
+        self.frames.clear()              # reconnexion : pas de vieilles images
+        frame = None
+        while frame is None and proc.poll() is None:
             time.sleep(0.01)
+            frame = self.frames.pop()
         t0 = time.perf_counter()
         self.t_video0 = t0
         n = 0
@@ -301,11 +307,14 @@ class Encoder:
             delay = t0 + n / self.fps - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
+            if frame is None:
+                frame = self.frames.pop()
             try:
-                proc.stdin.write(self.latest_frame.tobytes())
+                proc.stdin.write(frame.tobytes())
             except (OSError, ValueError, AttributeError):
                 break
             n += 1
+            frame = None
 
     def _read_stderr(self, proc, lines):
         buf = b""

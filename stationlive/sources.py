@@ -7,6 +7,7 @@ import time
 
 import cv2
 import numpy as np
+from .cadence import FrameQueue
 from .i18n import tr
 
 # RTSP en TCP : plus fiable que l'UDP pour les cameras IP
@@ -25,11 +26,13 @@ class FrameSource(threading.Thread):
         self.frame = None
         self.stamp = 0.0
         self.ok = False
+        self.flow = FrameQueue()             # 0.21.1 : images dans l'ordre pour la composition
 
     def publish(self, frame):
         with self.lock:
             self.frame = frame
             self.stamp = time.time()
+        self.flow.push(frame)
         self.ok = True
 
     def read(self):
@@ -38,6 +41,11 @@ class FrameSource(threading.Thread):
             if self.frame is None or time.time() - self.stamp > 3:
                 return None
             return self.frame
+
+    def next_frame(self):
+        """0.21.1 : image suivante, dans l'ordre (reserve a la composition : une seule lecture par image)."""
+        frame = self.flow.pop()
+        return frame if self.read() is not None else None
 
     def stop(self):
         self.stop_event.set()
@@ -113,6 +121,7 @@ class CameraSource(FrameSource):
             fails = 0
             got = False
             opened = time.time()
+            count, since, told = 0, opened, not str(self.cfg["source"]).strip().isdigit()
             while not self.stop_event.is_set():
                 ok, img = cap.read()
                 if not ok or img is None:
@@ -133,6 +142,17 @@ class CameraSource(FrameSource):
                 if self.cfg.get("mirror"):
                     img = cv2.flip(img, 1)
                 self.publish(img)
+                # 0.21.1 : camera plus lente que demande (souvent le manque de lumiere) : on le dit une fois
+                count += 1
+                now = time.time()
+                if now - since >= 10:
+                    rate, want = count / (now - since), self.size()[2]
+                    if not told and since > opened and rate < want * 0.8:
+                        told = True
+                        self.journal.write(tr("%s : la caméra n'envoie que %d images/s (%d demandées), l'image peut "
+                                              "saccader. Essayez avec plus de lumière.")
+                                           % (self.name, round(rate), want))
+                    count, since = 0, now
             cap.release()
             self.ok = False
             self.stop_event.wait(1)
