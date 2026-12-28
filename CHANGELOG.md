@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.22.3 — écrire dans le tchat d'une autre chaîne
+
+- Connecter son compte pour écrire dans le tchat **ne change plus la clé de stream**. Dans la 0.22.2, elle était remplacée par celle du compte, même quand le direct passe sur la chaîne d'un radio-club. Une clé collée à la main dans Réglages > Twitch n'est plus remplacée non plus.
+- Le message part dans le tchat de la chaîne indiquée dans **Réglages > Twitch > Chaîne du tchat**. LiveCam dit quand il est envoyé, et affiche en entier le motif si Twitch le refuse.
+
+*English: signing in to write in the chat no longer replaces your stream key (0.22.2 did, even when streaming to a club's channel), nor does it replace a key pasted by hand. LiveCam now confirms when a message is sent and shows the full reason when Twitch refuses it.*
+
 ## Version 0.22.2 — écrire dans le tchat Twitch
 
 - Onglet **Tchat Twitch** : la case **+ Twitch** envoie aussi votre message dans le **tchat Twitch**. La première fois, LiveCam affiche un code et ouvre la page de Twitch pour connecter votre compte ; LiveCam ne voit jamais le mot de passe.

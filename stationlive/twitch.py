@@ -180,12 +180,13 @@ def _post_message(cid, token, tw, channel, text):
 
 def refresh_key(cfg):
     """Avant le direct : relit la clé de stream avec le compte connecté et met à jour les réglages.
-    -> (True, nom du compte) ; (False, None) si pas de compte ; TwitchError si Twitch refuse
+    -> (True, nom du compte) ; (False, None) si pas de compte, ou si la clé est celle d'une
+    autre chaîne (keep_key, 0.22.3) ; TwitchError si Twitch refuse
     (le jeton de renouvellement est alors effacé quand il n'est plus valable : reconnexion)."""
     st = cfg["stream"]
     tw = st.get("twitch") or {}
     cid = client_id(cfg)
-    if not tw.get("refresh") or not cid:
+    if not tw.get("refresh") or not cid or tw.get("keep_key"):
         return False, None
     with _LOCK:
         token = _renew(cid, tw)

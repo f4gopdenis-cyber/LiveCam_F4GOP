@@ -295,6 +295,52 @@ def test_window(fake):
     win.close()
     print("3. envoi vers Twitch")
 
+    # 4. direct sur la chaine d'un radio-club, tchat ecrit avec son propre compte (0.22.3)
+    from PySide6.QtWidgets import QDialog, QMessageBox
+    from PySide6.QtTest import QTest as Q
+    from stationlive import ui
+
+    class Login:
+        result = {"refresh": "R9", "login": "f4moi", "name": "F4moi", "user_id": "5", "key": "live_5_MOI"}
+
+        def __init__(self, *a):
+            pass
+
+        def exec(self):
+            return QDialog.Accepted
+    ui.TwitchLoginDialog = Login
+    answer[0] = None
+    del out[:]
+    vide = {"refresh": "", "login": "", "name": "", "user_id": "", "keep_key": False}
+    cfg["stream"]["twitch"].update(vide)
+    cfg["stream"]["key"] = "live_9_CLUB"
+    cfg["chat"].update(channel="f6club", send=False)
+    win = MainWindow(cfg, cat.Journal())
+    win.show()
+    panel = win.chat_panel
+    assert until(lambda: win.tchat.state == "on", step=step)
+    panel.send.click()
+    assert panel.send.isChecked() and cfg["stream"]["key"] == "live_9_CLUB" and cfg["stream"]["twitch"]["keep_key"]
+    assert until(lambda: win.tchat.channel == "f6club" and "f6club" in panel.send.toolTip(), step=step)
+    panel.own.setText("bonsoir le club")
+    panel.b_own.click()
+    assert until(lambda: "f6club" in panel.info.text() and panel.info.isVisible(), step=step)
+    assert out == [("f6club", "bonsoir le club")]
+    # Reglages : garder la cle du club, la remplacer, ou en coller une autre
+    for rep, key, keep in ((QMessageBox.No, "live_9_CLUB", True), (QMessageBox.Yes, "live_5_MOI", False)):
+        QMessageBox.question = staticmethod(lambda *a, r=rep: r)
+        cfg["stream"]["twitch"].update(vide)
+        dlg = ui.SettingsDialog(cfg, win.station, win)
+        dlg.twitch_login_logout()
+        assert dlg.t_key.text() == key and dlg.tw_acc["keep_key"] is keep
+    dlg.t_key.clear()
+    Q.keyClicks(dlg.t_key, "live_9_CLUB")
+    dlg.accept()
+    assert cfg["stream"]["key"] == "live_9_CLUB" and cfg["stream"]["twitch"]["keep_key"] is True
+    win._quit_sans_question = True
+    win.close()
+    print("4. chaine d'un radio-club")
+
 
 if __name__ == "__main__":
     server = FakeTwitch()
