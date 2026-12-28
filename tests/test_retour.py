@@ -34,9 +34,6 @@ class FakeView:
     def set_visible(self, on):
         pass
 
-    def run(self, script):
-        self.scripts = getattr(self, "scripts", []) + [script]
-
     def close(self):
         self.closed = True
 
@@ -94,11 +91,6 @@ def main():
         win.grab().save(os.path.join(SHOTS, "1_retour.png"))
     win.retour_btn.click()                               # deuxieme clic : rien ne change
     assert len(CALLS) == 1 and win.retour_btn.isChecked()
-
-    win.hide()                                           # reduite puis rouverte : la lecture reprend
-    win.show()
-    wait(0.3)
-    assert "play()" in view.scripts[-1]
 
     print("3. S-metre : le lecteur est arrete")
     win.meter_btn.click()

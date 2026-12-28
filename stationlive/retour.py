@@ -24,13 +24,22 @@ s.src = "https://player.twitch.tv/js/embed/v1.js";
 s.onerror = function () { dire("injoignable"); };
 s.onload = function () {
   var P = Twitch.Player;
-  var p = window.lecteurTwitch = new P("lecteur", {channel: %s, parent: [location.hostname], width: "100%%", height: "100%%",
+  var p = new P("lecteur", {channel: %s, parent: [location.hostname], width: "100%%", height: "100%%",
                             autoplay: true, muted: true});
   p.addEventListener(P.READY, function () { dire("pret"); });
   p.addEventListener(P.PLAYING, function () { dire("lecture"); });
   p.addEventListener(P.ONLINE, function () { dire("en_ligne"); });
   p.addEventListener(P.OFFLINE, function () { dire("hors_ligne"); });
   p.addEventListener(P.PLAYBACK_BLOCKED, function () { dire("bloque"); });
+  // Twitch met en pause un lecteur cache (fenetre reduite dans la barre des taches) : la lecture reprend
+  var lisait = false;
+  function reprendre() { if (lisait && !document.hidden && p.isPaused()) p.play(); }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { lisait = !p.isPaused(); return; }
+    dire("visible", {lisait: lisait});
+    [500, 1500, 3000].forEach(function (ms) { setTimeout(reprendre, ms); });
+    setTimeout(function () { lisait = false; }, 3500);
+  });
   setInterval(function () {
     var v = p.getPlaybackStats ? p.getPlaybackStats() : {};
     dire("mesures", {retard: v.hlsLatencyBroadcaster, image: v.videoResolution, debit: v.playbackRate, pause: p.isPaused()});
@@ -112,8 +121,6 @@ class Player(QWidget):
         super().showEvent(ev)
         if self.view:
             self.view.set_visible(True)
-            # Twitch met en pause un lecteur cache (fenetre reduite dans la barre des taches)
-            self.view.run("window.lecteurTwitch && window.lecteurTwitch.play();")
 
     def hideEvent(self, ev):
         super().hideEvent(ev)
