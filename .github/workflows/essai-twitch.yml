@@ -1,0 +1,30 @@
+# Essai avec le vrai Twitch (a retirer avant de fusionner sur main)
+name: Essai Twitch
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+jobs:
+  twitch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q certifi
+      - run: |
+          python - <<'FIN'
+          import sys, time
+          sys.path.insert(0, ".")
+          from stationlive import cat, tchat
+          for nom in ("radio_club_f6kbr",):
+              c = tchat.Chat(cat.Journal())
+              c.start(nom)
+              t = time.time()
+              while time.time() - t < 20 and c.state != "on":
+                  time.sleep(0.2)
+              print("resultat", nom, c.state, flush=True)
+              c.stop()
+          FIN
