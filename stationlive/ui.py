@@ -3320,8 +3320,8 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Débit vidéo"), self.t_rate)
         f.addRow(tr("Encodeur"), self.t_enc)
         f.addRow(tr("Préréglage x264"), self.t_preset)
-        tip = QLabel(tr("Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), "
-                        "puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\n"
+        tip = QLabel(tr("Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la "
+                        "clé de stream se remplit toute seule.\n"
                         "La clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\n"
                      "Sans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\n"
                      "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps."))

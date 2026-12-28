@@ -84,6 +84,7 @@ def main():
     base = "http://127.0.0.1:%d" % srv.server_address[1]
     twitch.ID_URL, twitch.API_URL = base + "/oauth2", base + "/helix"
 
+    twitch.CLIENT_ID = ""                  # celui de LiveCam ne sert pas aux essais
     # 1. pas de Client ID : pas de connexion, pas d'erreur
     cfg = {"stream": {"key": "ancienne", "twitch": {"refresh": "R1"}}}
     assert twitch.client_id(cfg) == "" and twitch.refresh_key(cfg) == (False, None)

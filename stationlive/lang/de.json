@@ -433,7 +433,6 @@
  "Résolution": "Auflösung",
  "Scène": "Szene",
  "Se connecter à Twitch": "Bei Twitch anmelden",
- "Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Bei Twitch anmelden: melden Sie sich auf der Twitch-Seite an (Benutzername und Passwort) und klicken Sie dann neben dem Schlüssel auf „Kopieren“: LiveCam trägt ihn selbst ein.\nDer Schlüssel kann auch von Hand eingefügt werden (Twitch > Creator-Dashboard > Einstellungen > Stream).\nOhne erkannte Grafikkarte: 1280x720, 30 B/s, 4500 kbps, veryfast.\nMit NVENC / AMF / QuickSync: 1920x1080 möglich, 6000 kbps.",
  "Se déconnecter": "Abmelden",
  "Se déconnecter du compte Twitch ? La clé de stream reste enregistrée.": "Vom Twitch-Konto abmelden? Der Streamschlüssel bleibt gespeichert.",
  "Serveur": "Server",
@@ -607,5 +606,6 @@
  "Message non envoyé à Twitch : %s": "Nachricht nicht an Twitch gesendet: %s",
  "compte Twitch non connecté": "Twitch-Konto nicht verbunden",
  "message refusé par Twitch": "Nachricht von Twitch abgelehnt",
- "chaîne « %s » introuvable": "Kanal „%s“ nicht gefunden"
+ "chaîne « %s » introuvable": "Kanal „%s“ nicht gefunden",
+ "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Bei Twitch anmelden: LiveCam zeigt einen Code, Sie bestätigen ihn auf der Twitch-Seite, und der Streamschlüssel wird automatisch eingetragen.\nDer Schlüssel kann auch von Hand eingefügt werden (Twitch > Creator-Dashboard > Einstellungen > Stream).\nOhne erkannte Grafikkarte: 1280x720, 30 B/s, 4500 kbps, veryfast.\nMit NVENC / AMF / QuickSync: 1920x1080 möglich, 6000 kbps."
 }
