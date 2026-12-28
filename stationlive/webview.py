@@ -212,6 +212,11 @@ class WebView:
         if self.controller:
             _call(self.controller, 6, (RECT,), RECT(0, 0, int(w), int(h)))
 
+    def set_parent(self, hwnd):
+        self.hwnd = hwnd
+        if self.controller:
+            _call(self.controller, 22, (ctypes.c_void_p,), hwnd)
+
     def set_visible(self, on):
         if self.controller:
             _call(self.controller, 4, (ctypes.c_int,), int(bool(on)))

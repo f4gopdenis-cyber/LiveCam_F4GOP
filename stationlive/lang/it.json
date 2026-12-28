@@ -631,5 +631,8 @@
  "Retour Twitch : ouvert dans le navigateur": "Ritorno Twitch: aperto nel browser",
  "S-mètre": "S-meter",
  "Twitch ne répond pas": "Twitch non risponde",
- "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Vedere la diretta come gli spettatori, con qualche secondo di ritardo"
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Vedere la diretta come gli spettatori, con qualche secondo di ritardo",
+ "Échanger": "Scambia",
+ "Cliquez pour remettre la caméra en grand": "Fare clic per rimettere la camera in grande",
+ "Met le retour Twitch en grand à la place de la caméra, et inversement. Le direct ne change pas.": "Mette il ritorno Twitch in grande al posto della camera, e viceversa. La diretta non cambia."
 }

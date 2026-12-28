@@ -34,6 +34,9 @@ class FakeView:
     def set_visible(self, on):
         pass
 
+    def set_parent(self, hwnd):
+        assert hwnd
+
     def close(self):
         self.closed = True
 
@@ -92,10 +95,43 @@ def main():
     win.retour_btn.click()                               # deuxieme clic : rien ne change
     assert len(CALLS) == 1 and win.retour_btn.isChecked()
 
+    print("2b. echange : le retour en grand, la camera en petit ; un clic sur la camera les remet")
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    def in_column(w):
+        return win.controls.panel.isAncestorOf(w)
+
+    def click(w):
+        for kind, held in ((QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
+            pos = QPointF(w.rect().center())
+            QApplication.sendEvent(w, QMouseEvent(kind, pos, QPointF(w.mapToGlobal(QPoint(5, 5))), Qt.LeftButton, held,
+                                                  Qt.NoModifier))
+        wait(0.4)
+
+    big = win.preview.size()
+    order = [win.left.itemAt(i).widget() for i in range(win.left.count())]
+    zoom = str(cfg["cameras"][0].get("zoom"))
+    assert win.swap_btn.isVisible()
+    win.swap_btn.click()
+    wait(0.5)
+    if SHOTS:
+        win.grab().save(os.path.join(SHOTS, "2_echange.png"))
+    assert win.swapped and in_column(win.preview) and not in_column(win.player)
+    assert win.player.width() > 700 and view.size[0] > 700 and not view.closed and len(CALLS) == 1
+    assert win.preview.isVisible() and win.preview.pixmap().width() >= 400 and not win.controls.scrolling()
+    click(win.preview)
+    assert not win.swapped and in_column(win.player) and win.preview.size() == big
+    assert order == [win.left.itemAt(i).widget() for i in range(win.left.count())]
+    assert str(cfg["cameras"][0].get("zoom")) == zoom and win.left.stretch(win.left.indexOf(win.preview)) == 1
+    win.swap_btn.click()                                 # S-metre pendant l'echange : tout revient en place
+
     print("3. S-metre : le lecteur est arrete")
     win.meter_btn.click()
     wait(0.3)
     assert view.closed and meter_shown() and win.rig_panel.meter_h == 150
+    assert not win.swapped and not in_column(win.preview) and win.preview.size().height() == big.height()
+    assert not win.swap_btn.isVisible() and win.preview.minimumWidth() == 320
 
     print("4. petit ecran : fenetre a part, la fermer remet les boutons")
     win.resize(1280, 632)
@@ -105,9 +141,15 @@ def main():
     assert win.player_win and win.player_win.isVisible() and win.rig_panel.show_meter
     assert win.controls.panel.width() == 366 and not win.controls.scrolling()
     assert win.player.width() >= 400 and win.player.height() >= 300
+    win.swap_btn.click()                                 # la camera va dans la petite fenetre
+    wait(0.4)
+    if SHOTS:
+        win.grab().save(os.path.join(SHOTS, "3_echange_portable.png"))
+    assert win.player_win.isAncestorOf(win.preview) and not win.player_win.isAncestorOf(win.player)
+    assert win.player.isVisible() and win.player.height() >= 300 and win.height() == 632
     win.player_win.close()
     wait(0.3)
-    assert CALLS[-1].closed and meter_shown()
+    assert CALLS[-1].closed and meter_shown() and win.preview.isVisible() and win.left.indexOf(win.preview) >= 0
 
     print("5. erreur du lecteur, changement de chaine")
     win.resize(1366, 1000)

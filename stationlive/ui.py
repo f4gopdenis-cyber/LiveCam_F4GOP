@@ -201,6 +201,7 @@ class PreviewLabel(QLabel):
     ORDER = ("tchat", "horloge", "morse", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
     RESIZABLE = ("tchat", "horloge", "morse", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
+    small = False                                   # 0.24.0 : le retour Twitch est en grand a sa place
 
     def __init__(self, win):
         super().__init__()
@@ -217,6 +218,23 @@ class PreviewLabel(QLabel):
         self.on_tip = False
         self.cw_slider = None                       # 0.19.0 : curseur du decodeur tire sur l'apercu
         self.cw_hover = None
+
+    def set_small(self, on):
+        self.small = on
+        self.drag = self.hover = self.pan = self.hover_cam = self.resizing = self.grip_key = None
+        self.tip_drag = self.on_tip = False
+        self.cw_slider = self.cw_hover = None
+        self.setCursor(Qt.PointingHandCursor if on else Qt.ArrowCursor)
+        self.setToolTip(tr("Cliquez pour remettre la caméra en grand") if on else "")
+
+    def event(self, ev):
+        """En petit, un clic remet la camera en grand ; rien ne se deplace par erreur sur la video."""
+        if self.small and ev.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseMove,
+                                        QEvent.MouseButtonDblClick, QEvent.Wheel):
+            if ev.type() == QEvent.MouseButtonRelease and ev.button() == Qt.LeftButton:
+                QTimer.singleShot(0, lambda: self.win.swap_retour(False))
+            return True
+        return super().event(ev)
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -1132,7 +1150,7 @@ class MainWindow(QMainWindow):
         root = QHBoxLayout(central)
 
         # ---- colonne gauche : apercu, etat, journal
-        left = QVBoxLayout()
+        left = self.left = QVBoxLayout()
         root.addLayout(left, 1)
         self.preview = PreviewLabel(self)
         self.preview.setMinimumSize(320, 180)            # 0.19.4 : 768 x 432 avant
@@ -1312,7 +1330,15 @@ class MainWindow(QMainWindow):
             b.clicked.connect(lambda _=False, o=on: self.show_retour(o))
             row.addWidget(b)
         v.addLayout(row)
+        self.swap_btn = QPushButton("⇄ " + tr("Échanger"))
+        self.swap_btn.setToolTip(tr("Met le retour Twitch en grand à la place de la caméra, et inversement. "
+                                    "Le direct ne change pas."))
+        self.swap_btn.setStyleSheet("QPushButton { padding:3px 6px; }")
+        self.swap_btn.clicked.connect(lambda _=False: self.swap_retour(not self.swapped))
+        self.swap_btn.hide()
+        row.addWidget(self.swap_btn)
         self.player = self.player_win = None
+        self.swapped = False
         self.rig_panel = RigPanel()
         self.rig_panel.pinned = self.cfg.get("meter_rig")
         self.rig_panel.on_pin = self._pin_meter
@@ -1453,11 +1479,34 @@ class MainWindow(QMainWindow):
                             " border-radius:4px; padding:3px 2px; }" % (acc, best_text(acc), acc) if on
                             else "QPushButton { padding:3px 2px; }")
 
+    def swap_retour(self, on):
+        """Le retour Twitch en grand et la camera en petit, ou l'inverse. Seule la fenetre de LiveCam
+        change : ce qui est diffuse reste le meme."""
+        if not self.player or on == self.swapped:
+            return
+        self.swapped = on
+        big, small = (self.player, self.preview) if on else (self.preview, self.player)
+        slot = self.player_win.lay if self.player_win else self.rig_box
+        self.setUpdatesEnabled(False)
+        at = self.left.indexOf(small)
+        self.left.removeWidget(small)
+        slot.removeWidget(big)
+        self.left.insertWidget(at, big, 1)
+        slot.insertWidget(0 if self.player_win else 1, small)
+        self.preview.setMinimumSize(*((retour.MIN_W, 225) if on else (320, 180)))      # 16/9 dans la colonne
+        self.preview.set_small(on)
+        self.player.show()
+        self.preview.show()
+        self.setUpdatesEnabled(True)
+        self._shown = None                               # l'apercu est redessine a sa nouvelle taille
+        self.refit_controls()
+
     def _open_retour(self, channel):
         self.player = retour.Player()
         self.player.on_state = self._retour_state
         self._retour_said = False
         self.rig_box.insertWidget(1, self.player)
+        self.swap_btn.show()
         self.player.show()                               # cache, il ne compterait pas dans la hauteur
         self.rig_panel.set_show_meter(False)
         self.controls.panel.setFixedWidth(PANEL_RETOUR_W)
@@ -1485,6 +1534,8 @@ class MainWindow(QMainWindow):
         player, win = self.player, self.player_win
         if not player:
             return
+        self.swap_retour(False)                          # la camera revient toujours en grand
+        self.swap_btn.hide()
         self.player = self.player_win = None
         player.stop()
         if win:

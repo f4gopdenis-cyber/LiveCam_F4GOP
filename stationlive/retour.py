@@ -4,7 +4,7 @@ Twitch demande son lecteur, en 400 x 300 au moins, et rien par-dessus (dev.twitc
 import json
 import os
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QEvent, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
 
@@ -35,7 +35,7 @@ s.onload = function () {
   var lisait = false;
   function reprendre() { if (lisait && !document.hidden && p.isPaused()) p.play(); }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { lisait = !p.isPaused(); return; }
+    if (document.hidden) { lisait = lisait || !p.isPaused(); return; }
     dire("visible", {lisait: lisait});
     [500, 1500, 3000].forEach(function (ms) { setTimeout(reprendre, ms); });
     setTimeout(function () { lisait = false; }, 3500);
@@ -64,6 +64,7 @@ def open_browser(channel):
 
 class Player(QWidget):
     """Lecteur de Twitch dans LiveCam. on_state(etat, infos) suit la lecture."""
+    view = None
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -72,7 +73,6 @@ class Player(QWidget):
         self.setAttribute(Qt.WA_NativeWindow)
         self.setStyleSheet("background:#000;")
         self.setAttribute(Qt.WA_StyledBackground)
-        self.view = None
         self.channel = ""
         self.on_state = lambda state, info: None
 
@@ -111,6 +111,11 @@ class Player(QWidget):
     def _error(self, text):
         self.view = None
         self.on_state("erreur", {"texte": text})
+
+    def event(self, ev):
+        if ev.type() == QEvent.WinIdChange and self.view and self.internalWinId():            # Qt a refait la fenetre en la deplacant
+            self.view.set_parent(int(self.winId()))
+        return super().event(ev)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)

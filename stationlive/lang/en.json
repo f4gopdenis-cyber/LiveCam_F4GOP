@@ -631,5 +631,8 @@
  "Retour Twitch : ouvert dans le navigateur": "Twitch return: opened in the browser",
  "S-mètre": "S-meter",
  "Twitch ne répond pas": "Twitch is not responding",
- "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Watch the stream as viewers see it, a few seconds late"
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Watch the stream as viewers see it, a few seconds late",
+ "Échanger": "Swap",
+ "Cliquez pour remettre la caméra en grand": "Click to make the camera large again",
+ "Met le retour Twitch en grand à la place de la caméra, et inversement. Le direct ne change pas.": "Shows the Twitch return large in place of the camera, and back. The stream does not change."
 }

@@ -631,5 +631,8 @@
  "Retour Twitch : ouvert dans le navigateur": "Twitch-Bild: im Browser geöffnet",
  "S-mètre": "S-Meter",
  "Twitch ne répond pas": "Twitch antwortet nicht",
- "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Den Stream wie die Zuschauer sehen, einige Sekunden verzögert"
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Den Stream wie die Zuschauer sehen, einige Sekunden verzögert",
+ "Échanger": "Tauschen",
+ "Cliquez pour remettre la caméra en grand": "Klicken, um die Kamera wieder groß anzuzeigen",
+ "Met le retour Twitch en grand à la place de la caméra, et inversement. Le direct ne change pas.": "Zeigt das Twitch-Bild groß anstelle der Kamera und umgekehrt. Der Stream ändert sich nicht."
 }
