@@ -112,6 +112,9 @@ def main():
     assert twitch.refresh_key(cfg) == (True, "F4GOP")
     assert cfg["stream"]["key"] == "live_123_NOUVELLE" and cfg["stream"]["twitch"]["refresh"] == "R2"
     assert twitch.refresh_key(cfg)[0] and cfg["stream"]["twitch"]["refresh"] == "R3"
+    # 0.22.3 : direct sur la chaine d'un radio-club : sa cle n'est jamais remplacee
+    club = {"stream": {"key": "live_9_CLUB", "twitch": {"client_id": CID, "refresh": "R3", "keep_key": True}}}
+    assert twitch.refresh_key(club) == (False, None) and club["stream"]["key"] == "live_9_CLUB"
     print("4. avant le direct : nouvelle clé relue, jeton renouvelé R1 -> R2 -> R3")
 
     # 5. jeton expiré : effacé (reconnexion demandée), la clé enregistrée reste

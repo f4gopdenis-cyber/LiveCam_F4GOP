@@ -938,6 +938,7 @@ class ChatPanel(QWidget):
         self.pages.addWidget(self.list)
         self.list.setToolTip(tr("Cliquez sur un message pour l'afficher sur la vidéo"))
         self.info = QLabel("")                           # connexion en cours, coupure...
+        self.info.setWordWrap(True)                      # motif d'un refus de Twitch en entier
         self.info.setMinimumWidth(1)                     # coupe a droite, ne bloque pas la largeur
         self.info.hide()
         lay.addWidget(self.info)
@@ -959,12 +960,11 @@ class ChatPanel(QWidget):
         self.own.textChanged.connect(lambda t: self.b_own.setEnabled(bool(t.strip())))
         row.addWidget(self.b_own)
         self.send = QCheckBox(tr("+ Twitch"))            # aussi dans le tchat, avec le compte connecte
-        self.send.setToolTip(tr("Envoyer aussi votre message dans le tchat Twitch"))
         self.send.setChecked(bool(win.cfg["chat"].get("send")) and twitch.can_send(win.cfg))
         self.send.setVisible(bool(twitch.client_id(win.cfg)))
         self.send.clicked.connect(self.set_send)
         self.send_result = None                          # rempli par le fil d'envoi : "" ou le texte de l'erreur
-        self.send_error = ""
+        self.send_note = ""                              # resultat du dernier envoi, sous la liste
         row.addWidget(self.send)
         self.seconds = QComboBox()
         for s in (10, 15, 30, 60):
@@ -1016,7 +1016,11 @@ class ChatPanel(QWidget):
             if on:
                 acc = dlg.result
                 cfg["stream"]["twitch"].update({k: acc[k] for k in ("refresh", "login", "name", "user_id")})
-                cfg["stream"]["key"] = acc["key"]
+                # 0.22.3 : ecrire dans le tchat ne change jamais la chaine du direct
+                old = cfg["stream"].get("key", "").strip()
+                cfg["stream"]["twitch"]["keep_key"] = bool(old) and old != acc["key"]
+                if not old:
+                    cfg["stream"]["key"] = acc["key"]
                 if not cfg["chat"].get("channel"):       # pas encore de chaine lue : la sienne
                     cfg["chat"]["channel"] = tchat.channel_name(acc["login"])
                     self.win.tchat.start(cfg["chat"]["channel"])
@@ -1024,9 +1028,15 @@ class ChatPanel(QWidget):
         cfg["chat"]["send"] = bool(on)
         save_config(cfg)
 
+    def clear_note(self, note):
+        if self.send_note == note:
+            self.send_note = ""
+            self.refresh()
+
     def send_to_twitch(self, text):
         cfg, chat = self.win.cfg, self.win.tchat
         channel = chat.channel
+        self.sent_to = channel or cfg["stream"]["twitch"].get("login", "")
         chat.expect(cfg["stream"]["twitch"].get("login", ""), text)
 
         def work():
@@ -1049,19 +1059,23 @@ class ChatPanel(QWidget):
         self.b_hide.setEnabled(live is not None)
         if self.send_result is not None:                 # un envoi vers Twitch vient de finir
             err, self.send_result = self.send_result, None
-            self.send_error = tr("Message non envoyé à Twitch : %s") % err if err else ""
+            self.send_note = tr("Message non envoyé à Twitch : %s") % err if err else \
+                tr("Envoyé dans le tchat de %s ✓") % self.sent_to
+            QTimer.singleShot(20000 if err else 4000, lambda n=self.send_note: self.clear_note(n))
             if err:
-                self.win.journal.write(self.send_error)
+                self.win.journal.write(self.send_note)
                 self.send.setChecked(self.send.isChecked() and twitch.can_send(self.win.cfg))
             save_config(self.win.cfg)                    # le jeton de renouvellement a pu changer
-        if (version, live, self.send_error) == self.seen:
+        if (version, live, self.send_note) == self.seen:
             return
         new_list = version != self.seen[0]
-        self.seen = (version, live, self.send_error)
+        self.seen = (version, live, self.send_note)
+        self.send.setToolTip(tr("Envoyer aussi votre message dans le tchat de %s") % (
+            chat.channel or self.win.cfg["stream"]["twitch"].get("login") or "Twitch"))
         self.pages.setCurrentIndex(0 if state == "off" else 1)
         text = {"connecting": tr("Connexion au tchat de %s...") % chat.channel,
                 "silent": tr("Pas de réponse pour « %s » : vérifiez le nom dans Réglages > Twitch") % chat.channel,
-                "lost": tr("Tchat coupé, nouvel essai...")}.get(state, "") or self.send_error
+                "lost": tr("Tchat coupé, nouvel essai...")}.get(state, "") or self.send_note
         self.info.setVisible(bool(text))
         self.info.setText(text)
         self.info.setToolTip(text)
@@ -3309,6 +3323,8 @@ class SettingsDialog(QDialog):
         acc_row.addWidget(self.tw_btn)
         self.show_twitch_account()
         self.t_key.textChanged.connect(lambda _t: self.show_twitch_account())
+        # 0.22.3 : cle tapee ou collee a la main : elle n'est plus remplacee par celle du compte connecte
+        self.t_key.textEdited.connect(lambda t: self.tw_acc.update(keep_key=bool(t.strip())))
         f.addRow(tr("Compte Twitch"), acc_row)
         self.t_chat = QLineEdit(self.cfg["chat"].get("channel", ""))        # 0.22.0
         self.t_chat.setPlaceholderText(tr("Nom de votre chaîne Twitch (vide = pas de tchat)"))
@@ -3364,7 +3380,14 @@ class SettingsDialog(QDialog):
             acc = dlg.result
             self.tw_acc.update({k: acc[k] for k in ("refresh", "login", "name", "user_id")})
             self.t_server.setText(self.t_server.text().strip() or "rtmp://live.twitch.tv/app")
-            self.t_key.setText(acc["key"])
+            old = self.t_key.text().strip()
+            keep = bool(old) and old != acc["key"] and QMessageBox.question(
+                self, APP_NAME, tr("La clé de stream enregistrée n'est pas celle du compte %s.\n\n"
+                                   "La remplacer ? Répondez Non si vos directs passent sur une autre chaîne "
+                                   "(radio-club...).") % (acc["name"] or acc["login"])) != QMessageBox.Yes
+            self.tw_acc["keep_key"] = keep
+            if not keep:
+                self.t_key.setText(acc["key"])
             self.show_twitch_account()
 
     def tab_extras(self):

@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.22.2"
+VERSION = "0.22.3"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -131,7 +131,9 @@ DEFAULT_CONFIG = {
         "encoder": "auto",       # auto | libx264 | h264_nvenc | h264_amf | h264_qsv
         "x264_preset": "veryfast",
         # 0.7.0 : compte Twitch connecté (la clé de stream est relue avant chaque direct)
-        "twitch": {"login": "", "name": "", "user_id": "", "refresh": "", "client_id": ""},
+        # keep_key (0.22.3) : la clé est celle d'une autre chaîne (radio-club...), le compte n'y touche pas
+        "twitch": {"login": "", "name": "", "user_id": "", "refresh": "", "client_id": "",
+                   "keep_key": False},
     },
 }
 
