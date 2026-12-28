@@ -10,6 +10,10 @@ permissions:
 
 jobs:
   lecteur:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [lecteur, lecteur_ouvert, lecteur_150]
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -22,10 +26,10 @@ jobs:
         shell: pwsh
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          foreach ($m in "lecteur", "lecteur_ouvert") {
-            echo "=== $m"; python -X faulthandler -u tests/essai_retour_windows.py $m; if ($LASTEXITCODE) { throw "echec $m" }
-          }
-          $env:QT_SCALE_FACTOR = "1.5"; echo "=== 150 %"; python -X faulthandler -u tests/essai_retour_windows.py lecteur_150; echo "code $LASTEXITCODE"
+          if ("${{ matrix.mode }}" -eq "lecteur_150") { $env:QT_SCALE_FACTOR = "1.5" }
+          echo "=== lecteur ${{ matrix.mode }}"
+          python -X faulthandler -u tests/essai_retour_windows.py ${{ matrix.mode }}
+          exit $LASTEXITCODE
       - name: Retour (faux lecteur) sous Windows
         run: python tests/test_retour.py
 

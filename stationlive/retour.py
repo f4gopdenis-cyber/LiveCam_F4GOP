@@ -32,13 +32,15 @@ s.onload = function () {
   p.addEventListener(P.OFFLINE, function () { dire("hors_ligne"); });
   p.addEventListener(P.PLAYBACK_BLOCKED, function () { dire("bloque"); });
   // Twitch met en pause un lecteur cache (fenetre reduite dans la barre des taches) : la lecture reprend
-  var lisait = false;
+  var lisait = false, essais = [];
   function reprendre() { if (lisait && !document.hidden && p.isPaused()) p.play(); }
   document.addEventListener("visibilitychange", function () {
+    essais.forEach(clearTimeout);
+    essais = [];
     if (document.hidden) { lisait = lisait || !p.isPaused(); return; }
     dire("visible", {lisait: lisait});
-    [500, 1500, 3000].forEach(function (ms) { setTimeout(reprendre, ms); });
-    setTimeout(function () { lisait = false; }, 3500);
+    essais = [500, 1500, 3000].map(function (ms) { return setTimeout(reprendre, ms); });
+    essais.push(setTimeout(function () { lisait = false; }, 3500));
   });
   setInterval(function () {
     var v = p.getPlaybackStats ? p.getPlaybackStats() : {};
@@ -65,6 +67,7 @@ def open_browser(channel):
 class Player(QWidget):
     """Lecteur de Twitch dans LiveCam. on_state(etat, infos) suit la lecture."""
     view = None
+    moving = False                  # change de place dans LiveCam : la lecture continue
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -124,12 +127,12 @@ class Player(QWidget):
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        if self.view:
+        if self.view and not self.moving:
             self.view.set_visible(True)
 
     def hideEvent(self, ev):
         super().hideEvent(ev)
-        if self.view:
+        if self.view and not self.moving:
             self.view.set_visible(False)
 
 

@@ -31,8 +31,10 @@ class FakeView:
     def resize(self, w, h):
         self.size = (w, h)
 
+    hidden = 0
+
     def set_visible(self, on):
-        pass
+        self.hidden += not on
 
     def set_parent(self, hwnd):
         assert hwnd
@@ -117,6 +119,7 @@ def main():
     wait(0.5)
     if SHOTS:
         win.grab().save(os.path.join(SHOTS, "2_echange.png"))
+    assert not view.hidden, "Twitch mettrait la lecture en pause"
     assert win.swapped and in_column(win.preview) and not in_column(win.player)
     assert win.player.width() > 700 and view.size[0] > 700 and not view.closed and len(CALLS) == 1
     assert win.preview.isVisible() and win.preview.pixmap().width() >= 400 and not win.controls.scrolling()

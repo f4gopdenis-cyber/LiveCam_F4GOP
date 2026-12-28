@@ -1487,6 +1487,7 @@ class MainWindow(QMainWindow):
         self.swapped = on
         big, small = (self.player, self.preview) if on else (self.preview, self.player)
         slot = self.player_win.lay if self.player_win else self.rig_box
+        self.player.moving = True
         self.setUpdatesEnabled(False)
         at = self.left.indexOf(small)
         self.left.removeWidget(small)
@@ -1497,6 +1498,7 @@ class MainWindow(QMainWindow):
         self.preview.set_small(on)
         self.player.show()
         self.preview.show()
+        self.player.moving = False
         self.setUpdatesEnabled(True)
         self._shown = None                               # l'apercu est redessine a sa nouvelle taille
         self.refit_controls()

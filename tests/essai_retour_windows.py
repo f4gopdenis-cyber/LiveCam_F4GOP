@@ -60,6 +60,8 @@ if mode.startswith("lecteur"):
         hwnd = int(win.player.winId()); win.swap_retour(k % 2 == 0); wait(1 if k in (1, 2) else 12)
         print("echange", k, win.swapped, "meme hwnd", hwnd == int(win.player.winId()), win.player.size(), SEEN[-3:])
         if k in (0, 3): photo(mode + "_echange%d" % k); assert SEEN[-1][0] == "mesures" and SEEN[-1][1]["pause"] is False
+    for k in range(6): win.swap_retour(k % 2 == 1); wait(.7)          # tres vite
+    wait(11); print("echanges rapides", SEEN[-3:]); assert SEEN[-1][0] == "mesures" and SEEN[-1][1]["pause"] is False
     wait(3); win.showMinimized(); wait(2); win.showNormal(); wait(11); print("apres retour de la barre des taches", SEEN[-5:]); assert SEEN[-1][1].get("pause") is False; photo(mode + "_restauree"); print("journal", [win.log.toPlainText()[-200:]])
     if mode == "lecteur_ouvert":
         pass                                 # quitter avec le lecteur encore ouvert
