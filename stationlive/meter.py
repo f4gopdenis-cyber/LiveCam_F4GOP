@@ -124,6 +124,7 @@ class RigPanel(QWidget):
         self.needle = 0.0
         self.target = 0.0
         self.meter_h = METER_H      # 0.20.2 : hauteur du cadran (plus petit sur un ecran bas)
+        self.show_meter = True      # 0.24.0 : False quand le retour Twitch prend la place du cadran
         self.nb = 2
         self.setMinimumWidth(METER_W + 4)
         self._resize(2)
@@ -144,7 +145,12 @@ class RigPanel(QWidget):
 
     def height_for(self, meter_h):
         """Hauteur de la case pour un cadran de meter_h pixels."""
-        return int(meter_h) + 44 + (30 if self.nb > 1 else 0)
+        return (int(meter_h) if self.show_meter else 0) + 44 + (30 if self.nb > 1 else 0)
+
+    def set_show_meter(self, on):
+        self.show_meter = on
+        self._resize(self.nb)
+        self.update()
 
     def set_meter_height(self, h):
         h = max(METER_MIN_H, min(METER_H, int(h)))
@@ -168,7 +174,7 @@ class RigPanel(QWidget):
             return
         y = ev.position().y() if hasattr(ev, "position") else ev.pos().y()
         others = [j for j in range(len(self.state["rigs"])) if j != i]
-        if others and y >= self.meter_h + 40:          # clic sur la ligne de l'autre poste
+        if others and y >= (self.meter_h if self.show_meter else 0) + 40:          # clic sur la ligne de l'autre poste
             self._set_pin(others[0])
         elif self.pinned is None:                 # clic sur le grand : on le garde
             self._set_pin(i)
@@ -218,8 +224,9 @@ class RigPanel(QWidget):
         x0 = (self.width() - METER_W) / 2
         mw = METER_W * self.meter_h / METER_H
         mx = (self.width() - mw) / 2
-        draw_multimeter(p, QRectF(mx, 2, mw, self.meter_h), self.needle, tx, online)
-        if len(rigs) > 1:      # poste choisi a la main : petite epingle ; sinon « AUTO »
+        if self.show_meter:
+            draw_multimeter(p, QRectF(mx, 2, mw, self.meter_h), self.needle, tx, online)
+        if self.show_meter and len(rigs) > 1:      # poste choisi a la main : petite epingle ; sinon « AUTO »
             tag = QRectF(mx + 8 if self.meter_h > 120 else x0, 8, 46, 16)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(40, 40, 40, 150) if self.pinned is None else QColor(200, 25, 25, 200))
@@ -229,7 +236,8 @@ class RigPanel(QWidget):
             p.drawText(tag, Qt.AlignCenter, tr("AUTO") if self.pinned is None else tr("FIXÉ"))
 
         # ligne du poste actif
-        y = self.meter_h + 10
+        top = self.meter_h if self.show_meter else 0
+        y = top + 10
         p.setPen(self.red if tx else (self.accent if online else txt))
         p.setFont(_font(15, True))
         p.drawText(QRectF(x0 + 2, y, 78, 28), Qt.AlignLeft | Qt.AlignVCenter, r["label"])
@@ -257,7 +265,7 @@ class RigPanel(QWidget):
         others = [o for j, o in enumerate(rigs) if j != i]
         if others:
             o = others[0]
-            y2 = self.meter_h + 46
+            y2 = top + 46
             p.setPen(QPen(self.palette().color(QPalette.Mid), 1))
             p.drawLine(QPointF(x0, y2 - 3), QPointF(x0 + METER_W, y2 - 3))
             otx = o["connected"] and o["tx"]

@@ -623,5 +623,13 @@
  "Twitch : la chaîne %s est en ligne": "Twitch: il canale %s è online",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: il video è interrotto sul canale %s",
  "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Da %d s non parte più nulla verso Twitch: nuova connessione",
- "DIRECT TERMINÉ": "DIRETTA TERMINATA"
+ "DIRECT TERMINÉ": "DIRETTA TERMINATA",
+ "Indiquez d'abord la chaîne à regarder dans Réglages > Twitch > Chaîne du tchat.": "Indicare prima il canale in Impostazioni > Twitch > Canale della chat.",
+ "Retour Twitch": "Ritorno Twitch",
+ "Retour Twitch : le lecteur ne s'ouvre pas (%s)": "Ritorno Twitch: il lettore non si apre (%s)",
+ "Retour Twitch : lecture en cours, son coupé": "Ritorno Twitch: riproduzione in corso, audio disattivato",
+ "Retour Twitch : ouvert dans le navigateur": "Ritorno Twitch: aperto nel browser",
+ "S-mètre": "S-meter",
+ "Twitch ne répond pas": "Twitch non risponde",
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Vedere la diretta come gli spettatori, con qualche secondo di ritardo"
 }

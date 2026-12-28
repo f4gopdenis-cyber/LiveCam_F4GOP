@@ -623,5 +623,13 @@
  "Twitch : la chaîne %s est en ligne": "Twitch: Kanal %s ist online",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: Das Video ist auf dem Kanal %s unterbrochen",
  "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Seit %d s geht nichts mehr an Twitch: neue Verbindung",
- "DIRECT TERMINÉ": "STREAM BEENDET"
+ "DIRECT TERMINÉ": "STREAM BEENDET",
+ "Indiquez d'abord la chaîne à regarder dans Réglages > Twitch > Chaîne du tchat.": "Geben Sie zuerst den Kanal unter Einstellungen > Twitch > Chat-Kanal ein.",
+ "Retour Twitch": "Twitch-Bild",
+ "Retour Twitch : le lecteur ne s'ouvre pas (%s)": "Twitch-Bild: Der Player öffnet sich nicht (%s)",
+ "Retour Twitch : lecture en cours, son coupé": "Twitch-Bild: Wiedergabe läuft, Ton aus",
+ "Retour Twitch : ouvert dans le navigateur": "Twitch-Bild: im Browser geöffnet",
+ "S-mètre": "S-Meter",
+ "Twitch ne répond pas": "Twitch antwortet nicht",
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Den Stream wie die Zuschauer sehen, einige Sekunden verzögert"
 }
