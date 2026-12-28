@@ -14,7 +14,7 @@ os.environ["APPDATA"] = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 from stationlive import twitch  # noqa: E402
 
 CID = "clientidessai"
-STATE = {"polls": 0, "refresh": {"R1"}, "key": "live_123_ABC"}
+STATE = {"polls": 0, "refresh": {"R1"}, "key": "live_123_ABC", "chat": [], "valid": None, "sent": True}
 
 
 class Fake(BaseHTTPRequestHandler):
@@ -30,11 +30,21 @@ class Fake(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_POST(self):
-        q = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode()).items()}
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        u = urlparse(self.path)
+        if u.path == "/helix/chat/messages":                  # 0.22.1 : ecrire dans le tchat
+            tok = self.headers.get("Authorization", "")[7:]
+            if tok != STATE["valid"] or self.headers.get("Client-Id") != CID:
+                return self.send(401, {"status": 401, "message": "Invalid OAuth token"})
+            to = parse_qs(u.query)
+            STATE["chat"].append((to["broadcaster_id"][0], to["sender_id"][0], json.loads(body)["message"]))
+            return self.send(200, {"data": [{"message_id": "x", "is_sent": STATE["sent"], "drop_reason":
+                                             None if STATE["sent"] else {"code": "c", "message": "trop rapide"}}]})
+        q = {k: v[0] for k, v in parse_qs(body).items()}
         if q.get("client_id") != CID:
             return self.send(400, {"status": 400, "message": "invalid client"})
         if self.path == "/oauth2/device":
-            assert q["scopes"] == "channel:read:stream_key"
+            assert q["scopes"] == "channel:read:stream_key user:write:chat"
             return self.send(200, {"device_code": "DEV", "user_code": "ABCD-EFGH", "interval": 1,
                                    "expires_in": 1800, "verification_uri": "https://www.twitch.tv/activate"})
         if self.path == "/oauth2/token" and q.get("grant_type", "").endswith("device_code"):
@@ -49,6 +59,7 @@ class Fake(BaseHTTPRequestHandler):
             STATE["refresh"].discard(r)                       # usage unique
             new = "R%d" % (int(r[1:]) + 1)
             STATE["refresh"].add(new)
+            STATE["valid"] = "A" + new[1:]
             return self.send(200, {"access_token": "A" + new[1:], "refresh_token": new})
         self.send(404, {"message": "?"})
 
@@ -57,6 +68,9 @@ class Fake(BaseHTTPRequestHandler):
             return self.send(401, {"status": 401, "message": "Invalid OAuth token"})
         u = urlparse(self.path)
         if u.path == "/helix/users":
+            who = parse_qs(u.query).get("login", ["f4gop"])[0]
+            if who != "f4gop":
+                return self.send(200, {"data": [{"id": "77", "login": who}] if who == "ami" else []})
             return self.send(200, {"data": [{"id": "4242", "login": "f4gop", "display_name": "F4GOP"}]})
         if u.path == "/helix/streams/key":
             assert parse_qs(u.query)["broadcaster_id"] == ["4242"]
@@ -108,6 +122,29 @@ def main():
         assert e.message == "Invalid refresh token"
     assert cfg["stream"]["twitch"]["refresh"] == "" and cfg["stream"]["key"] == "live_123_NOUVELLE"
     print("5. jeton expiré : reconnexion demandée, la clé enregistrée sert toujours")
+
+    # 5b. message envoye dans le tchat : sa chaine ou une autre, jeton renouvele quand il a expire
+    tw = cfg["stream"]["twitch"]
+    assert not twitch.can_send(cfg)
+    tw.update(refresh="R3", user_id="4242", login="f4gop")
+    assert twitch.can_send(cfg)
+    twitch.send_chat(cfg, "", "bonjour à tous & 73")
+    assert tw["refresh"] == "R3"
+    twitch.send_chat(cfg, "ami", "salut")
+    assert tw["refresh"] == "R3"                              # meme jeton d'acces
+    STATE["valid"] = "autre"                                   # jeton d'acces expire
+    twitch.send_chat(cfg, "f4gop", "encore")
+    assert tw["refresh"] == "R4" and STATE["chat"] == [("4242", "4242", "bonjour à tous & 73"),
+                                                        ("77", "4242", "salut"), ("4242", "4242", "encore")]
+    for chan, sent, why in (("personne", True, "personne"), ("", False, "trop rapide")):
+        STATE["sent"] = sent
+        try:
+            twitch.send_chat(cfg, chan, "x")
+            raise AssertionError("aurait dû échouer")
+        except twitch.TwitchError as e:
+            assert why in e.message, e.message
+    STATE["refresh"] = {"R3"}                                  # pour la suite des essais
+    print("5b. messages envoyés dans le tchat")
 
     try:
         import cv2  # noqa: F401

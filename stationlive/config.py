@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.22.0"
+VERSION = "0.22.1"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -118,7 +118,7 @@ DEFAULT_CONFIG = {
             "colors": {}},      # 0.21.0 : bg, call, accent, text (absent = couleur d'origine)
     # 0.22.0 : tchat Twitch : chaine lue (vide = pas de tchat), duree d'un message sur la video
     # en secondes (0 = jusqu'a ce qu'il soit retire)
-    "chat": {"channel": "", "seconds": 15},
+    "chat": {"channel": "", "seconds": 15, "send": False},     # send : son message part aussi sur Twitch
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
         "key": "",

@@ -901,7 +901,7 @@ class ChatPanel(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win = win
-        self.seen = (None, None)
+        self.seen = (None, None, "")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(5, 5, 5, 5)
         lay.setSpacing(4)
@@ -936,12 +936,34 @@ class ChatPanel(QWidget):
         self.list.setItemDelegate(self.delegate)
         self.list.itemClicked.connect(lambda it: self.show_message(it.data(Qt.UserRole)))
         self.pages.addWidget(self.list)
-        self.foot = QWidget()
-        row = QHBoxLayout(self.foot)
-        row.setContentsMargins(0, 0, 0, 0)
-        self.info = QLabel("")
+        self.list.setToolTip(tr("Cliquez sur un message pour l'afficher sur la vidéo"))
+        self.info = QLabel("")                           # connexion en cours, coupure...
         self.info.setMinimumWidth(1)                     # coupe a droite, ne bloque pas la largeur
-        row.addWidget(self.info, 1)
+        self.info.hide()
+        lay.addWidget(self.info)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        self.own = QLineEdit()                           # 0.22.1 : son propre message, sur la video seulement
+        self.own.setPlaceholderText(tr("Écrire un message sur la vidéo..."))
+        self.own.setToolTip(tr("Votre message s'affiche sur la vidéo, avec votre indicatif"))
+        self.own.setMaxLength(300)
+        self.own.setMinimumWidth(40)
+        self.own.returnPressed.connect(self.show_own)
+        row.addWidget(self.own, 1)
+        self.b_own = QPushButton(tr("Afficher"))
+        self.b_own.setToolTip(self.own.toolTip())
+        self.b_own.setEnabled(False)
+        self.b_own.clicked.connect(self.show_own)
+        self.own.textChanged.connect(lambda t: self.b_own.setEnabled(bool(t.strip())))
+        row.addWidget(self.b_own)
+        self.send = QCheckBox(tr("+ Twitch"))            # aussi dans le tchat, avec le compte connecte
+        self.send.setToolTip(tr("Envoyer aussi votre message dans le tchat Twitch"))
+        self.send.setChecked(bool(win.cfg["chat"].get("send")) and twitch.can_send(win.cfg))
+        self.send.setVisible(bool(twitch.client_id(win.cfg)))
+        self.send.clicked.connect(self.set_send)
+        self.send_result = None                          # rempli par le fil d'envoi : "" ou le texte de l'erreur
+        self.send_error = ""
+        row.addWidget(self.send)
         self.seconds = QComboBox()
         for s in (10, 15, 30, 60):
             self.seconds.addItem(tr("%d secondes") % s, s)
@@ -953,7 +975,7 @@ class ChatPanel(QWidget):
         self.b_hide = QPushButton(tr("Retirer de la vidéo"))
         self.b_hide.clicked.connect(self.hide_message)
         row.addWidget(self.b_hide)
-        lay.addWidget(self.foot)
+        lay.addLayout(row)
 
     def use_channel(self):
         name = tchat.channel_name(self.channel.text())
@@ -974,6 +996,44 @@ class ChatPanel(QWidget):
         self.win.tchat.show(msg, self.win.cfg["chat"].get("seconds", 15))
         self.refresh()
 
+    def show_own(self):
+        text = " ".join(self.own.text().split())
+        if text:
+            self.own.clear()
+            self.show_message(self.win.tchat.add_own(self.win.cfg.get("callsign") or "LiveCam", text))
+            if self.send.isVisibleTo(self) and self.send.isChecked():
+                self.send_to_twitch(text)
+
+    def set_send(self, on):
+        """Case « + Twitch » : la premiere fois, connexion au compte sur la page de Twitch."""
+        cfg = self.win.cfg
+        if on and not twitch.can_send(cfg):
+            dlg = TwitchLoginDialog(twitch.client_id(cfg), self)
+            on = dlg.exec() == QDialog.Accepted and bool(dlg.result)
+            if on:
+                acc = dlg.result
+                cfg["stream"]["twitch"].update({k: acc[k] for k in ("refresh", "login", "name", "user_id")})
+                cfg["stream"]["key"] = acc["key"]
+                if not cfg["chat"].get("channel"):       # pas encore de chaine lue : la sienne
+                    cfg["chat"]["channel"] = tchat.channel_name(acc["login"])
+                    self.win.tchat.start(cfg["chat"]["channel"])
+            self.send.setChecked(on)
+        cfg["chat"]["send"] = bool(on)
+        save_config(cfg)
+
+    def send_to_twitch(self, text):
+        cfg, chat = self.win.cfg, self.win.tchat
+        channel = chat.channel
+        chat.expect(cfg["stream"]["twitch"].get("login", ""), text)
+
+        def work():
+            try:
+                twitch.send_chat(cfg, channel, text)
+                self.send_result = ""
+            except Exception as e:
+                self.send_result = getattr(e, "message", None) or _net_explain(e)
+        threading.Thread(target=work, daemon=True).start()
+
     def hide_message(self):
         self.win.tchat.hide()
         self.refresh()
@@ -984,16 +1044,22 @@ class ChatPanel(QWidget):
         shown = chat.shown()
         live = shown.id if shown else None
         self.b_hide.setEnabled(live is not None)
-        if (version, live) == self.seen:
+        if self.send_result is not None:                 # un envoi vers Twitch vient de finir
+            err, self.send_result = self.send_result, None
+            self.send_error = tr("Message non envoyé à Twitch : %s") % err if err else ""
+            if err:
+                self.win.journal.write(self.send_error)
+                self.send.setChecked(self.send.isChecked() and twitch.can_send(self.win.cfg))
+            save_config(self.win.cfg)                    # le jeton de renouvellement a pu changer
+        if (version, live, self.send_error) == self.seen:
             return
         new_list = version != self.seen[0]
-        self.seen = (version, live)
+        self.seen = (version, live, self.send_error)
         self.pages.setCurrentIndex(0 if state == "off" else 1)
-        self.foot.setVisible(state != "off")
         text = {"connecting": tr("Connexion au tchat de %s...") % chat.channel,
                 "silent": tr("Pas de réponse pour « %s » : vérifiez le nom dans Réglages > Twitch") % chat.channel,
-                "lost": tr("Tchat coupé, nouvel essai...")}.get(
-                    state, tr("Cliquez sur un message pour l'afficher sur la vidéo"))
+                "lost": tr("Tchat coupé, nouvel essai...")}.get(state, "") or self.send_error
+        self.info.setVisible(bool(text))
         self.info.setText(text)
         self.info.setToolTip(text)
         self.delegate.live = live
@@ -2697,7 +2763,8 @@ class TwitchLoginDialog(QDialog):
             self.msg.setText(tr("La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre "
                                 "identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous "
                                 "est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre "
-                                "mot de passe : il demande seulement le droit de lire votre clé de stream."))
+                                "mot de passe : il demande seulement le droit de lire votre clé de stream et "
+                                "d'écrire dans le tchat les messages que vous tapez."))
             self.open_btn.setEnabled(True)
             self.wait.setText(tr("En attente de votre accord sur la page de Twitch..."))
             self.open_page()

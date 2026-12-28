@@ -1,5 +1,12 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.22.1 — écrire son message sur la vidéo
+
+- Dans l'onglet **Tchat Twitch**, une ligne permet d'**écrire son propre message** et de l'afficher sur la vidéo, avec son indicatif, comme un message du tchat. Ça marche aussi sans chaîne réglée.
+- La case **+ Twitch** envoie aussi le message dans le **tchat Twitch**. La première fois, LiveCam ouvre la page de Twitch pour connecter son compte (LiveCam ne voit jamais le mot de passe).
+
+*English: in the Twitch chat tab you can now type your own message and show it on the video with your callsign. Tick "+ Twitch" to send it to your Twitch chat as well (you sign in once on Twitch's own page).*
+
 ## Version 0.22.0 — tchat Twitch
 
 - Le **tchat Twitch** se lit dans LiveCam, dans un onglet sous l'aperçu, à côté du journal. Il suffit de taper le nom de sa chaîne : **pas de compte ni de mot de passe**, LiveCam ne fait que lire.

@@ -278,7 +278,6 @@
  "La fenêtre du décodeur elle-même, comme à l'écran": "The decoder window itself, as on screen",
  "La note du signal le plus fort est trouvée toute seule": "The pitch of the strongest signal is found automatically",
  "La nouvelle langue sera utilisée au prochain démarrage de LiveCam.": "The new language will be used the next time LiveCam starts.",
- "La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre mot de passe : il demande seulement le droit de lire votre clé de stream.": "The Twitch page opens in your browser. Log in with your Twitch username and password, check that the code below is the same, then click \"Authorize\".\n\nLiveCam never sees your password: it only asks for permission to read your stream key.",
  "Lancez flrig et réglez-y votre poste ; LiveCam lit flrig.": "Start flrig and set up your radio in it; LiveCam reads flrig.",
  "Lancez rigctld (Hamlib) avec votre poste, par exemple :\nrigctld -m <numéro du modèle> -r COM5 -s 38400": "Start rigctld (Hamlib) with your radio, for example:\nrigctld -m <model number> -r COM5 -s 38400",
  "Langue": "Language",
@@ -599,5 +598,14 @@
  "Tchat Twitch : lecture du tchat de %s": "Twitch chat: reading %s's chat",
  "Tchat coupé, nouvel essai...": "Chat disconnected, retrying...",
  "clic droit pour le retirer": "right-click to remove it",
- "sur la vidéo": "on the video"
+ "sur la vidéo": "on the video",
+ "Écrire un message sur la vidéo...": "Write a message on the video...",
+ "La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre mot de passe : il demande seulement le droit de lire votre clé de stream et d'écrire dans le tchat les messages que vous tapez.": "The Twitch page opens in your browser. Log in with your Twitch username and password, check that the code below is the same, then click \"Authorize\".\n\nLiveCam never sees your password: it only asks for permission to read your stream key and to write in the chat the messages you type.",
+ "Votre message s'affiche sur la vidéo, avec votre indicatif": "Your message is shown on the video, with your callsign",
+ "+ Twitch": "+ Twitch",
+ "Envoyer aussi votre message dans le tchat Twitch": "Also send your message to the Twitch chat",
+ "Message non envoyé à Twitch : %s": "Message not sent to Twitch: %s",
+ "compte Twitch non connecté": "Twitch account not connected",
+ "message refusé par Twitch": "message refused by Twitch",
+ "chaîne « %s » introuvable": "channel “%s” not found"
 }

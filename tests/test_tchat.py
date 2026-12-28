@@ -106,11 +106,18 @@ def test_reader(fake):
     assert until(lambda: texts(chat) == []) and chat.shown() is None
 
     # coupure : LiveCam revient tout seul
+    # message ecrit dans LiveCam : il reste quand Twitch vide le tchat
+    own = chat.add_own("F4GOP", "bonjour")
+    chat.show(own)
+    fake.say("mx", "Bob", "x")
+    assert until(lambda: texts(chat) == ["bonjour", "x"])
+    fake.send(":tmi.twitch.tv CLEARCHAT #f4gop\r\n")
+    assert until(lambda: texts(chat) == ["bonjour"]) and chat.shown() is own
     n = len(fake.conns)
     fake.conns[-1].shutdown(socket.SHUT_RDWR)
     assert until(lambda: chat.state == "lost") and until(lambda: len(fake.conns) > n and chat.state == "on")
     fake.say("m4", "Bob", "de retour")
-    assert until(lambda: texts(chat) == ["de retour"])
+    assert until(lambda: texts(chat) == ["bonjour", "de retour"])
     # chaine qui n'existe pas
     tchat.JOIN_WAIT = 0.5
     chat.start("inconnue")
@@ -144,7 +151,7 @@ def test_window(fake):
     from stationlive.ui import MainWindow
     MainWindow.offer_ffmpeg = lambda self: None
     cfg = config.load_config()
-    assert cfg["chat"] == {"channel": "", "seconds": 15}
+    assert cfg["chat"] == {"channel": "", "seconds": 15, "send": False}
     cfg.update(demo_rigs=True, check_updates=False, scene="camera", active_cameras=[0])
     cfg["cameras"][0]["source"] = "test"
     cfg["screen"]["enabled"] = False
@@ -167,6 +174,16 @@ def test_window(fake):
     win.tabs.setCurrentWidget(panel)
     until(lambda: False, 0.4, step)
     shot("1_choix_de_la_chaine.png")
+    # son propre message, meme sans chaine
+    assert not panel.b_own.isEnabled()
+    QTest.keyClicks(panel.own, "  QRT dans 5 minutes ")
+    assert panel.b_own.isEnabled()
+    QTest.keyClick(panel.own, Qt.Key_Return)
+    assert panel.own.text() == "" and not panel.b_own.isEnabled()
+    assert until(lambda: "tchat" in comp.boxes(), step=step)
+    m = win.tchat.shown()
+    assert (m.name, m.text) == (cfg["callsign"], "QRT dans 5 minutes")
+    panel.b_hide.click()
     panel.channel.setText("https://www.twitch.tv/F4GOP")
     panel.use_channel()
     assert cfg["chat"]["channel"] == "f4gop"
@@ -205,9 +222,17 @@ def test_window(fake):
     panel.b_hide.click()
     assert until(lambda: "tchat" not in comp.boxes(), step=step) and not panel.b_hide.isEnabled()
 
+    # son propre message rejoint la liste, rien ne part vers Twitch
+    sent = len(fake.got)
+    panel.own.setText("Merci à tous, 73 !")
+    panel.b_own.click()
+    assert until(lambda: panel.list.count() == 6 and "tchat" in comp.boxes(), step=step)
+    until(lambda: False, 0.5, step)
+    shot("6_mon_message.png")
+    assert panel.delegate.live == win.tchat.shown().id and len(fake.got) == sent
     # moderation : la ligne disparait
     fake.send("@login=x;target-msg-id=w1 :tmi.twitch.tv CLEARMSG #f4gop :x\r\n")
-    assert until(lambda: panel.list.count() == 4, step=step)
+    assert until(lambda: panel.list.count() == 5, step=step)
     # les reglages redemarrent les sources : le tchat continue
     n = len(fake.conns)
     win.start_station()
@@ -220,6 +245,45 @@ def test_window(fake):
     win.close()
     assert win.tchat.state == "off"
     print("2. fenetre et video")
+
+    # 3. compte connecte : le message part aussi vers Twitch et n'apparait qu'une fois
+    from stationlive import twitch
+    cfg["stream"]["twitch"].update(client_id="essai", refresh="R1", login="f4gop", user_id="1")
+    cfg["chat"]["send"] = True
+    out = []
+    answer = [None]
+
+    def send_chat(c, channel, text):
+        out.append((channel, text))
+        if answer[0]:
+            raise twitch.TwitchError(answer[0])
+    twitch.send_chat = send_chat
+    win = MainWindow(cfg, cat.Journal())
+    win.resize(1280, 632)
+    win.show()
+    panel = win.chat_panel
+    assert panel.send.isChecked() and until(lambda: win.tchat.state == "on", step=step)
+    panel.own.setText("Bonsoir Twitch")
+    panel.b_own.click()
+    assert until(lambda: out == [("f4gop", "Bonsoir Twitch")], step=step)
+    fake.say("e1", "F4GOP", "Bonsoir Twitch")
+    fake.say("e2", "F4GOP", "autre")
+    assert until(lambda: texts(win.tchat) == ["Bonsoir Twitch", "autre"], step=step)
+    until(lambda: False, 0.5, step)
+    shot("7_case_twitch.png")
+    answer[0] = "trop rapide"
+    panel.own.setText("encore")
+    panel.b_own.click()
+    assert until(lambda: "trop rapide" in panel.info.text() and panel.info.isVisible(), step=step)
+    panel.send.click()
+    assert cfg["chat"]["send"] is False
+    panel.own.setText("video seulement")
+    panel.b_own.click()
+    until(lambda: False, 0.3, step)
+    assert len(out) == 2 and win.tchat.shown().text == "video seulement"
+    win._quit_sans_question = True
+    win.close()
+    print("3. envoi vers Twitch")
 
 
 if __name__ == "__main__":

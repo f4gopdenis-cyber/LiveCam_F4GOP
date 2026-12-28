@@ -17,6 +17,7 @@ HOST, PORT = "irc.chat.twitch.tv", 6697
 MAX_MESSAGES = 200
 SILENCE = 60               # sans rien recevoir pendant ce temps, on demande a Twitch s'il est encore la
 JOIN_WAIT = 15             # une chaine qui n'existe pas ne repond rien
+OWN_COLOR = "#3DDC97"      # pseudo des messages ecrits dans LiveCam (login vide)
 _CHANNEL_RX = re.compile(r"^[a-z0-9_]{1,25}$")
 _COLOR_RX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _ESC = {"\\s": " ", "\\:": ";", "\\\\": "\\", "\\r": " ", "\\n": " "}
@@ -73,6 +74,7 @@ class Chat:
         self._stop = None
         self._shown = None                 # (Message, heure de fin ou None)
         self._n = 0
+        self._echo = []                    # (compte, texte, heure) envoyes a Twitch, qui vont revenir par le tchat
 
     # ------------------------------------------------------------ marche / arret
     def start(self, channel):
@@ -102,6 +104,28 @@ class Chat:
         """Met ce message sur la video ; seconds = 0 : jusqu'a ce qu'il soit retire."""
         with self.lock:
             self._shown = (msg, time.monotonic() + seconds if seconds else None)
+
+    def add_own(self, name, text):
+        """0.22.1 : message ecrit dans LiveCam, pour la video (l'envoi a Twitch se fait a part)."""
+        with self.lock:
+            self._n += 1
+            msg = Message("moi-%d" % self._n, "", name, OWN_COLOR, text, time.time())
+            self.messages.append(msg)
+            self.version += 1
+        return msg
+
+    def expect(self, login, text):
+        """0.22.1 : ce message part vers Twitch : ne pas l'afficher une 2e fois quand il reviendra."""
+        with self.lock:
+            self._echo.append((login, text, time.monotonic()))
+
+    def _is_echo(self, login, text):
+        self._echo = [e for e in self._echo if time.monotonic() - e[2] < 30]
+        for e in self._echo:
+            if e[:2] == (login, text):
+                self._echo.remove(e)
+                return True
+        return False
 
     def hide(self):
         with self.lock:
@@ -214,7 +238,7 @@ class Chat:
                 if text.startswith("\x01ACTION"):    # /me
                     text = text[7:]
                 text = "".join(c if c.isprintable() or c == "\u200d" else " " for c in text).strip()
-                if not text:
+                if not text or self._is_echo(login, text):
                     return
                 self._n += 1
                 color = tags.get("color", "")
@@ -231,9 +255,12 @@ class Chat:
             self.version += 1
 
     def _drop(self, bad):
-        """Retire ces messages de la liste, et de la video si l'un d'eux y est (verrou deja pris)."""
-        keep = [m for m in self.messages if not bad(m)]
+        """Retire ces messages de la liste, et de la video si l'un d'eux y est (verrou deja pris).
+        Ceux ecrits dans LiveCam ne sont pas sur Twitch : ils restent."""
+        def gone(m):
+            return m.login and bad(m)
+        keep = [m for m in self.messages if not gone(m)]
         self.messages.clear()
         self.messages.extend(keep)
-        if self._shown and bad(self._shown[0]):
+        if self._shown and gone(self._shown[0]):
             self._shown = None

@@ -5,20 +5,23 @@ Twitch n'autorise pas un programme à recevoir le mot de passe : l'OM se connect
 officielle de Twitch (identifiant + mot de passe), avec un code affiché par LiveCam
 (« Device Code Flow », client public : pas de secret dans le programme).
 LiveCam ne garde que le « jeton de renouvellement » (valable 30 jours sans usage, à usage unique :
-chaque usage en donne un nouveau). Droit demandé : lire la clé de stream, rien d'autre.
+chaque usage en donne un nouveau). Droits demandés : lire la clé de stream et, depuis la 0.22.1,
+écrire dans le tchat (seulement les messages tapés dans LiveCam).
 """
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from . import netssl
+from .i18n import tr
 
 # Client ID de l'application « LiveCam F4GOP » déclarée par F4GOP sur dev.twitch.tv (type Public).
 CLIENT_ID = ""
-SCOPES = "channel:read:stream_key"
+SCOPES = "channel:read:stream_key user:write:chat"
 ID_URL = "https://id.twitch.tv/oauth2"
 API_URL = "https://api.twitch.tv/helix"
 TIMEOUT = 8
@@ -46,10 +49,14 @@ def client_id(cfg=None):
     return (tw.get("client_id") or CLIENT_ID).strip()
 
 
-def _call(url, data=None, token=None, cid=None):
+def _call(url, data=None, token=None, cid=None, js=None):
     body = urllib.parse.urlencode(data).encode() if data is not None else None
+    if js is not None:
+        body = json.dumps(js).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET")
     req.add_header("User-Agent", "LiveCam-F4GOP")
+    if js is not None:
+        req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", "Bearer " + token)
     if cid:
@@ -117,6 +124,60 @@ def wait_login(cid, dev, stop=lambda: False, sleep=time.sleep):
     return None
 
 
+_LOCK = threading.Lock()                 # un jeton de renouvellement ne sert qu'une fois : un seul fil a la fois
+_ACCESS = {"refresh": None, "token": None}         # dernier jeton d'acces, garde en memoire seulement
+
+
+def _renew(cid, tw):
+    """Nouveau jeton d'acces (verrou deja pris) ; range le nouveau jeton de renouvellement dans tw."""
+    try:
+        tok = refresh(cid, tw["refresh"])
+    except TwitchError as e:
+        if e.status in (400, 401):
+            tw["refresh"] = ""                     # plus valable (30 jours sans usage) : reconnexion
+        raise
+    tw["refresh"] = tok.get("refresh_token") or tw["refresh"]
+    _ACCESS.update(refresh=tw["refresh"], token=tok["access_token"])
+    return tok["access_token"]
+
+
+def can_send(cfg):
+    """Un compte Twitch est-il connecte, pour ecrire dans le tchat ?"""
+    return bool(client_id(cfg) and (cfg["stream"].get("twitch") or {}).get("refresh"))
+
+
+def send_chat(cfg, channel, text):
+    """0.22.1 : envoie text dans le tchat de channel ("" = sa propre chaine), avec le compte connecte.
+    Les reglages sont a enregistrer ensuite (le jeton de renouvellement a pu changer)."""
+    with _LOCK:
+        tw = cfg["stream"].get("twitch") or {}
+        cid = client_id(cfg)
+        if not cid or not tw.get("refresh"):
+            raise TwitchError(tr("compte Twitch non connecté"))
+        fresh = _ACCESS["refresh"] != tw["refresh"]
+        token = _renew(cid, tw) if fresh else _ACCESS["token"]
+        try:
+            res = _post_message(cid, token, tw, channel, text)
+        except TwitchError as e:
+            if e.status != 401 or fresh:
+                raise
+            res = _post_message(cid, _renew(cid, tw), tw, channel, text)      # jeton d'acces expire (4 h)
+        if not res.get("is_sent"):
+            raise TwitchError((res.get("drop_reason") or {}).get("message") or tr("message refusé par Twitch"))
+
+
+def _post_message(cid, token, tw, channel, text):
+    to = tw["user_id"]
+    if channel and channel != tw.get("login"):
+        users = _call(API_URL + "/users?login=" + urllib.parse.quote(channel), token=token, cid=cid).get("data")
+        if not users:
+            raise TwitchError(tr("chaîne « %s » introuvable") % channel)
+        to = users[0]["id"]
+    q = urllib.parse.urlencode({"broadcaster_id": to, "sender_id": tw["user_id"]})
+    data = _call(API_URL + "/chat/messages?" + q, token=token, cid=cid, js={"message": text}).get("data")
+    return data[0] if data else {}
+
+
 def refresh_key(cfg):
     """Avant le direct : relit la clé de stream avec le compte connecté et met à jour les réglages.
     -> (True, nom du compte) ; (False, None) si pas de compte ; TwitchError si Twitch refuse
@@ -126,14 +187,9 @@ def refresh_key(cfg):
     cid = client_id(cfg)
     if not tw.get("refresh") or not cid:
         return False, None
-    try:
-        tok = refresh(cid, tw["refresh"])
-    except TwitchError as e:
-        if e.status in (400, 401):
-            tw["refresh"] = ""                     # plus valable (30 jours sans usage) : reconnexion
-        raise
-    tw["refresh"] = tok.get("refresh_token") or tw["refresh"]
-    acc = account(cid, tok["access_token"])
+    with _LOCK:
+        token = _renew(cid, tw)
+    acc = account(cid, token)
     tw.update({"user_id": acc["user_id"], "login": acc["login"], "name": acc["name"]})
     st["twitch"] = tw
     st["key"] = acc["key"]
