@@ -587,7 +587,7 @@
  "Journal": "Log",
  "Lire le tchat": "Read the chat",
  "Nom de votre chaîne Twitch (vide = pas de tchat)": "Your Twitch channel name (empty = no chat)",
- "Par ex. « f4gop »": "E.g. “f4gop”",
+ "Le nom à la fin de l'adresse twitch.tv/...": "The name at the end of the twitch.tv/... address",
  "Pas de réponse pour « %s » : vérifiez le nom dans Réglages > Twitch": "No answer for “%s”: check the name in Settings > Twitch",
  "Retirer de la vidéo": "Remove from video",
  "Retirer le message du tchat": "Remove the chat message",

@@ -916,7 +916,7 @@ class ChatPanel(QWidget):
         al.addWidget(lab)
         row = QHBoxLayout()
         self.channel = QLineEdit(win.cfg["stream"]["twitch"].get("login", ""))
-        self.channel.setPlaceholderText(tr("Par ex. « f4gop »"))
+        self.channel.setPlaceholderText(tr("Le nom à la fin de l'adresse twitch.tv/..."))
         self.channel.returnPressed.connect(self.use_channel)
         go = QPushButton(tr("Lire le tchat"))
         go.clicked.connect(self.use_channel)
