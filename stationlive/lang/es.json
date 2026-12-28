@@ -609,5 +609,21 @@
  "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Conectarse a Twitch: LiveCam muestra un código, usted lo acepta en la página de Twitch y la clave de transmisión se rellena sola.\nLa clave también se puede pegar a mano (Twitch > Panel de control del creador > Configuración > Transmisión).\nSin tarjeta gráfica reconocida: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 posible, 6000 kbps.",
  "La clé de stream enregistrée n'est pas celle du compte %s.\n\nLa remplacer ? Répondez Non si vos directs passent sur une autre chaîne (radio-club...).": "La clave de transmisión guardada no es la de la cuenta %s.\n\n¿Reemplazarla? Responda No si transmite en otro canal (radioclub...).",
  "Envoyé dans le tchat de %s ✓": "Enviado al chat de %s ✓",
- "Envoyer aussi votre message dans le tchat de %s": "Enviar también su mensaje al chat de %s"
+ "Envoyer aussi votre message dans le tchat de %s": "Enviar también su mensaje al chat de %s",
+ "REPRENDRE LE DIRECT": "REANUDAR EL DIRECTO",
+ "Refait la connexion avec Twitch": "Vuelve a conectar con Twitch",
+ "Reprise du direct demandée": "Reanudación del directo solicitada",
+ "DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.": "DIRECTO CORTADO: conexión con Twitch perdida. LiveCam intenta reanudar solo.",
+ "DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.": "DIRECTO CORTADO: el vídeo ya no se ve en el canal %s.",
+ "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "El canal %s no está en línea en Twitch: compruebe la clave de transmisión y el nombre del canal en Ajustes > Twitch.",
+ "%s en ligne ✓": "%s en línea ✓",
+ "%s : attente de Twitch...": "%s: esperando a Twitch...",
+ "%s COUPÉE": "%s CORTADO",
+ "%s hors ligne": "%s sin conexión",
+ "%s : Twitch ne répond pas": "%s: Twitch no responde",
+ "%s : connectez-vous à Twitch pour le retour": "%s: conéctese a Twitch para comprobarlo",
+ "Retour de la chaîne %s impossible : %s": "No se puede comprobar el canal %s: %s",
+ "Twitch : la chaîne %s est en ligne": "Twitch: el canal %s está en línea",
+ "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: el vídeo está cortado en el canal %s",
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "No sale nada hacia Twitch desde hace %d s: nueva conexión"
 }

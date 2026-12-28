@@ -72,6 +72,9 @@ class Fake(BaseHTTPRequestHandler):
             if who != "f4gop":
                 return self.send(200, {"data": [{"id": "77", "login": who}] if who == "ami" else []})
             return self.send(200, {"data": [{"id": "4242", "login": "f4gop", "display_name": "F4GOP"}]})
+        if u.path == "/helix/streams":                        # 0.23.0 : chaine en ligne ?
+            who = parse_qs(u.query)["user_login"][0]
+            return self.send(200, {"data": [{"user_login": who, "type": "live"}] if who == "ami" else []})
         if u.path == "/helix/streams/key":
             assert parse_qs(u.query)["broadcaster_id"] == ["4242"]
             return self.send(200, {"data": [{"stream_key": STATE["key"]}]})
@@ -149,6 +152,8 @@ def main():
             assert why in e.message, e.message
     STATE["refresh"] = {"R3"}                                  # pour la suite des essais
     print("5b. messages envoyés dans le tchat")
+    assert twitch.is_online(cfg, "ami") is True and twitch.is_online(cfg, "f4gop") is False
+    print("5c. chaîne d'un autre compte : en ligne ou non")
 
     try:
         import cv2  # noqa: F401

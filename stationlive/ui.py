@@ -30,7 +30,7 @@ from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EX
 from . import cadres, emotes, morse
 from . import weather as weather_mod
 from . import updater
-from . import tchat, twitch
+from . import antenne, tchat, twitch
 from . import i18n
 from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
@@ -1166,6 +1166,29 @@ class MainWindow(QMainWindow):
         self.warning.setStyleSheet("font-weight:bold;")
         self.warning.setWordWrap(True)
         left.addWidget(self.warning)
+        # 0.23.0 : direct coupe : bandeau rouge et bouton pour reprendre
+        self.watch = antenne.Watch(self.journal)
+        self.cut = ""
+        self.resumed = 0
+        self.cut_bar = QWidget()
+        self.cut_bar.setObjectName("cut_bar")
+        self.cut_bar.setAttribute(Qt.WA_StyledBackground)
+        self.cut_bar.setStyleSheet("#cut_bar { background:#c62828; border-radius:4px; }")
+        cb = QHBoxLayout(self.cut_bar)
+        cb.setContentsMargins(10, 6, 6, 6)
+        self.cut_lbl = QLabel("")
+        self.cut_lbl.setWordWrap(True)
+        self.cut_lbl.setMinimumWidth(1)
+        self.cut_lbl.setStyleSheet("color:white; font-weight:bold; background:transparent;")
+        cb.addWidget(self.cut_lbl, 1)
+        self.cut_btn = QPushButton(tr("REPRENDRE LE DIRECT"))
+        self.cut_btn.setToolTip(tr("Refait la connexion avec Twitch"))
+        self.cut_btn.setStyleSheet("QPushButton { background:white; color:#c62828; font-weight:bold; border:none;"
+                                   " border-radius:4px; padding:7px 12px; }")
+        self.cut_btn.clicked.connect(self.resume_live)
+        cb.addWidget(self.cut_btn)
+        self.cut_bar.hide()
+        left.addWidget(self.cut_bar)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setFont(mono(9))
@@ -1895,8 +1918,49 @@ class MainWindow(QMainWindow):
             self._quit_sans_question = True
             QApplication.quit()
 
+    def resume_live(self):
+        """0.23.0 : bouton du bandeau rouge."""
+        enc = self.station.encoder
+        if enc:
+            self.journal.write(tr("Reprise du direct demandée"))
+            self.watch.grace()
+            enc.resume()
+            self.update_info()
+
+    def check_cut(self, enc):
+        """0.23.0 : le direct est-il coupe ? Bandeau rouge, son et fenetre qui clignote une fois par coupure."""
+        st, w = enc.stats, self.watch
+        lost = st["restarts"] > 0 and st["state"] != "en direct"
+        if lost or st["restarts"] != self.resumed:       # Twitch reverra la chaine un peu apres la reprise
+            self.resumed = st["restarts"]
+            w.grace()
+        text = ""
+        if lost:
+            text = tr("DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.")
+        elif w.state == "cut":
+            text = tr("DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.") % w.channel
+        elif w.state == "never":
+            text = tr("La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la "
+                      "chaîne dans Réglages > Twitch.") % w.channel
+        if text != self.cut:
+            if not self.cut:
+                QApplication.beep()
+                QApplication.alert(self)                 # clignote dans la barre des taches
+            self.cut = text
+            self.cut_lbl.setText(text)
+            self.cut_bar.setVisible(bool(text))
+        return {"on": tr("%s en ligne ✓"), "wait": tr("%s : attente de Twitch..."),
+                "cut": tr("%s COUPÉE"), "never": tr("%s hors ligne"), "unknown": tr("%s : Twitch ne répond pas"),
+                "account": tr("%s : connectez-vous à Twitch pour le retour")}.get(w.state, "%s") % w.channel
+
+    def end_watch(self):
+        self.watch.stop()
+        self.cut = ""
+        self.cut_bar.hide()
+
     def toggle_live(self):
         if self.station.encoder:
+            self.end_watch()
             # 0.18.1 : on arrete tout de suite, sans question (elle est posee a la fermeture du programme)
             self.station.end_live()
             self.style_live_button(False)
@@ -1919,6 +1983,10 @@ class MainWindow(QMainWindow):
         self.style_live_button(True)
         self.settings_btn.setEnabled(False)
         self.slow_since = None
+        self.resumed = 0
+        st = self.cfg["stream"]
+        if "twitch" in st["server"] and not st.get("bandwidth_test"):      # un test n'est jamais en ligne
+            self.watch.start(self.cfg)
 
     def open_settings(self):
         dlg = SettingsDialog(self.cfg, self.station, self)
@@ -2038,6 +2106,9 @@ class MainWindow(QMainWindow):
             bar.setStyleSheet("QProgressBar::chunk{background:%s;}"
                               % (self.colors["danger"] if hot else self.colors["accent"]))
 
+        if self.watch.save:
+            self.watch.save = False
+            save_config(self.cfg)
         enc = self.station.encoder
         if not enc:
             self.status.setText(tr("Hors direct  |  aperçu %dx%d %d i/s") % (self.station.W, self.station.H,
@@ -2048,6 +2119,7 @@ class MainWindow(QMainWindow):
         st = enc.stats
         if st["state"] == "erreur":       # erreur definitive : on arrete et on explique
             msg = enc.error or "?"
+            self.end_watch()
             self.station.end_live()
             self.style_live_button(False)
             self.settings_btn.setEnabled(True)
@@ -2057,9 +2129,13 @@ class MainWindow(QMainWindow):
         dur = int(time.time() - st["since"])
         label = {"en direct": tr("EN DIRECT"), "connexion": tr("CONNEXION..."),
                  "reconnexion": tr("RECONNEXION...")}.get(st["state"], st["state"].upper())
+        chan = self.check_cut(enc)
         self.status.setText(tr("%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s") % (
             label, dur // 3600, dur // 60 % 60, dur % 60, st["bitrate"], st["fps"], st["speed"],
             ENCODER_NAMES.get(enc.encoder, enc.encoder)))
+        if chan:                                         # retour de la chaine, juste apres la duree
+            head, _, tail = self.status.text().partition("  |  ")
+            self.status.setText("%s  |  %s  |  %s" % (head, chan, tail))
         self.status.setStyleSheet("color:%s;" % (self.colors["danger"] if st["state"] == "en direct"
                                                  else self.colors["warning"]))
 
@@ -2087,6 +2163,7 @@ class MainWindow(QMainWindow):
                 ev.ignore()
                 return
         save_config(self.cfg)
+        self.watch.stop()
         self.tchat.stop()
         if self.station:
             self.station.stop()

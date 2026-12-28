@@ -609,5 +609,21 @@
  "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Accedere a Twitch: LiveCam mostra un codice, lo accettate sulla pagina di Twitch e la chiave di streaming si compila da sola.\nLa chiave può anche essere incollata a mano (Twitch > Dashboard creator > Impostazioni > Streaming).\nSenza scheda grafica riconosciuta: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 possibile, 6000 kbps.",
  "La clé de stream enregistrée n'est pas celle du compte %s.\n\nLa remplacer ? Répondez Non si vos directs passent sur une autre chaîne (radio-club...).": "La chiave di streaming salvata non è quella dell'account %s.\n\nSostituirla? Rispondete No se trasmettete su un altro canale (radio club...).",
  "Envoyé dans le tchat de %s ✓": "Inviato nella chat di %s ✓",
- "Envoyer aussi votre message dans le tchat de %s": "Inviare il messaggio anche nella chat di %s"
+ "Envoyer aussi votre message dans le tchat de %s": "Inviare il messaggio anche nella chat di %s",
+ "REPRENDRE LE DIRECT": "RIPRENDI LA DIRETTA",
+ "Refait la connexion avec Twitch": "Rifà la connessione con Twitch",
+ "Reprise du direct demandée": "Ripresa della diretta richiesta",
+ "DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.": "DIRETTA INTERROTTA: connessione con Twitch persa. LiveCam prova a riprendere da solo.",
+ "DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.": "DIRETTA INTERROTTA: il video non passa più sul canale %s.",
+ "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "Il canale %s non è online su Twitch: controllate la chiave di stream e il nome del canale in Impostazioni > Twitch.",
+ "%s en ligne ✓": "%s online ✓",
+ "%s : attente de Twitch...": "%s: in attesa di Twitch...",
+ "%s COUPÉE": "%s INTERROTTO",
+ "%s hors ligne": "%s offline",
+ "%s : Twitch ne répond pas": "%s: Twitch non risponde",
+ "%s : connectez-vous à Twitch pour le retour": "%s: accedete a Twitch per il controllo",
+ "Retour de la chaîne %s impossible : %s": "Impossibile controllare il canale %s: %s",
+ "Twitch : la chaîne %s est en ligne": "Twitch: il canale %s è online",
+ "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: il video è interrotto sul canale %s",
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Da %d s non parte più nulla verso Twitch: nuova connessione"
 }
