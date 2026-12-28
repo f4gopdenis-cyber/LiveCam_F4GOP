@@ -7,7 +7,7 @@ import sys
 from .i18n import tr
 
 APP_NAME = "LiveCam F4GOP"
-VERSION = "0.21.1"
+VERSION = "0.22.0"
 
 DEFAULT_CONFIG = {
     "callsign": "F4GOP",
@@ -105,6 +105,8 @@ DEFAULT_CONFIG = {
                   "spectrum": False,  # spectre au-dessus du texte sur la video
                   "panel": False,     # « comme la fenetre du decodeur » sur la video
                   "full": True},      # bande sur toute la largeur (taille = celle du texte)
+        # 0.22.0 : message du tchat Twitch choisi dans la fenetre principale (voir "chat")
+        "tchat": {"corner": "bas-gauche", "pos": None, "size": 55, "opacity": 100},
         "slideshow": {"enabled": False, "folder": "", "interval": 10, "corner": "bas-gauche", "pos": None,
                       "size": 25},
         "pause": {"active": False, "path": "", "logo": "",
@@ -114,6 +116,9 @@ DEFAULT_CONFIG = {
     "qsl": {"source": "cam", "path": "", "name": "", "message": "", "folder": "",
             "frame_cam": {}, "frame_file": {},
             "colors": {}},      # 0.21.0 : bg, call, accent, text (absent = couleur d'origine)
+    # 0.22.0 : tchat Twitch : chaine lue (vide = pas de tchat), duree d'un message sur la video
+    # en secondes (0 = jusqu'a ce qu'il soit retire)
+    "chat": {"channel": "", "seconds": 15},
     "stream": {
         "server": "rtmp://live.twitch.tv/app",
         "key": "",

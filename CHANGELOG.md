@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.22.0 — tchat Twitch
+
+- Le **tchat Twitch** se lit dans LiveCam, dans un onglet sous l'aperçu, à côté du journal. Il suffit de taper le nom de sa chaîne : **pas de compte ni de mot de passe**, LiveCam ne fait que lire.
+- **Un clic sur un message l'affiche sur la vidéo**, pendant 10, 15, 30 ou 60 secondes, ou jusqu'à ce qu'on le retire. Il se déplace et s'agrandit à la souris.
+- Un message effacé par un modérateur disparaît aussi de LiveCam **et de la vidéo**.
+
+*English: Twitch chat. Read your channel's chat in a tab under the preview (no account or password needed) and click a message to show it on the video for a chosen time. Messages deleted by a moderator also disappear from LiveCam and from the video.*
+
 ## Version 0.21.1 — image plus fluide
 
 - L'**aperçu** de la fenêtre principale montre maintenant **toutes les images** (30 par seconde) ; avant, il n'en montrait que 15.
