@@ -278,7 +278,6 @@
  "La fenêtre du décodeur elle-même, comme à l'écran": "Das Decoder-Fenster selbst, wie auf dem Bildschirm",
  "La note du signal le plus fort est trouvée toute seule": "Die Tonhöhe des stärksten Signals wird automatisch gefunden",
  "La nouvelle langue sera utilisée au prochain démarrage de LiveCam.": "Die neue Sprache wird beim nächsten Start von LiveCam verwendet.",
- "La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre mot de passe : il demande seulement le droit de lire votre clé de stream.": "Die Twitch-Seite öffnet sich in Ihrem Browser. Melden Sie sich mit Ihrem Twitch-Benutzernamen und Passwort an, prüfen Sie, ob der Code unten derselbe ist, und klicken Sie dann auf „Autorisieren“.\n\nLiveCam sieht Ihr Passwort nie: Es bittet nur um das Recht, Ihren Streamschlüssel zu lesen.",
  "Lancez flrig et réglez-y votre poste ; LiveCam lit flrig.": "Starten Sie flrig und stellen Sie dort Ihr Funkgerät ein; LiveCam liest flrig.",
  "Lancez rigctld (Hamlib) avec votre poste, par exemple :\nrigctld -m <numéro du modèle> -r COM5 -s 38400": "Starten Sie rigctld (Hamlib) mit Ihrem Funkgerät, zum Beispiel:\nrigctld -m <Modellnummer> -r COM5 -s 38400",
  "Langue": "Sprache",
@@ -599,5 +598,14 @@
  "Tchat Twitch : lecture du tchat de %s": "Twitch-Chat: Chat von %s wird gelesen",
  "Tchat coupé, nouvel essai...": "Chat getrennt, neuer Versuch...",
  "clic droit pour le retirer": "Rechtsklick zum Entfernen",
- "sur la vidéo": "im Video"
+ "sur la vidéo": "im Video",
+ "Écrire un message sur la vidéo...": "Nachricht ins Video schreiben...",
+ "La page de Twitch s'ouvre dans votre navigateur. Connectez-vous avec votre identifiant et votre mot de passe Twitch, vérifiez que le code ci-dessous est le même, puis cliquez sur « Autoriser ».\n\nLiveCam ne voit jamais votre mot de passe : il demande seulement le droit de lire votre clé de stream et d'écrire dans le tchat les messages que vous tapez.": "Die Twitch-Seite öffnet sich in Ihrem Browser. Melden Sie sich mit Ihrem Twitch-Benutzernamen und Passwort an, prüfen Sie, ob der Code unten derselbe ist, und klicken Sie dann auf „Autorisieren“.\n\nLiveCam sieht Ihr Passwort nie: Es bittet nur um das Recht, Ihren Streamschlüssel zu lesen und die von Ihnen getippten Nachrichten in den Chat zu schreiben.",
+ "Votre message s'affiche sur la vidéo, avec votre indicatif": "Ihre Nachricht erscheint mit Ihrem Rufzeichen im Video",
+ "+ Twitch": "+ Twitch",
+ "Envoyer aussi votre message dans le tchat Twitch": "Ihre Nachricht auch in den Twitch-Chat senden",
+ "Message non envoyé à Twitch : %s": "Nachricht nicht an Twitch gesendet: %s",
+ "compte Twitch non connecté": "Twitch-Konto nicht verbunden",
+ "message refusé par Twitch": "Nachricht von Twitch abgelehnt",
+ "chaîne « %s » introuvable": "Kanal „%s“ nicht gefunden"
 }
