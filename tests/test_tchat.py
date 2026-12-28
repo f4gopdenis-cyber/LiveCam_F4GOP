@@ -321,7 +321,7 @@ def test_window(fake):
     assert until(lambda: win.tchat.state == "on", step=step)
     panel.send.click()
     assert panel.send.isChecked() and cfg["stream"]["key"] == "live_9_CLUB" and cfg["stream"]["twitch"]["keep_key"]
-    assert win.tchat.channel == "f6club" and "f6club" in panel.send.toolTip()
+    assert until(lambda: win.tchat.channel == "f6club" and "f6club" in panel.send.toolTip(), step=step)
     panel.own.setText("bonsoir le club")
     panel.b_own.click()
     assert until(lambda: "f6club" in panel.info.text() and panel.info.isVisible(), step=step)
