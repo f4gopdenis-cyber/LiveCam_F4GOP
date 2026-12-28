@@ -953,6 +953,8 @@ class ChatPanel(QWidget):
         self.b_own = QPushButton(tr("Afficher"))
         self.b_own.setToolTip(self.own.toolTip())
         self.b_own.setEnabled(False)
+        # 0.22.2 : le curseur reste dans la ligne ; sinon le message suivant se tapait dans la liste des durees
+        self.b_own.setFocusPolicy(Qt.NoFocus)
         self.b_own.clicked.connect(self.show_own)
         self.own.textChanged.connect(lambda t: self.b_own.setEnabled(bool(t.strip())))
         row.addWidget(self.b_own)
@@ -1000,6 +1002,7 @@ class ChatPanel(QWidget):
         text = " ".join(self.own.text().split())
         if text:
             self.own.clear()
+            self.own.setFocus()
             self.show_message(self.win.tchat.add_own(self.win.cfg.get("callsign") or "LiveCam", text))
             if self.send.isVisibleTo(self) and self.send.isChecked():
                 self.send_to_twitch(text)
