@@ -71,6 +71,8 @@ jobs:
         run: python tests/test_tchat.py | tee tchat.log && grep -q "TCHAT OK" tchat.log
       - name: Alerte quand le direct coupe (faux Twitch)
         run: python tests/test_coupure.py | tee coupure.log && grep -q "COUPURE OK" coupure.log
+      - name: Retour Twitch dans la fenêtre (faux lecteur)
+        run: python tests/test_retour.py | tee retour.log && grep -q "RETOUR OK" retour.log
 
   linux:
     needs: tests

@@ -30,7 +30,7 @@ from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EX
 from . import cadres, emotes, morse
 from . import weather as weather_mod
 from . import updater
-from . import antenne, tchat, twitch
+from . import antenne, retour, tchat, twitch
 from . import i18n
 from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
@@ -47,6 +47,7 @@ X264_PRESETS = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"
 
 
 WINDOWS = sys.platform == "win32"
+PANEL_W, PANEL_RETOUR_W = 366, 450            # colonne des commandes ; plus large avec le retour Twitch
 
 
 def fill_com_ports(combo, current):
@@ -200,6 +201,7 @@ class PreviewLabel(QLabel):
     ORDER = ("tchat", "horloge", "morse", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
     RESIZABLE = ("tchat", "horloge", "morse", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
+    small = False                                   # 0.24.0 : le retour Twitch est en grand a sa place
 
     def __init__(self, win):
         super().__init__()
@@ -216,6 +218,23 @@ class PreviewLabel(QLabel):
         self.on_tip = False
         self.cw_slider = None                       # 0.19.0 : curseur du decodeur tire sur l'apercu
         self.cw_hover = None
+
+    def set_small(self, on):
+        self.small = on
+        self.drag = self.hover = self.pan = self.hover_cam = self.resizing = self.grip_key = None
+        self.tip_drag = self.on_tip = False
+        self.cw_slider = self.cw_hover = None
+        self.setCursor(Qt.PointingHandCursor if on else Qt.ArrowCursor)
+        self.setToolTip(tr("Cliquez pour remettre la caméra en grand") if on else "")
+
+    def event(self, ev):
+        """En petit, un clic remet la camera en grand ; rien ne se deplace par erreur sur la video."""
+        if self.small and ev.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseMove,
+                                        QEvent.MouseButtonDblClick, QEvent.Wheel):
+            if ev.type() == QEvent.MouseButtonRelease and ev.button() == Qt.LeftButton:
+                QTimer.singleShot(0, lambda: self.win.swap_retour(False))
+            return True
+        return super().event(ev)
 
     # --- conversions ecran -> image video
     def _geom(self):
@@ -1131,7 +1150,7 @@ class MainWindow(QMainWindow):
         root = QHBoxLayout(central)
 
         # ---- colonne gauche : apercu, etat, journal
-        left = QVBoxLayout()
+        left = self.left = QVBoxLayout()
         root.addLayout(left, 1)
         self.preview = PreviewLabel(self)
         self.preview.setMinimumSize(320, 180)            # 0.19.4 : 768 x 432 avant
@@ -1211,7 +1230,7 @@ class MainWindow(QMainWindow):
         right = QVBoxLayout()
         panel = QWidget()
         panel.setLayout(right)
-        panel.setFixedWidth(366)
+        panel.setFixedWidth(PANEL_W)
         self.controls = ControlsArea(panel)
         root.addWidget(self.controls)
 
@@ -1300,6 +1319,26 @@ class MainWindow(QMainWindow):
 
         g = QGroupBox(tr("Postes"))
         v = QVBoxLayout(g)
+        self.rig_box = v
+        row = QHBoxLayout()                      # 0.24.0 : cadran ou retour du direct
+        row.setSpacing(3)
+        self.meter_btn = QPushButton(tr("S-mètre"))
+        self.retour_btn = QPushButton(tr("Retour Twitch"))
+        self.retour_btn.setToolTip(tr("Voir le direct comme les spectateurs, avec quelques secondes de retard"))
+        for b, on in ((self.meter_btn, False), (self.retour_btn, True)):
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, o=on: self.show_retour(o))
+            row.addWidget(b)
+        v.addLayout(row)
+        self.swap_btn = QPushButton("⇄ " + tr("Échanger"))
+        self.swap_btn.setToolTip(tr("Met le retour Twitch en grand à la place de la caméra, et inversement. "
+                                    "Le direct ne change pas."))
+        self.swap_btn.setStyleSheet("QPushButton { padding:3px 6px; }")
+        self.swap_btn.clicked.connect(lambda _=False: self.swap_retour(not self.swapped))
+        self.swap_btn.hide()
+        row.addWidget(self.swap_btn)
+        self.player = self.player_win = None
+        self.swapped = False
         self.rig_panel = RigPanel()
         self.rig_panel.pinned = self.cfg.get("meter_rig")
         self.rig_panel.on_pin = self._pin_meter
@@ -1411,6 +1450,113 @@ class MainWindow(QMainWindow):
             self.rig_panel.set_meter_height(room - self._rest_height() - self.rig_panel.height_for(0))
         else:
             self.rig_panel.set_meter_height(METER_H)
+
+    # ---------------------------------------------------------------- retour Twitch (0.24.0)
+    def show_retour(self, on):
+        """Le lecteur de Twitch a la place du cadran, ou dans sa fenetre si la colonne est trop petite.
+        Le lecteur est ferme des qu'on revient au S-metre : plus de video recue."""
+        channel = self.cfg["chat"].get("channel", "")
+        if on and self.player:                           # deja ouvert
+            if self.player_win:
+                self.player_win.raise_()
+        elif on and not channel:
+            QMessageBox.information(self, APP_NAME, tr("Indiquez d'abord la chaîne à regarder dans "
+                                                       "Réglages > Twitch > Chaîne du tchat."))
+        elif on and not retour.available():              # Windows 7, Linux, ou WebView2 absent
+            self.journal.write(tr("Retour Twitch : ouvert dans le navigateur"))
+            retour.open_browser(channel)
+        elif on:
+            self._open_retour(channel)
+        else:
+            self._close_retour()
+        self.refresh_retour_buttons()
+
+    def refresh_retour_buttons(self):
+        acc = (getattr(self, "colors", None) or {}).get("accent", "#3DDC97")
+        for b, on in ((self.meter_btn, not self.player), (self.retour_btn, bool(self.player))):
+            b.setChecked(on)
+            b.setStyleSheet("QPushButton { background:%s; color:%s; font-weight:bold; border:1px solid %s;"
+                            " border-radius:4px; padding:3px 2px; }" % (acc, best_text(acc), acc) if on
+                            else "QPushButton { padding:3px 2px; }")
+
+    def swap_retour(self, on):
+        """Le retour Twitch en grand et la camera en petit, ou l'inverse. Seule la fenetre de LiveCam
+        change : ce qui est diffuse reste le meme."""
+        if not self.player or on == self.swapped:
+            return
+        self.swapped = on
+        big, small = (self.player, self.preview) if on else (self.preview, self.player)
+        slot = self.player_win.lay if self.player_win else self.rig_box
+        self.player.moving = True
+        self.setUpdatesEnabled(False)
+        at = self.left.indexOf(small)
+        self.left.removeWidget(small)
+        slot.removeWidget(big)
+        self.left.insertWidget(at, big, 1)
+        slot.insertWidget(0 if self.player_win else 1, small)
+        self.preview.setMinimumSize(*((retour.MIN_W, 225) if on else (320, 180)))      # 16/9 dans la colonne
+        self.preview.set_small(on)
+        self.player.show()
+        self.preview.show()
+        self.player.moving = False
+        self.setUpdatesEnabled(True)
+        self._shown = None                               # l'apercu est redessine a sa nouvelle taille
+        self.refit_controls()
+
+    def _open_retour(self, channel):
+        self.player = retour.Player()
+        self.player.on_state = self._retour_state
+        self._retour_said = False
+        self.rig_box.insertWidget(1, self.player)
+        self.swap_btn.show()
+        self.player.show()                               # cache, il ne compterait pas dans la hauteur
+        self.rig_panel.set_show_meter(False)
+        self.controls.panel.setFixedWidth(PANEL_RETOUR_W)
+        self.controls._fit_width()
+        self.refit_controls()
+        m = self.centralWidget().layout().contentsMargins()
+        room = self.height() - m.top() - m.bottom()
+        if self.width() < self.COMPACT_W or self._rest_height() + self.rig_panel.height() > room:
+            self._meter_back(self.player)
+            self.player_win = retour.PlayerWindow(self)
+            self.player_win.lay.addWidget(self.player)
+            self.player_win.on_close = lambda: self.show_retour(False)
+            self.player_win.show()
+        self.player.show()
+        self.player.start(channel)
+
+    def _meter_back(self, player):
+        self.rig_box.removeWidget(player)
+        self.rig_panel.set_show_meter(True)
+        self.controls.panel.setFixedWidth(PANEL_W)
+        self.controls._fit_width()
+        self.refit_controls()
+
+    def _close_retour(self):
+        player, win = self.player, self.player_win
+        if not player:
+            return
+        self.swap_retour(False)                          # la camera revient toujours en grand
+        self.swap_btn.hide()
+        self.player = self.player_win = None
+        player.stop()
+        if win:
+            win.on_close = lambda: None
+            win.close()
+            win.deleteLater()
+        else:
+            player.hide()
+            self._meter_back(player)
+            player.deleteLater()
+
+    def _retour_state(self, state, info):
+        if state in ("erreur", "injoignable"):
+            self.journal.write(tr("Retour Twitch : le lecteur ne s'ouvre pas (%s)")
+                               % (info.get("texte") or tr("Twitch ne répond pas")))
+            QTimer.singleShot(0, lambda: self.show_retour(False))       # pas pendant l'appel de WebView2
+        elif state == "lecture" and not self._retour_said:
+            self._retour_said = True
+            self.journal.write(tr("Retour Twitch : lecture en cours, son coupé"))
 
     def refit_controls(self):
         """Contenu ou theme change : la hauteur normale est mesuree a nouveau."""
@@ -1591,6 +1737,9 @@ class MainWindow(QMainWindow):
             self.audio_widgets.append((name, mute, bar, gain))
             self.audio_rows.append((ch, bar))
         self._place_audio()
+        if self.player and self.player.channel != cfg["chat"].get("channel", ""):     # autre chaine
+            self._close_retour()
+            self.show_retour(False)
         QTimer.singleShot(0, self.refit_controls)
 
     def apply_appearance(self):
@@ -1602,6 +1751,7 @@ class MainWindow(QMainWindow):
         self.refresh_camera_buttons()
         if hasattr(self, "extra_buttons"):
             self.refresh_extra_buttons()
+            self.refresh_retour_buttons()
         QTimer.singleShot(0, self.refit_controls)
 
     def _extra_cfg(self, key):
@@ -2163,6 +2313,7 @@ class MainWindow(QMainWindow):
                 ev.ignore()
                 return
         save_config(self.cfg)
+        self._close_retour()
         self.watch.stop()
         self.tchat.stop()
         if self.station:

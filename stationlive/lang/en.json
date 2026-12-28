@@ -623,5 +623,16 @@
  "Twitch : la chaîne %s est en ligne": "Twitch: channel %s is online",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: the video is cut on channel %s",
  "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Nothing has been sent to Twitch for %d s: reconnecting",
- "DIRECT TERMINÉ": "STREAM ENDED"
+ "DIRECT TERMINÉ": "STREAM ENDED",
+ "Indiquez d'abord la chaîne à regarder dans Réglages > Twitch > Chaîne du tchat.": "First enter the channel to watch in Settings > Twitch > Chat channel.",
+ "Retour Twitch": "Twitch return",
+ "Retour Twitch : le lecteur ne s'ouvre pas (%s)": "Twitch return: the player does not open (%s)",
+ "Retour Twitch : lecture en cours, son coupé": "Twitch return: playing, sound muted",
+ "Retour Twitch : ouvert dans le navigateur": "Twitch return: opened in the browser",
+ "S-mètre": "S-meter",
+ "Twitch ne répond pas": "Twitch is not responding",
+ "Voir le direct comme les spectateurs, avec quelques secondes de retard": "Watch the stream as viewers see it, a few seconds late",
+ "Échanger": "Swap",
+ "Cliquez pour remettre la caméra en grand": "Click to make the camera large again",
+ "Met le retour Twitch en grand à la place de la caméra, et inversement. Le direct ne change pas.": "Shows the Twitch return large in place of the camera, and back. The stream does not change."
 }

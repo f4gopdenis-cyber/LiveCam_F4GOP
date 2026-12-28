@@ -1,5 +1,14 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.24.0 — retour du direct dans la fenêtre
+
+- Case **Postes** : le bouton **Retour Twitch** montre le direct **comme les spectateurs le voient**, à la place du S-mètre. La fréquence, le mode et le S restent affichés dessous. **S-mètre** remet le cadran et arrête la vidéo.
+- **⇄ Échanger** met le retour Twitch en grand à la place de la caméra, et la caméra en petit ; un clic sur la petite image de la caméra (ou le même bouton) les remet. Seule la fenêtre de LiveCam change, pas le direct.
+- L'image arrive avec quelques secondes de retard, et le son est coupé au départ (il se remet avec le bouton du lecteur). La chaîne est celle de **Réglages > Twitch > Chaîne du tchat** ; cela marche aussi sur un PC qui ne diffuse pas.
+- Sur un petit écran, le retour s'ouvre dans sa propre fenêtre. Sous Windows 7 et Linux, il s'ouvre dans le navigateur.
+
+*English: the new "Twitch return" button in the radio box shows your stream as viewers see it, in place of the S-meter (a few seconds late, muted at first). "Swap" makes it large in place of the camera, without changing the stream. It opens in its own window on small screens, and in the browser on Windows 7 and Linux.*
+
 ## Version 0.23.0 — alerte quand le direct coupe
 
 - Pendant le direct, LiveCam **demande à Twitch si la chaîne est vraiment en ligne** (« … en ligne ✓ » sous l'aperçu). Il suffit d'être connecté avec son propre compte, même quand le direct passe sur la chaîne d'un radio-club : c'est la chaîne indiquée dans **Réglages > Twitch > Chaîne du tchat**.
