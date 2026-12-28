@@ -111,6 +111,7 @@ class Station:
         self.encoder = None
         self.compositor = None
         self.cw = None                   # 0.19.0 : decodeur morse (garde par la fenetre principale)
+        self.tchat = None                # 0.22.0 : tchat Twitch (idem)
         self.latest = None
         self.ffmpeg = find_ffmpeg()
         self.encoders = None
@@ -372,6 +373,8 @@ class Compositor(threading.Thread):
         self.horloge_key = None
         self.morse_p = None                    # 0.19.0 : texte morse decode
         self.morse_key = None
+        self.tchat_p = None                    # 0.22.0 : message du tchat Twitch
+        self.tchat_key = None
         self.hit_boxes = {}
         self.base_boxes = {}
         self.band_h = 0
@@ -430,6 +433,27 @@ class Compositor(threading.Thread):
         self._extras()
         self._horloge(now)
         self._morse()
+        self._tchat()
+
+    def _tchat(self):
+        """0.22.0 : message du tchat Twitch choisi dans la fenetre principale."""
+        st = self.st
+        msg = st.tchat.shown() if st.tchat is not None else None
+        if msg is None:
+            self.tchat_p = None
+            return
+        try:
+            c = (st.cfg.get("images") or {}).get("tchat") or {}
+            key = (str(c), msg.id, self.band_h, extras.TOP_RESERVE[0], st.W, st.H)
+            if self.tchat_p is None or key != self.tchat_key:
+                self.tchat_key = key
+                self.tchat_p = extras.chat_patch(c, st.W, st.H, self.band_h, st.H / 1080.0,
+                                                 msg.name, msg.color, msg.text)
+        except Exception as e:
+            self.tchat_p = None
+            if not getattr(self, "_tchat_err", False):
+                self._tchat_err = True
+                st.journal.write(tr("Tchat Twitch : erreur %s") % e)
 
     def _morse(self):
         """0.19.0 : texte du decodeur morse, redessine seulement quand il change."""
@@ -697,6 +721,8 @@ class Compositor(threading.Thread):
                 self.horloge_p.blend(out)          # 0.18.0 : l'horloge aussi
             if self.morse_p is not None:
                 self.morse_p.blend(out)            # 0.19.0 : et le morse
+            if self.tchat_p is not None:
+                self.tchat_p.blend(out)            # 0.22.0 : et le message du tchat
             self._ticker(out, band)                # le bandeau defilant reste aussi pendant la pause
             self._reactions(out, band)
             for p in self.patches:
@@ -791,6 +817,8 @@ class Compositor(threading.Thread):
             self.morse_p.blend(out)
         if self.horloge_p is not None:               # 0.18.0 : horloge UTC
             self.horloge_p.blend(out)
+        if self.tchat_p is not None:                 # 0.22.0 : message du tchat Twitch
+            self.tchat_p.blend(out)
         self._ticker(out, band)
         self._reactions(out, band)
         for p in self.patches:                       # bandeau et ON AIR toujours au-dessus
@@ -860,6 +888,9 @@ class Compositor(threading.Thread):
         mp = self.morse_p
         if mp is not None:
             b["morse"] = (mp.x, mp.y, mp.src.shape[1], mp.src.shape[0])
+        cp = self.tchat_p
+        if cp is not None:
+            b["tchat"] = (cp.x, cp.y, cp.src.shape[1], cp.src.shape[0])
         return b
 
     def camera_at(self, x, y):

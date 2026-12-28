@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Fenetre principale et fenetre de reglages."""
+import html
 import os
 import sys
 import threading
@@ -8,12 +9,13 @@ import time
 import numpy as np
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
-from PySide6.QtCore import QRectF
-from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap, QTextCursor
+from PySide6.QtCore import QRectF, QSize
+from PySide6.QtGui import QColor, QCursor, QFont, QImage, QMouseEvent, QPainter, QPen, QPixmap, QTextCursor, QTextDocument, QTextOption
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-                               QPushButton, QRadioButton, QScrollArea, QSlider, QSpinBox, QTabWidget,
+                               QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QPushButton, QRadioButton, QScrollArea, QSlider, QSpinBox, QStackedWidget,
+                               QStyledItemDelegate, QTabWidget,
                                QVBoxLayout, QWidget, QColorDialog, QFileDialog, QDoubleSpinBox, QToolTip)
 
 from . import audio as audio_mod
@@ -28,7 +30,7 @@ from .extras import BUBBLE_STYLES, BUBBLE_TAILS, CORNERS, DEFAULT_CORNER, IMG_EX
 from . import cadres, emotes, morse
 from . import weather as weather_mod
 from . import updater
-from . import twitch
+from . import tchat, twitch
 from . import i18n
 from .i18n import tr
 from .theme import (CUSTOM, STREAM_BAND_BG, THEMES, apply_theme, band_color, best_text, ensure_contrast, freq_color,
@@ -195,8 +197,8 @@ class PreviewLabel(QLabel):
     0.12.0 : sur l'image d'une camera, molette = zoom (agrandir / reduire), glisser = se deplacer
     dans l'image agrandie, double-clic = retour a 100 %. Ctrl + molette zoome dans la camera incrustee.
     0.14.0 : image collee (Ctrl+V) ; les images se redimensionnent en tirant leur coin bas-droit."""
-    ORDER = ("horloge", "morse", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
-    RESIZABLE = ("horloge", "morse", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
+    ORDER = ("tchat", "horloge", "morse", "weather", "bulle", "colle", "slideshow", "logo", "pip2", "pip")    # du dessus vers le dessous
+    RESIZABLE = ("tchat", "horloge", "morse", "bulle", "colle", "logo", "slideshow")      # taille = largeur en % de la video
     GRIP = 14                                       # taille de la poignee (pixels de l'ecran)
 
     def __init__(self, win):
@@ -590,6 +592,8 @@ class PreviewLabel(QLabel):
                 tip += " · " + tr("tirer le coin pour la taille")
             if key == "colle":
                 tip += " · " + tr("clic droit pour la retirer")
+            if key == "tchat":
+                tip += " · " + tr("clic droit pour le retirer")
             if key == "horloge":
                 tip = tr("Glisser pour déplacer · molette ou coin pour la taille · double-clic pour régler "
                          "l'horloge · clic droit pour la retirer")
@@ -705,7 +709,7 @@ class PreviewLabel(QLabel):
             if c["size"] == old:
                 c["size"] = max(10, min(90, old + step))
             QToolTip.showText(self.mapToGlobal(ev.position().toPoint()), tr("Taille du texte : %d") % c["size"], self)
-        elif key in ("colle", "logo", "slideshow", "horloge", "morse"):
+        elif key in ("colle", "logo", "slideshow", "horloge", "morse", "tchat"):
             # 0.17.0 : molette = agrandir / reduire d'environ 10 % par cran, autour du milieu de l'image
             st = self.win.station
             box = st.compositor.boxes().get(key) if st and st.compositor else None
@@ -754,6 +758,10 @@ class PreviewLabel(QLabel):
         if cw_on and self.element_at(ev.pos()) == "morse":    # 0.19.2 : clic droit sur le texte morse
             a_cwclr = m.addAction(tr("Effacer le texte décodé"))
             m.addSeparator()
+        a_tchat = None
+        if self.element_at(ev.pos()) == "tchat":              # 0.22.0 : message du tchat Twitch
+            a_tchat = m.addAction(tr("Retirer le message du tchat"))
+            m.addSeparator()
         a_paste = m.addAction(tr("Coller une image (Ctrl+V)"))
         a_del = None
         if self.win.cfg["images"].get("colle", {}).get("enabled"):
@@ -776,6 +784,8 @@ class PreviewLabel(QLabel):
             self.win.paste_image()
         elif a is not None and a is a_del:
             self.win.remove_pasted_image()
+        elif a is not None and a is a_tchat:
+            self.win.tchat.hide()
         elif a is a_bulle:
             self.win.edit_bubble()
         elif a is not None and a is a_bdel:
@@ -843,6 +853,176 @@ class VolumeSlider(QSlider):
             super().wheelEvent(ev)
 
 
+class ChatDelegate(QStyledItemDelegate):
+    """0.22.0 : une ligne du tchat : heure, pseudo dans sa couleur, texte sur plusieurs lignes au besoin."""
+
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+        self.live = None                                 # numero du message affiche sur la video
+
+    def _doc(self, msg, pal):
+        base, text = pal.base().color().name(), pal.text().color().name()
+        name = ensure_contrast(msg.color or "#9146FF", base, 4.5)
+        muted = ensure_contrast("#808080", base, 4.5)
+        doc = QTextDocument()
+        doc.setDocumentMargin(3)
+        doc.setDefaultFont(self.view.font())
+        opt = QTextOption()
+        opt.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        doc.setDefaultTextOption(opt)
+        t = "<span style='color:%s'>%s</span>&nbsp; <b style='color:%s'>%s</b><span style='color:%s'> : %s</span>" % (
+            muted, time.strftime("%H:%M", time.localtime(msg.time)), name, html.escape(msg.name), text,
+            html.escape(msg.text))
+        if msg.id == self.live:
+            t += "&nbsp; <b style='color:%s'>● %s</b>" % (ensure_contrast("#9146FF", base, 4.5),
+                                                          html.escape(tr("sur la vidéo")))
+        doc.setHtml(t)
+        doc.setTextWidth(max(60, self.view.viewport().width()))
+        return doc
+
+    def sizeHint(self, option, index):
+        doc = self._doc(index.data(Qt.UserRole), self.view.palette())
+        return QSize(10, int(doc.size().height()) + 1)
+
+    def paint(self, p, option, index):
+        msg = index.data(Qt.UserRole)
+        p.save()
+        if msg.id == self.live:
+            p.fillRect(option.rect, QColor(145, 70, 255, 45))
+        p.translate(option.rect.topLeft())
+        self._doc(msg, self.view.palette()).drawContents(p)
+        p.restore()
+
+
+class ChatPanel(QWidget):
+    """0.22.0 : tchat Twitch sous l'apercu : un clic sur un message l'affiche sur la video."""
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.seen = (None, None)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(5, 5, 5, 5)
+        lay.setSpacing(4)
+        self.pages = QStackedWidget()
+        lay.addWidget(self.pages, 1)
+        # pas encore de chaine : on la demande ici
+        ask = QWidget()
+        al = QVBoxLayout(ask)
+        al.setContentsMargins(4, 4, 4, 4)
+        lab = QLabel(tr("Tapez le nom de votre chaîne Twitch pour lire son tchat ici (pas besoin de mot de passe) :"))
+        lab.setWordWrap(True)
+        al.addWidget(lab)
+        row = QHBoxLayout()
+        self.channel = QLineEdit(win.cfg["stream"]["twitch"].get("login", ""))
+        self.channel.setPlaceholderText(tr("Le nom à la fin de l'adresse twitch.tv/..."))
+        self.channel.returnPressed.connect(self.use_channel)
+        go = QPushButton(tr("Lire le tchat"))
+        go.clicked.connect(self.use_channel)
+        row.addWidget(self.channel, 1)
+        row.addWidget(go)
+        al.addLayout(row)
+        al.addStretch(1)
+        self.pages.addWidget(ask)
+        self.list = QListWidget()
+        self.list.setSelectionMode(QListWidget.NoSelection)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QListWidget.ScrollPerPixel)
+        self.list.setResizeMode(QListWidget.Adjust)
+        self.list.setMinimumHeight(20)
+        self.list.viewport().setCursor(Qt.PointingHandCursor)
+        self.delegate = ChatDelegate(self.list)
+        self.list.setItemDelegate(self.delegate)
+        self.list.itemClicked.connect(lambda it: self.show_message(it.data(Qt.UserRole)))
+        self.pages.addWidget(self.list)
+        self.foot = QWidget()
+        row = QHBoxLayout(self.foot)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.info = QLabel("")
+        self.info.setMinimumWidth(1)                     # coupe a droite, ne bloque pas la largeur
+        row.addWidget(self.info, 1)
+        self.seconds = QComboBox()
+        for s in (10, 15, 30, 60):
+            self.seconds.addItem(tr("%d secondes") % s, s)
+        self.seconds.addItem(tr("Sans limite"), 0)
+        self.seconds.setCurrentIndex(max(0, self.seconds.findData(win.cfg["chat"].get("seconds", 15))))
+        self.seconds.setToolTip(tr("Durée d'affichage d'un message sur la vidéo"))
+        self.seconds.currentIndexChanged.connect(self.set_seconds)
+        row.addWidget(self.seconds)
+        self.b_hide = QPushButton(tr("Retirer de la vidéo"))
+        self.b_hide.clicked.connect(self.hide_message)
+        row.addWidget(self.b_hide)
+        lay.addWidget(self.foot)
+
+    def use_channel(self):
+        name = tchat.channel_name(self.channel.text())
+        if not name:
+            QMessageBox.information(self, APP_NAME, tr("Ce n'est pas un nom de chaîne Twitch : des lettres, des "
+                                                       "chiffres et « _ », 25 au plus."))
+            return
+        self.win.cfg["chat"]["channel"] = name
+        save_config(self.win.cfg)
+        self.win.tchat.start(name)
+        self.refresh()
+
+    def set_seconds(self):
+        self.win.cfg["chat"]["seconds"] = self.seconds.currentData()
+        save_config(self.win.cfg)
+
+    def show_message(self, msg):
+        self.win.tchat.show(msg, self.win.cfg["chat"].get("seconds", 15))
+        self.refresh()
+
+    def hide_message(self):
+        self.win.tchat.hide()
+        self.refresh()
+
+    def refresh(self):
+        chat = self.win.tchat
+        version, state, msgs = chat.snapshot()
+        shown = chat.shown()
+        live = shown.id if shown else None
+        self.b_hide.setEnabled(live is not None)
+        if (version, live) == self.seen:
+            return
+        new_list = version != self.seen[0]
+        self.seen = (version, live)
+        self.pages.setCurrentIndex(0 if state == "off" else 1)
+        self.foot.setVisible(state != "off")
+        text = {"connecting": tr("Connexion au tchat de %s...") % chat.channel,
+                "silent": tr("Pas de réponse pour « %s » : vérifiez le nom dans Réglages > Twitch") % chat.channel,
+                "lost": tr("Tchat coupé, nouvel essai...")}.get(
+                    state, tr("Cliquez sur un message pour l'afficher sur la vidéo"))
+        self.info.setText(text)
+        self.info.setToolTip(text)
+        self.delegate.live = live
+        if new_list:
+            self._fill(msgs)
+        self.list.scheduleDelayedItemsLayout()           # « sur la vidéo » peut prendre une ligne de plus
+        self.list.viewport().update()
+
+    def _fill(self, msgs):
+        """Met la liste a jour sans tout refaire ; reste en bas si on y etait."""
+        bar = self.list.verticalScrollBar()
+        bottom = bar.value() >= bar.maximum() - 4
+        keep = {m.id for m in msgs}
+        have = set()
+        for i in range(self.list.count() - 1, -1, -1):
+            mid = self.list.item(i).data(Qt.UserRole).id
+            if mid in keep:
+                have.add(mid)
+            else:
+                self.list.takeItem(i)
+        for m in msgs:
+            if m.id not in have:
+                it = QListWidgetItem()
+                it.setData(Qt.UserRole, m)
+                self.list.addItem(it)
+        if bottom:
+            QTimer.singleShot(0, self.list.scrollToBottom)
+
+
 # =============================================================================
 # Fenetre principale
 # =============================================================================
@@ -857,6 +1037,7 @@ class MainWindow(QMainWindow):
                                      squelch=_mc.get("squelch_db", morse.SQUELCH_DB))
         self.cw.set_filter(_mc.get("filter", "moyen"))
         self.morse_win = None
+        self.tchat = tchat.Chat(journal)                  # 0.22.0 : tchat Twitch
         self.qsl_win = None
         self.seen = 0
         self.slow_since = None
@@ -905,13 +1086,18 @@ class MainWindow(QMainWindow):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setFont(mono(9))
-        self.log.setMaximumHeight(120)
-        self.log.setMinimumHeight(40)
+        # 0.22.0 : le tchat Twitch et le journal se partagent la place sous l'apercu
+        self.chat_panel = ChatPanel(self)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.chat_panel, tr("Tchat Twitch"))
+        self.tabs.addTab(self.log, tr("Journal"))
+        if not cfg["chat"].get("channel"):
+            self.tabs.setCurrentWidget(self.log)
         # 0.20.2 : sur un ecran bas, la case Twitch vient ici, a cote du journal
         self.bottom = QWidget()
         self.bottom_row = QHBoxLayout(self.bottom)
         self.bottom_row.setContentsMargins(0, 0, 0, 0)
-        self.bottom_row.addWidget(self.log, 1)
+        self.bottom_row.addWidget(self.tabs, 1)
         self.bottom.setMinimumSize(1, 40)                # ne bloque pas la reduction de la fenetre
         left.addWidget(self.bottom)
 
@@ -1101,6 +1287,7 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
+        self.tabs.setFixedHeight(max(120, min(240, int(self.height() * 0.26))))      # 0.22.0
         self.fit_controls()
 
     def fit_controls(self):
@@ -1242,6 +1429,8 @@ class MainWindow(QMainWindow):
                 QApplication.restoreOverrideCursor()
         self.station = Station(self.cfg, self.journal, self.debug)
         self.station.cw = self.cw                # 0.19.0 : le texte morse reste quand on change les reglages
+        self.station.tchat = self.tchat
+        self.tchat.start(self.cfg["chat"].get("channel", ""))
         self.station.start()
         # detection des encodeurs en arriere-plan (quelques secondes)
         threading.Thread(target=self.station.available_encoders, daemon=True).start()
@@ -1748,6 +1937,7 @@ class MainWindow(QMainWindow):
         self.seen, lines = self.journal.since(self.seen)
         for line in lines:
             self.log.appendPlainText(line)
+        self.chat_panel.refresh()
 
         # 0.19.4 : fenetre etroite : l'avertissement sur plusieurs lignes garde sa place sous l'apercu
         self.warning.setMinimumHeight(self.warning.heightForWidth(self.warning.width()) if self.warning.text() else 0)
@@ -1814,6 +2004,7 @@ class MainWindow(QMainWindow):
                 ev.ignore()
                 return
         save_config(self.cfg)
+        self.tchat.stop()
         if self.station:
             self.station.stop()
         ev.accept()
@@ -3049,6 +3240,9 @@ class SettingsDialog(QDialog):
         self.show_twitch_account()
         self.t_key.textChanged.connect(lambda _t: self.show_twitch_account())
         f.addRow(tr("Compte Twitch"), acc_row)
+        self.t_chat = QLineEdit(self.cfg["chat"].get("channel", ""))        # 0.22.0
+        self.t_chat.setPlaceholderText(tr("Nom de votre chaîne Twitch (vide = pas de tchat)"))
+        f.addRow(tr("Chaîne du tchat"), self.t_chat)
         f.addRow(tr("Serveur"), self.t_server)
         f.addRow(tr("Clé de stream"), key_row)
         f.addRow(tr("Résolution"), self.t_res)
@@ -3732,6 +3926,7 @@ class SettingsDialog(QDialog):
         st["server"] = self.t_server.text().strip()
         st["key"] = self.t_key.text().strip()
         st["twitch"] = dict(st.get("twitch") or {}, **self.tw_acc)
+        cfg["chat"]["channel"] = tchat.channel_name(self.t_chat.text())
         st["resolution"] = self.t_res.currentText()
         st["fps"] = int(self.t_fps.currentText())
         st["bitrate"] = self.t_rate.value()

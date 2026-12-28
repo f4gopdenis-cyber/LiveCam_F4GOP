@@ -16,7 +16,7 @@ CORNERS = [("haut-gauche", tr("En haut à gauche")), ("haut-droite", tr("En haut
            ("bas-gauche", tr("En bas à gauche")), ("bas-droite", tr("En bas à droite")), ("centre", tr("Au centre")),
            ("libre", tr("Libre (placé à la souris)"))]
 DEFAULT_CORNER = {"weather": "haut-gauche", "logo": "bas-droite", "slideshow": "bas-gauche", "colle": "centre",
-                  "bulle": "centre", "horloge": "bas-droite", "morse": "bas-gauche"}
+                  "bulle": "centre", "horloge": "bas-droite", "morse": "bas-gauche", "tchat": "bas-gauche"}
 
 
 def _font(px, bold=False):
@@ -955,4 +955,64 @@ def panel_patch(mc, W, H, band, s, qimg):
         p.end()
         img = out
     x, y = place(mc.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, mc.get("pos"))
+    return Patch(int(x), int(y), img)
+
+
+# ------------------------------------------------------------------ 0.22.0 : message du tchat Twitch
+def _wrap(text, font, width):
+    """Texte coupe entre les mots (ou dans un mot trop long) -> (QTextLayout, hauteur)."""
+    from PySide6.QtGui import QTextLayout, QTextOption
+    lay = QTextLayout(text, font)
+    opt = QTextOption()
+    opt.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+    lay.setTextOption(opt)
+    lay.beginLayout()
+    y = 0.0
+    while True:
+        line = lay.createLine()
+        if not line.isValid():
+            break
+        line.setLineWidth(width)
+        line.setPosition(QPointF(0, y))
+        y += line.height()
+    lay.endLayout()
+    return lay, y
+
+
+def chat_patch(c, W, H, band, s, name, color, text):
+    """Message du tchat : pseudo dans sa couleur, texte en dessous ; size = largeur en % de la video.
+    Un message tres long est ecrit plus petit pour ne pas couvrir l'image."""
+    from .theme import ensure_contrast
+    bg = "#101820"
+    width = max(80, int(W * max(10, min(90, int(c.get("size", 55)))) / 100))
+    px = width * 0.036
+    max_h = (H - band) * 0.5
+    while True:
+        bar, pad = max(3.0, px * 0.4), px * 0.8
+        tw = width - bar - 2 * pad
+        head, hh = _wrap(name, _font(px * 1.05, True), tw)
+        body, bh = _wrap(text, _font(px, True), tw)
+        h = hh + bh + px * 0.25 + 2 * pad
+        if h <= max_h or px <= 8:
+            break
+        px *= 0.93
+    img = QImage(width, int(h) + 1, QImage.Format_ARGB32_Premultiplied)
+    img.fill(Qt.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
+    p.setOpacity(max(0.1, min(1.0, int(c.get("opacity", 100)) / 100.0)))
+    box = QColor(bg)
+    box.setAlpha(225)
+    shape = QPainterPath()
+    shape.addRoundedRect(QRectF(0, 0, img.width(), img.height()), px * 0.45, px * 0.45)
+    p.setClipPath(shape)
+    p.fillRect(img.rect(), box)
+    p.fillRect(QRectF(0, 0, bar, img.height()), QColor("#9146FF"))
+    p.setPen(QColor(ensure_contrast(color or "#B98CFF", bg, 4.5)))
+    head.draw(p, QPointF(bar + pad, pad))
+    p.setPen(QColor("#FFFFFF"))
+    body.draw(p, QPointF(bar + pad, pad + hh + px * 0.25))
+    p.end()
+    x, y = place(c.get("corner", "bas-gauche"), img.width(), img.height(), W, H, band, s, c.get("pos"))
     return Patch(int(x), int(y), img)
