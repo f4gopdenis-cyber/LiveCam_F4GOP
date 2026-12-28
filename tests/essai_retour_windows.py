@@ -42,23 +42,26 @@ def play(channel, sec=25):
     return any(s == "lecture" for s, _ in seen)
 
 
-win.show(); win.move(0, 0); win.resize(1024, 1000); wait(3)
-ok = None
-for c in ("monstercat", "rifftrax", "relaxbeats", "lofigirl", "twitchgaming", "bobross", "nasa", "esl_csgo", "food"):
-    if play(c):
-        ok = c; break
-    win.show_retour(False); wait(.5)
-photo("1")
-win.show_retour(False); wait(4); print("apres S-metre, processus", procs())
-if ok:
-    win.resize(1000, 640); wait(1); print("relance", play(ok)); photo("2"); win.show_retour(False); wait(1)
-    # ouvrir et fermer vite, plusieurs fois
-    for _ in range(6):
-        win.show_retour(True); wait(.15); win.show_retour(False); wait(.05)
-    wait(3); print("apres ouvertures rapides, processus", procs())
-win.show_retour(False)
-cfg["chat"]["channel"] = "radio_club_f6kbr"; play("radio_club_f6kbr", 15); photo("3")
-win._quit_sans_question = True; win.close(); wait(4); print("apres fermeture, processus", procs())
+mode = sys.argv[1]
+win.show(); win.move(0, 0); win.resize(1500, 1000); wait(3)
+ok = "sans lecteur"
+if mode.startswith("lecteur"):
+    ok = None
+    for c in ("rifftrax", "food", "nasa", "bobross", "relaxbeats"):
+        if play(c):
+            ok = c; break
+        win.show_retour(False); wait(.5)
+    assert win.player_win is None or os.environ.get("QT_SCALE_FACTOR"), "devrait tenir dans la colonne"
+    wait(3); photo(mode); win.showMinimized(); wait(2); win.showNormal(); wait(3); photo(mode + "_restauree")
+    if mode == "lecteur_ouvert":
+        pass                                 # quitter avec le lecteur encore ouvert
+    else:
+        win.show_retour(False); wait(4); print("apres S-metre, processus", procs())
+        photo(mode + "_smetre")
+win._quit_sans_question = True; win.close(); wait(3); print("apres fermeture, processus", procs())
+print("compteurs", [(h.fn.__name__, h.count) for h in webview._Handler.alive.values()])
 log = config.crash_log_path()
 if os.path.exists(log): print(open(log, encoding="utf-8").read())
-print("LECTEUR", "OK" if ok else "ECHEC"); sys.stdout.flush(); os._exit(0 if ok else 1)
+print("LECTEUR", mode, "OK" if ok else "ECHEC"); sys.stdout.flush()
+if "brutal" in mode: os._exit(0 if ok else 1)
+sys.exit(0 if ok else 1)

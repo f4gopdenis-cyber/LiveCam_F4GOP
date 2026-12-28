@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   lecteur:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,13 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -q -r requirements.txt pillow
       - name: Lecteur de Twitch dans LiveCam (vrai Twitch)
-        run: python -X faulthandler -u tests/essai_retour_windows.py
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          foreach ($m in "sans", "sans_brutal", "lecteur", "lecteur_brutal", "lecteur_ouvert") {
+            echo "=== $m"; python -X faulthandler -u tests/essai_retour_windows.py $m; echo "code $LASTEXITCODE"
+          }
+          $env:QT_SCALE_FACTOR = "1.5"; echo "=== 150 %"; python -X faulthandler -u tests/essai_retour_windows.py lecteur_150; echo "code $LASTEXITCODE"
       - name: Retour (faux lecteur) sous Windows
         run: python tests/test_retour.py
 

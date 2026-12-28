@@ -133,6 +133,7 @@ class WebView:
         self.size = size
         self.on_message, self.on_error, self.on_link = on_message, on_error, on_link
         self.closed = False
+        self._tokens = []                                # (numero de la fonction pour se desabonner, jeton)
         self.env = self.controller = self.web = None
         self._done = _Handler(IID_ENV_DONE, self._env_ready, result=True)
         _check(_loader().CreateCoreWebView2EnvironmentWithOptions(None, data_dir, None, self._done.ptr), "WebView2")
@@ -170,12 +171,11 @@ class WebView:
         _check(_call(controller, 25, (ctypes.POINTER(ctypes.c_void_p),), ctypes.byref(web)), "WebView2")
         self.web = web.value
         self.resize(*self.size)
-        token = ctypes.c_longlong()
         event = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_longlong))
         self._msg = _Handler(IID_MESSAGE, self._message)
-        _check(_call(self.web, 34, event, self._msg.ptr, ctypes.byref(token)), "WebView2")
+        self._subscribe(34, event, self._msg)
         self._link = _Handler(IID_NEW_WINDOW, self._new_window)
-        _check(_call(self.web, 44, event, self._link.ptr, ctypes.byref(token)), "WebView2")
+        self._subscribe(44, event, self._link)
         # la page vient d'un dossier local, mais avec une vraie adresse https : le lecteur de Twitch la demande
         web3 = ctypes.c_void_p()
         iid = ctypes.create_string_buffer(uuid.UUID(IID_WEBVIEW_3).bytes_le, 16)
@@ -187,6 +187,11 @@ class WebView:
         finally:
             _release(web3.value)
         _check(_call(self.web, 5, (ctypes.c_wchar_p,), "https://%s/%s" % (self.host, self.page)), "WebView2")
+
+    def _subscribe(self, index, types, handler):
+        token = ctypes.c_longlong()
+        _check(_call(self.web, index, types, handler.ptr, ctypes.byref(token)), "WebView2")
+        self._tokens.append((index + 1, token.value))
 
     def _message(self, sender, args):
         out = ctypes.c_void_p()
@@ -214,6 +219,9 @@ class WebView:
     def close(self):
         """Arrete la page : plus de video recue, plus de travail pour le PC."""
         self.closed = True
+        if self.web:
+            for index, token in self._tokens:
+                _call(self.web, index, (ctypes.c_longlong,), token)
         if self.controller:
             _call(self.controller, 24)
         for p in (self.web, self.controller, self.env):
