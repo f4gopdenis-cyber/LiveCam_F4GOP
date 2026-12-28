@@ -1,0 +1,38 @@
+# Essai avec le vrai Twitch (a retirer avant de fusionner sur main)
+name: Essai Twitch
+on:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+jobs:
+  twitch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q certifi
+      - run: |
+          python - <<'FIN'
+          import sys, time
+          sys.path.insert(0, ".")
+          from stationlive import cat, tchat, twitch
+          def essai(nom, f):
+              try:
+                  print(nom, ":", f(), flush=True)
+              except twitch.TwitchError as e:
+                  print(nom, ": refus", e.status, e.message, flush=True)
+          essai("faux identifiant", lambda: sorted(twitch.start_device("x" * 30)))
+          dev = twitch.start_device(twitch.CLIENT_ID)
+          print("vrai identifiant :", sorted(dev), dev["verification_uri"].split("?")[0], dev["interval"], dev["expires_in"])
+          print("en attente d'accord :", twitch.poll_token(twitch.CLIENT_ID, dev["device_code"]) is None)
+          essai("envoi sans compte", lambda: twitch._post_message(twitch.CLIENT_ID, "x" * 30, {"user_id": "1", "login": "a"}, "", "essai"))
+          c = tchat.Chat(cat.Journal())
+          c.start("f4denisgop61")
+          t = time.time()
+          while time.time() - t < 20 and c.state != "on":
+              time.sleep(0.2)
+          print("f4denisgop61 :", c.state)
+          FIN
