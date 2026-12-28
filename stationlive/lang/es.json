@@ -433,7 +433,6 @@
  "Résolution": "Resolución",
  "Scène": "Escena",
  "Se connecter à Twitch": "Conectarse a Twitch",
- "Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Conectarse a Twitch: inicie sesión en la página de Twitch (usuario y contraseña) y haga clic en «Copiar» junto a la clave: LiveCam la rellena solo.\nLa clave también se puede pegar a mano (Twitch > Panel de control del creador > Configuración > Transmisión).\nSin tarjeta gráfica reconocida: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 posible, 6000 kbps.",
  "Se déconnecter": "Desconectarse",
  "Se déconnecter du compte Twitch ? La clé de stream reste enregistrée.": "¿Desconectarse de la cuenta de Twitch? La clave de transmisión sigue guardada.",
  "Serveur": "Servidor",
@@ -607,5 +606,6 @@
  "Message non envoyé à Twitch : %s": "Mensaje no enviado a Twitch: %s",
  "compte Twitch non connecté": "cuenta de Twitch no conectada",
  "message refusé par Twitch": "mensaje rechazado por Twitch",
- "chaîne « %s » introuvable": "canal «%s» no encontrado"
+ "chaîne « %s » introuvable": "canal «%s» no encontrado",
+ "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Conectarse a Twitch: LiveCam muestra un código, usted lo acepta en la página de Twitch y la clave de transmisión se rellena sola.\nLa clave también se puede pegar a mano (Twitch > Panel de control del creador > Configuración > Transmisión).\nSin tarjeta gráfica reconocida: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 posible, 6000 kbps."
 }

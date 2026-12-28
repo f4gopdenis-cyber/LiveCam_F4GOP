@@ -953,6 +953,8 @@ class ChatPanel(QWidget):
         self.b_own = QPushButton(tr("Afficher"))
         self.b_own.setToolTip(self.own.toolTip())
         self.b_own.setEnabled(False)
+        # 0.22.2 : le curseur reste dans la ligne ; sinon le message suivant se tapait dans la liste des durees
+        self.b_own.setFocusPolicy(Qt.NoFocus)
         self.b_own.clicked.connect(self.show_own)
         self.own.textChanged.connect(lambda t: self.b_own.setEnabled(bool(t.strip())))
         row.addWidget(self.b_own)
@@ -1000,6 +1002,7 @@ class ChatPanel(QWidget):
         text = " ".join(self.own.text().split())
         if text:
             self.own.clear()
+            self.own.setFocus()
             self.show_message(self.win.tchat.add_own(self.win.cfg.get("callsign") or "LiveCam", text))
             if self.send.isVisibleTo(self) and self.send.isChecked():
                 self.send_to_twitch(text)
@@ -3317,8 +3320,8 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Débit vidéo"), self.t_rate)
         f.addRow(tr("Encodeur"), self.t_enc)
         f.addRow(tr("Préréglage x264"), self.t_preset)
-        tip = QLabel(tr("Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), "
-                        "puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\n"
+        tip = QLabel(tr("Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la "
+                        "clé de stream se remplit toute seule.\n"
                         "La clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\n"
                      "Sans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\n"
                      "Avec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps."))

@@ -19,8 +19,8 @@ import urllib.request
 from . import netssl
 from .i18n import tr
 
-# Client ID de l'application « LiveCam F4GOP » déclarée par F4GOP sur dev.twitch.tv (type Public).
-CLIENT_ID = ""
+# Client ID de l'application déclarée par F4GOP sur dev.twitch.tv (type Public : pas un secret).
+CLIENT_ID = "9r62hpzi5ctsfqoyah0qvi6bebxshs"
 SCOPES = "channel:read:stream_key user:write:chat"
 ID_URL = "https://id.twitch.tv/oauth2"
 API_URL = "https://api.twitch.tv/helix"

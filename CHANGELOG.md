@@ -1,5 +1,13 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.22.2 — écrire dans le tchat Twitch
+
+- Onglet **Tchat Twitch** : la case **+ Twitch** envoie aussi votre message dans le **tchat Twitch**. La première fois, LiveCam affiche un code et ouvre la page de Twitch pour connecter votre compte ; LiveCam ne voit jamais le mot de passe.
+- Réglages > Twitch : **Se connecter à Twitch** remplit maintenant la **clé de stream** toute seule, sans la copier.
+- Après un clic sur **Afficher**, on peut taper tout de suite le message suivant. Avant, le clavier passait à la liste des durées : le deuxième message ne s'écrivait pas et la durée pouvait changer toute seule.
+
+*English: tick "+ Twitch" to send your message to your Twitch chat as well (sign in once on Twitch's own page). Signing in also fills in the stream key by itself. After clicking Show you can type the next message right away. Before, the keyboard went to the duration list, so the second message was not typed and the duration could change by itself.*
+
 ## Version 0.22.1 — écrire son message sur la vidéo
 
 - Dans l'onglet **Tchat Twitch**, une ligne permet d'**écrire son propre message** et de l'afficher sur la vidéo, avec son indicatif, comme un message du tchat. Ça marche aussi sans chaîne réglée.

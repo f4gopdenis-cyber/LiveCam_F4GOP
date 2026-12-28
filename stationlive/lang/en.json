@@ -433,7 +433,6 @@
  "Résolution": "Resolution",
  "Scène": "Scene",
  "Se connecter à Twitch": "Log in to Twitch",
- "Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Log in to Twitch: log in on the Twitch page (username and password), then click \"Copy\" next to the key: LiveCam fills it in by itself.\nThe key can also be pasted by hand (Twitch > Creator Dashboard > Settings > Stream).\nWithout a recognised graphics card: 1280x720, 30 fps, 4500 kbps, veryfast.\nWith NVENC / AMF / QuickSync: 1920x1080 possible, 6000 kbps.",
  "Se déconnecter": "Log out",
  "Se déconnecter du compte Twitch ? La clé de stream reste enregistrée.": "Log out of the Twitch account? The stream key stays saved.",
  "Serveur": "Server",
@@ -607,5 +606,6 @@
  "Message non envoyé à Twitch : %s": "Message not sent to Twitch: %s",
  "compte Twitch non connecté": "Twitch account not connected",
  "message refusé par Twitch": "message refused by Twitch",
- "chaîne « %s » introuvable": "channel “%s” not found"
+ "chaîne « %s » introuvable": "channel “%s” not found",
+ "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Sign in to Twitch: LiveCam shows a code, you accept it on Twitch's page, and the stream key fills in by itself.\nThe key can also be pasted by hand (Twitch > Creator Dashboard > Settings > Stream).\nWithout a recognised graphics card: 1280x720, 30 fps, 4500 kbps, veryfast.\nWith NVENC / AMF / QuickSync: 1920x1080 possible, 6000 kbps."
 }

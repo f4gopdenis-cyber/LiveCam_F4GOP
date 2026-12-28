@@ -181,6 +181,16 @@ def test_window(fake):
     QTest.keyClick(panel.own, Qt.Key_Return)
     assert panel.own.text() == "" and not panel.b_own.isEnabled()
     assert until(lambda: "tchat" in comp.boxes(), step=step)
+    # 0.22.2 : au bouton, deux messages de suite sans recliquer dans la ligne
+    QTest.mouseClick(panel.own, Qt.LeftButton)
+    for text in ("un", "Sans micro"):
+        for ch in text:
+            QTest.keyClick(app.focusWidget(), ch)
+        assert panel.own.text() == text, (panel.own.text(), app.focusWidget())
+        QTest.mouseClick(panel.b_own, Qt.LeftButton)
+        assert win.tchat.shown().text == text and cfg["chat"]["seconds"] == 15
+    panel.own.setText("QRT dans 5 minutes")
+    panel.show_own()
     m = win.tchat.shown()
     assert (m.name, m.text) == (cfg["callsign"], "QRT dans 5 minutes")
     panel.b_hide.click()

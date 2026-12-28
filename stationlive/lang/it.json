@@ -433,7 +433,6 @@
  "Résolution": "Risoluzione",
  "Scène": "Scena",
  "Se connecter à Twitch": "Accedi a Twitch",
- "Se connecter à Twitch : connectez-vous sur la page de Twitch (identifiant et mot de passe), puis cliquez sur « Copier » à côté de la clé : LiveCam la remplit tout seul.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Accedi a Twitch: accedete alla pagina di Twitch (nome utente e password), poi cliccate su «Copia» accanto alla chiave: LiveCam la inserisce da solo.\nLa chiave può anche essere incollata a mano (Twitch > Dashboard creator > Impostazioni > Streaming).\nSenza scheda grafica riconosciuta: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 possibile, 6000 kbps.",
  "Se déconnecter": "Esci",
  "Se déconnecter du compte Twitch ? La clé de stream reste enregistrée.": "Uscire dall'account Twitch? La chiave di streaming resta salvata.",
  "Serveur": "Server",
@@ -607,5 +606,6 @@
  "Message non envoyé à Twitch : %s": "Messaggio non inviato a Twitch: %s",
  "compte Twitch non connecté": "account Twitch non collegato",
  "message refusé par Twitch": "messaggio rifiutato da Twitch",
- "chaîne « %s » introuvable": "canale «%s» non trovato"
+ "chaîne « %s » introuvable": "canale «%s» non trovato",
+ "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Accedere a Twitch: LiveCam mostra un codice, lo accettate sulla pagina di Twitch e la chiave di streaming si compila da sola.\nLa chiave può anche essere incollata a mano (Twitch > Dashboard creator > Impostazioni > Streaming).\nSenza scheda grafica riconosciuta: 1280x720, 30 fps, 4500 kbps, veryfast.\nCon NVENC / AMF / QuickSync: 1920x1080 possibile, 6000 kbps."
 }
