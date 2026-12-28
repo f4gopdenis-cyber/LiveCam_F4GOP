@@ -207,13 +207,14 @@ def test_window():
     until(lambda: False, 1.2, step)
     ONLINE["v"] = False
     assert until(lambda: win.cut_bar.isVisible(), step=step)
-    assert "radio_club_f6kbr" in win.cut_lbl.text() and beeps == [1]
+    assert win.cut_lbl.text() == "DIRECT TERMINÉ" and "hors ligne" in win.status.text() and beeps == [1]
+    assert win.status.text().startswith("DIRECT TERMINÉ")
     shot("2_direct_coupe.png")
     win.cut_btn.click()
     assert enc.resumed == 1 and not win.cut_bar.isVisible()
     # coupure vue par LiveCam lui-meme, puis reprise : pas de fausse alerte pendant le retard de Twitch
     enc.stats.update(state="reconnexion", restarts=1)
-    assert until(lambda: "essaie de reprendre" in win.cut_lbl.text() and win.cut_bar.isVisible(), step=step)
+    assert until(lambda: win.cut_lbl.text() == "DIRECT TERMINÉ" and win.cut_bar.isVisible(), step=step)
     shot("3_reconnexion.png")
     enc.stats["state"] = "en direct"
     assert until(lambda: not win.cut_bar.isVisible(), step=step)

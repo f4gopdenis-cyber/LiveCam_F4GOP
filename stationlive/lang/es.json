@@ -613,17 +613,15 @@
  "REPRENDRE LE DIRECT": "REANUDAR EL DIRECTO",
  "Refait la connexion avec Twitch": "Vuelve a conectar con Twitch",
  "Reprise du direct demandée": "Reanudación del directo solicitada",
- "DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.": "DIRECTO CORTADO: conexión con Twitch perdida. LiveCam intenta reanudar solo.",
- "DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.": "DIRECTO CORTADO: el vídeo ya no se ve en el canal %s.",
  "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "El canal %s no está en línea en Twitch: compruebe la clave de transmisión y el nombre del canal en Ajustes > Twitch.",
  "%s en ligne ✓": "%s en línea ✓",
  "%s : attente de Twitch...": "%s: esperando a Twitch...",
- "%s COUPÉE": "%s CORTADO",
  "%s hors ligne": "%s sin conexión",
  "%s : Twitch ne répond pas": "%s: Twitch no responde",
  "%s : connectez-vous à Twitch pour le retour": "%s: conéctese a Twitch para comprobarlo",
  "Retour de la chaîne %s impossible : %s": "No se puede comprobar el canal %s: %s",
  "Twitch : la chaîne %s est en ligne": "Twitch: el canal %s está en línea",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: el vídeo está cortado en el canal %s",
- "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "No sale nada hacia Twitch desde hace %d s: nueva conexión"
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "No sale nada hacia Twitch desde hace %d s: nueva conexión",
+ "DIRECT TERMINÉ": "DIRECTO TERMINADO"
 }

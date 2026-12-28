@@ -3,7 +3,7 @@
 ## Version 0.23.0 — alerte quand le direct coupe
 
 - Pendant le direct, LiveCam **demande à Twitch si la chaîne est vraiment en ligne** (« … en ligne ✓ » sous l'aperçu). Il suffit d'être connecté avec son propre compte, même quand le direct passe sur la chaîne d'un radio-club : c'est la chaîne indiquée dans **Réglages > Twitch > Chaîne du tchat**.
-- Si la vidéo est coupée, un **bandeau rouge** s'affiche avec un son, et le bouton **REPRENDRE LE DIRECT** refait la connexion. Twitch signale une coupure avec une ou deux minutes de retard.
+- Si la vidéo est coupée, un **bandeau rouge « DIRECT TERMINÉ »** s'affiche avec un son, et le bouton **REPRENDRE LE DIRECT** refait la connexion ; le bandeau part quand le direct reprend. Twitch signale une coupure avec une ou deux minutes de retard.
 - Quand Internet se bloque, LiveCam restait « EN DIRECT » alors que plus rien ne partait. Il s'en aperçoit maintenant en une quinzaine de secondes et **reprend tout seul**.
 
 *English: while streaming, LiveCam now asks Twitch whether the channel is really online (your own account is enough, even on a club's channel). If the video is cut, a red bar and a sound warn you, with a button to resume. A frozen connection is now detected in about 15 seconds and restarted automatically.*

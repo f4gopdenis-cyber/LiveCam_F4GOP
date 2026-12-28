@@ -613,17 +613,15 @@
  "REPRENDRE LE DIRECT": "RESUME THE STREAM",
  "Refait la connexion avec Twitch": "Reconnects to Twitch",
  "Reprise du direct demandée": "Stream resume requested",
- "DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.": "STREAM CUT: connection to Twitch lost. LiveCam is trying to resume by itself.",
- "DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.": "STREAM CUT: the video is no longer showing on channel %s.",
  "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "Channel %s is not online on Twitch: check the stream key and the channel name in Settings > Twitch.",
  "%s en ligne ✓": "%s online ✓",
  "%s : attente de Twitch...": "%s: waiting for Twitch...",
- "%s COUPÉE": "%s CUT",
  "%s hors ligne": "%s offline",
  "%s : Twitch ne répond pas": "%s: Twitch not responding",
  "%s : connectez-vous à Twitch pour le retour": "%s: log in to Twitch to check it",
  "Retour de la chaîne %s impossible : %s": "Cannot check channel %s: %s",
  "Twitch : la chaîne %s est en ligne": "Twitch: channel %s is online",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: the video is cut on channel %s",
- "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Nothing has been sent to Twitch for %d s: reconnecting"
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Nothing has been sent to Twitch for %d s: reconnecting",
+ "DIRECT TERMINÉ": "STREAM ENDED"
 }

@@ -613,17 +613,15 @@
  "REPRENDRE LE DIRECT": "STREAM FORTSETZEN",
  "Refait la connexion avec Twitch": "Stellt die Verbindung zu Twitch neu her",
  "Reprise du direct demandée": "Fortsetzen des Streams angefordert",
- "DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.": "STREAM UNTERBROCHEN: Verbindung zu Twitch verloren. LiveCam versucht, von selbst fortzufahren.",
- "DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.": "STREAM UNTERBROCHEN: Das Video läuft nicht mehr auf dem Kanal %s.",
  "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "Der Kanal %s ist auf Twitch nicht online: Prüfen Sie den Streamschlüssel und den Kanalnamen unter Einstellungen > Twitch.",
  "%s en ligne ✓": "%s online ✓",
  "%s : attente de Twitch...": "%s: Warten auf Twitch...",
- "%s COUPÉE": "%s UNTERBROCHEN",
  "%s hors ligne": "%s offline",
  "%s : Twitch ne répond pas": "%s: Twitch antwortet nicht",
  "%s : connectez-vous à Twitch pour le retour": "%s: zur Kontrolle bei Twitch anmelden",
  "Retour de la chaîne %s impossible : %s": "Kanal %s kann nicht geprüft werden: %s",
  "Twitch : la chaîne %s est en ligne": "Twitch: Kanal %s ist online",
  "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: Das Video ist auf dem Kanal %s unterbrochen",
- "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Seit %d s geht nichts mehr an Twitch: neue Verbindung"
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Seit %d s geht nichts mehr an Twitch: neue Verbindung",
+ "DIRECT TERMINÉ": "STREAM BEENDET"
 }

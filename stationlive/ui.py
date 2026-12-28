@@ -1935,10 +1935,8 @@ class MainWindow(QMainWindow):
             self.resumed = st["restarts"]
             w.grace()
         text = ""
-        if lost:
-            text = tr("DIRECT COUPÉ : connexion avec Twitch perdue. LiveCam essaie de reprendre tout seul.")
-        elif w.state == "cut":
-            text = tr("DIRECT COUPÉ : la vidéo ne passe plus sur la chaîne %s.") % w.channel
+        if lost or w.state == "cut":
+            text = tr("DIRECT TERMINÉ")
         elif w.state == "never":
             text = tr("La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la "
                       "chaîne dans Réglages > Twitch.") % w.channel
@@ -1950,7 +1948,7 @@ class MainWindow(QMainWindow):
             self.cut_lbl.setText(text)
             self.cut_bar.setVisible(bool(text))
         return {"on": tr("%s en ligne ✓"), "wait": tr("%s : attente de Twitch..."),
-                "cut": tr("%s COUPÉE"), "never": tr("%s hors ligne"), "unknown": tr("%s : Twitch ne répond pas"),
+                "cut": tr("%s hors ligne"), "never": tr("%s hors ligne"), "unknown": tr("%s : Twitch ne répond pas"),
                 "account": tr("%s : connectez-vous à Twitch pour le retour")}.get(w.state, "%s") % w.channel
 
     def end_watch(self):
@@ -2130,6 +2128,8 @@ class MainWindow(QMainWindow):
         label = {"en direct": tr("EN DIRECT"), "connexion": tr("CONNEXION..."),
                  "reconnexion": tr("RECONNEXION...")}.get(st["state"], st["state"].upper())
         chan = self.check_cut(enc)
+        if self.watch.state == "cut":                    # LiveCam envoie, mais la chaine est coupee
+            label = tr("DIRECT TERMINÉ")
         self.status.setText(tr("%s  %02d:%02d:%02d  |  %d kbps  |  %.0f i/s  |  vitesse %.2fx  |  %s") % (
             label, dur // 3600, dur // 60 % 60, dur % 60, st["bitrate"], st["fps"], st["speed"],
             ENCODER_NAMES.get(enc.encoder, enc.encoder)))
