@@ -14,6 +14,7 @@ from .config import app_dir
 from .cadence import FrameQueue
 from .i18n import tr
 
+STALL = 15          # 0.23.0 : secondes sans image envoyee avant de refaire la connexion
 HW_ENCODERS = ["h264_nvenc", "h264_amf", "h264_qsv"]
 ENCODER_NAMES = {
     "libx264": tr("x264 (processeur)"),
@@ -128,6 +129,8 @@ class Encoder:
         self.sock_lock = threading.Lock()
         self.live = False
         self.proc = None
+        self._resume = False
+        self._progress = None                # heure de la derniere image envoyee (None : pas encore)
         self.stats = {"state": "arrete", "fps": 0.0, "bitrate": 0.0, "speed": 0.0,
                       "drop": 0, "dup": 0, "since": 0.0, "restarts": 0, "frames": 0}
 
@@ -154,6 +157,27 @@ class Encoder:
         self.live = False
         self._kill()
         self.stats["state"] = "arrete"
+
+    def resume(self):
+        """0.23.0 : refait tout de suite la connexion avec Twitch (bouton « Reprendre le direct »)."""
+        self._resume = True
+        p = self.proc
+        if self.live and p and p.poll() is None:
+            p.kill()                         # sans attendre : FFmpeg peut etre bloque sur le reseau
+
+    def _wait(self, proc):
+        """Attend la fin de FFmpeg. Quand Internet coupe, il peut rester bloque plusieurs minutes sans
+        erreur, alors que plus rien n'arrive sur Twitch : on l'arrete, le direct reprend ensuite."""
+        while True:
+            try:
+                return proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                if self.live and self.target.startswith("rtmp") and self._progress is not None \
+                        and time.monotonic() - self._progress > STALL:
+                    self.journal.write(tr("Plus rien ne part vers Twitch depuis %d s : nouvelle connexion") % STALL)
+                    self._resume = True
+                    proc.kill()
+                    return proc.wait()
 
     def _kill(self):
         with self.sock_lock:
@@ -226,10 +250,11 @@ class Encoder:
     def _supervise(self):
         while self.live:
             self.stats["state"] = "connexion"
+            self._resume = False
             code, last_lines = self._run_once()
             if not self.live:
                 break
-            if is_fatal(last_lines):
+            if is_fatal(last_lines) and not self._resume:
                 self.error = "\n".join(last_lines[-4:])
                 self.journal.write(tr("Erreur de FFmpeg qui ne se reglera pas en reessayant : direct arrete"))
                 self.live = False
@@ -237,10 +262,12 @@ class Encoder:
                 return
             self.stats["restarts"] += 1
             self.stats["state"] = "reconnexion"
+            if self._resume:
+                continue
             self.journal.write(tr("Diffusion interrompue (code %s) : %s") % (code, " | ".join(last_lines[-3:]) or "?"))
             self.journal.write(tr("Nouvelle tentative dans 3 s..."))
             for _ in range(30):
-                if not self.live:
+                if not self.live or self._resume:
                     break
                 time.sleep(0.1)
         if self.stats["state"] != "erreur":
@@ -259,6 +286,7 @@ class Encoder:
             return None, [str(e)]
         proc = self.proc
         lines = []
+        self._progress = None
         self.t_video0 = None        # remis a zero AVANT de lancer le fil video (sinon blocage)
         threading.Thread(target=self._read_stderr, args=(proc, lines), daemon=True).start()
         threading.Thread(target=self._write_video, args=(proc,), daemon=True).start()
@@ -282,7 +310,7 @@ class Encoder:
                 break
             except OSError:
                 time.sleep(0.2)
-        code = proc.wait()
+        code = self._wait(proc)
         with self.sock_lock:
             if self.sock:
                 try:
@@ -331,8 +359,13 @@ class Encoder:
                     continue
                 m = RE_STATS.search(line)
                 if m:
+                    if proc is not self.proc:        # derniers mots d'un FFmpeg deja remplace
+                        continue
+                    n = int(m.group(1))
+                    if n > 0 and (self._progress is None or n != self.stats["frames"]):
+                        self._progress = time.monotonic()
                     self.stats["state"] = "en direct"
-                    self.stats["frames"] = int(m.group(1))
+                    self.stats["frames"] = n
                     self.stats["fps"] = float(m.group(2))
                     self.stats["bitrate"] = float(m.group(3)) if m.group(3) else 0.0
                     self.stats["speed"] = 0.0 if m.group(4) == "N/A" else float(m.group(4))

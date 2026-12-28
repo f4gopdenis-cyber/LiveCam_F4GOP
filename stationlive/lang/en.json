@@ -609,5 +609,19 @@
  "Se connecter à Twitch : LiveCam affiche un code, vous l'acceptez sur la page de Twitch, et la clé de stream se remplit toute seule.\nLa clé peut aussi être collée à la main (Twitch > Tableau de bord créateur > Paramètres > Stream).\nSans carte graphique reconnue : 1280x720, 30 i/s, 4500 kbps, veryfast.\nAvec NVENC / AMF / QuickSync : 1920x1080 possible, 6000 kbps.": "Sign in to Twitch: LiveCam shows a code, you accept it on Twitch's page, and the stream key fills in by itself.\nThe key can also be pasted by hand (Twitch > Creator Dashboard > Settings > Stream).\nWithout a recognised graphics card: 1280x720, 30 fps, 4500 kbps, veryfast.\nWith NVENC / AMF / QuickSync: 1920x1080 possible, 6000 kbps.",
  "La clé de stream enregistrée n'est pas celle du compte %s.\n\nLa remplacer ? Répondez Non si vos directs passent sur une autre chaîne (radio-club...).": "The saved stream key is not the one of account %s.\n\nReplace it? Answer No if you stream to another channel (radio club...).",
  "Envoyé dans le tchat de %s ✓": "Sent to %s's chat ✓",
- "Envoyer aussi votre message dans le tchat de %s": "Also send your message to %s's chat"
+ "Envoyer aussi votre message dans le tchat de %s": "Also send your message to %s's chat",
+ "REPRENDRE LE DIRECT": "RESUME THE STREAM",
+ "Refait la connexion avec Twitch": "Reconnects to Twitch",
+ "Reprise du direct demandée": "Stream resume requested",
+ "La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom de la chaîne dans Réglages > Twitch.": "Channel %s is not online on Twitch: check the stream key and the channel name in Settings > Twitch.",
+ "%s en ligne ✓": "%s online ✓",
+ "%s : attente de Twitch...": "%s: waiting for Twitch...",
+ "%s hors ligne": "%s offline",
+ "%s : Twitch ne répond pas": "%s: Twitch not responding",
+ "%s : connectez-vous à Twitch pour le retour": "%s: log in to Twitch to check it",
+ "Retour de la chaîne %s impossible : %s": "Cannot check channel %s: %s",
+ "Twitch : la chaîne %s est en ligne": "Twitch: channel %s is online",
+ "Twitch : la vidéo est coupée sur la chaîne %s": "Twitch: the video is cut on channel %s",
+ "Plus rien ne part vers Twitch depuis %d s : nouvelle connexion": "Nothing has been sent to Twitch for %d s: reconnecting",
+ "DIRECT TERMINÉ": "STREAM ENDED"
 }

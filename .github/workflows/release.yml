@@ -69,6 +69,8 @@ jobs:
         run: python tests/test_twitch.py | tee twitch.log && grep -q "TWITCH OK" twitch.log
       - name: Tchat Twitch (faux serveur)
         run: python tests/test_tchat.py | tee tchat.log && grep -q "TCHAT OK" tchat.log
+      - name: Alerte quand le direct coupe (faux Twitch)
+        run: python tests/test_coupure.py | tee coupure.log && grep -q "COUPURE OK" coupure.log
 
   linux:
     needs: tests

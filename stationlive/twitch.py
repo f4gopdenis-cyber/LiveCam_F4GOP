@@ -146,8 +146,8 @@ def can_send(cfg):
     return bool(client_id(cfg) and (cfg["stream"].get("twitch") or {}).get("refresh"))
 
 
-def send_chat(cfg, channel, text):
-    """0.22.1 : envoie text dans le tchat de channel ("" = sa propre chaine), avec le compte connecte.
+def _with_token(cfg, call):
+    """call(cid, jeton d'acces, tw) avec le compte connecte ; jeton renouvele s'il a expire (4 h).
     Les reglages sont a enregistrer ensuite (le jeton de renouvellement a pu changer)."""
     with _LOCK:
         tw = cfg["stream"].get("twitch") or {}
@@ -157,13 +157,25 @@ def send_chat(cfg, channel, text):
         fresh = _ACCESS["refresh"] != tw["refresh"]
         token = _renew(cid, tw) if fresh else _ACCESS["token"]
         try:
-            res = _post_message(cid, token, tw, channel, text)
+            return call(cid, token, tw)
         except TwitchError as e:
             if e.status != 401 or fresh:
                 raise
-            res = _post_message(cid, _renew(cid, tw), tw, channel, text)      # jeton d'acces expire (4 h)
-        if not res.get("is_sent"):
-            raise TwitchError((res.get("drop_reason") or {}).get("message") or tr("message refusé par Twitch"))
+            return call(cid, _renew(cid, tw), tw)
+
+
+def send_chat(cfg, channel, text):
+    """0.22.1 : envoie text dans le tchat de channel ("" = sa propre chaine), avec le compte connecte."""
+    res = _with_token(cfg, lambda cid, token, tw: _post_message(cid, token, tw, channel, text))
+    if not res.get("is_sent"):
+        raise TwitchError((res.get("drop_reason") or {}).get("message") or tr("message refusé par Twitch"))
+
+
+def is_online(cfg, channel):
+    """0.23.0 : cette chaine (la sienne ou une autre) est-elle en direct sur Twitch ?"""
+    url = API_URL + "/streams?user_login=" + urllib.parse.quote(channel)
+    data = _with_token(cfg, lambda cid, token, tw: _call(url, token=token, cid=cid)).get("data") or []
+    return any(s.get("type") == "live" for s in data)
 
 
 def _post_message(cid, token, tw, channel, text):
