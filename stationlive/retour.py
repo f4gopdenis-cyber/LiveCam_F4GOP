@@ -24,7 +24,7 @@ s.src = "https://player.twitch.tv/js/embed/v1.js";
 s.onerror = function () { dire("injoignable"); };
 s.onload = function () {
   var P = Twitch.Player;
-  var p = new P("lecteur", {channel: %s, parent: [location.hostname], width: "100%%", height: "100%%",
+  var p = window.lecteurTwitch = new P("lecteur", {channel: %s, parent: [location.hostname], width: "100%%", height: "100%%",
                             autoplay: true, muted: true});
   p.addEventListener(P.READY, function () { dire("pret"); });
   p.addEventListener(P.PLAYING, function () { dire("lecture"); });
@@ -33,7 +33,7 @@ s.onload = function () {
   p.addEventListener(P.PLAYBACK_BLOCKED, function () { dire("bloque"); });
   setInterval(function () {
     var v = p.getPlaybackStats ? p.getPlaybackStats() : {};
-    dire("mesures", {retard: v.hlsLatencyBroadcaster, image: v.videoResolution, debit: v.playbackRate});
+    dire("mesures", {retard: v.hlsLatencyBroadcaster, image: v.videoResolution, debit: v.playbackRate, pause: p.isPaused()});
   }, 5000);
 };
 document.head.appendChild(s);
@@ -112,6 +112,8 @@ class Player(QWidget):
         super().showEvent(ev)
         if self.view:
             self.view.set_visible(True)
+            # Twitch met en pause un lecteur cache (fenetre reduite dans la barre des taches)
+            self.view.run("window.lecteurTwitch && window.lecteurTwitch.play();")
 
     def hideEvent(self, ev):
         super().hideEvent(ev)

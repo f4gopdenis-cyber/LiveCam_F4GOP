@@ -31,8 +31,12 @@ def procs():
     return subprocess.run(["tasklist", "/FI", "IMAGENAME eq msedgewebview2.exe"], capture_output=True, text=True).stdout.count("msedgewebview2")
 
 
+SEEN = []
+
+
 def play(channel, sec=25):
-    seen = []
+    seen = SEEN
+    seen.clear()
     cfg["chat"]["channel"] = channel
     win.show_retour(True)
     old = win.player.on_state
@@ -52,7 +56,7 @@ if mode.startswith("lecteur"):
             ok = c; break
         win.show_retour(False); wait(.5)
     assert win.player_win is None or os.environ.get("QT_SCALE_FACTOR"), "devrait tenir dans la colonne"
-    wait(3); photo(mode); win.showMinimized(); wait(2); win.showNormal(); wait(3); photo(mode + "_restauree")
+    wait(3); photo(mode); win.showMinimized(); wait(2); win.showNormal(); wait(11); print("apres retour de la barre des taches", SEEN[-1]); assert SEEN[-1][1].get("pause") is False; photo(mode + "_restauree")
     if mode == "lecteur_ouvert":
         pass                                 # quitter avec le lecteur encore ouvert
     else:

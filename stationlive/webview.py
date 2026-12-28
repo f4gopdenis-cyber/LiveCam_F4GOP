@@ -216,6 +216,10 @@ class WebView:
         if self.controller:
             _call(self.controller, 4, (ctypes.c_int,), int(bool(on)))
 
+    def run(self, script):
+        if self.web:
+            _call(self.web, 29, (ctypes.c_wchar_p, ctypes.c_void_p), script, None)
+
     def close(self):
         """Arrete la page : plus de video recue, plus de travail pour le PC."""
         self.closed = True
