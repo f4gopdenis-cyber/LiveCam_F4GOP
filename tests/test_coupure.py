@@ -1,5 +1,5 @@
-"""0.23.0 : alerte quand le direct coupe : retour de la chaine (faux Twitch), bandeau rouge, bouton
-« Reprendre », et connexion bloquee sans erreur (vrai FFmpeg vers un faux serveur mis en pause)."""
+"""0.23.0 : alerte quand le direct coupe : retour de la chaine (faux Twitch), ligne d'etat
+(sans bandeau depuis la 0.24.1), et connexion bloquee sans erreur (vrai FFmpeg vers un faux serveur mis en pause)."""
 import os
 import signal
 import subprocess
@@ -132,10 +132,6 @@ def test_stall():
         srv.wait()
         srv2 = server()
         assert until(lambda: enc.stats["state"] == "en direct" and enc.stats["frames"] > 30, 25), enc.stats
-        # bouton : nouvelle connexion tout de suite
-        n = enc.stats["restarts"]
-        enc.resume()
-        assert until(lambda: enc.stats["restarts"] > n, 3)
     finally:
         stop.set()
         enc.stop()
@@ -169,14 +165,11 @@ def test_window():
     win.show()
 
     class Enc:
-        encoder, error, resumed = "libx264", None, 0
+        encoder, error = "libx264", None
 
         def __init__(self):
             self.stats = {"state": "en direct", "fps": 30.0, "bitrate": 4500.0, "speed": 1.0, "drop": 0, "dup": 0,
                           "since": time.time() - 754, "restarts": 0, "frames": 900}
-
-        def resume(self):
-            self.resumed += 1
 
         def stop(self):
             pass
@@ -202,46 +195,35 @@ def test_window():
     win.toggle_live()
     enc = win.station.encoder
     assert until(lambda: "radio_club_f6kbr en ligne" in win.status.text(), step=step), win.status.text()
-    assert not win.cut_bar.isVisible()
     shot("1_en_ligne.png")
     until(lambda: False, 1.2, step)
     ONLINE["v"] = False
-    assert until(lambda: win.cut_bar.isVisible(), step=step)
-    assert win.cut_lbl.text() == "DIRECT TERMINÉ" and "hors ligne" in win.status.text() and beeps == [1]
-    assert win.status.text().startswith("DIRECT TERMINÉ")
-    shot("2_direct_coupe.png")
-    win.cut_btn.click()
-    assert enc.resumed == 1 and not win.cut_bar.isVisible()
-    # coupure vue par LiveCam lui-meme, puis reprise : pas de fausse alerte pendant le retard de Twitch
+    assert until(lambda: "hors ligne" in win.status.text(), step=step)
+    assert win.status.text().startswith("EN DIRECT")
+    # 0.24.1 : plus de bandeau rouge, de bouton ni de son
+    from PySide6.QtWidgets import QPushButton
+    assert not hasattr(win, "cut_bar") and not beeps
+    assert not [b for b in win.findChildren(QPushButton) if "REPRENDRE" in b.text()]
+    shot("2_hors_ligne.png")
+    # coupure vue par LiveCam lui-meme : il se reconnecte seul ; ensuite, on attend Twitch
     enc.stats.update(state="reconnexion", restarts=1)
-    assert until(lambda: win.cut_lbl.text() == "DIRECT TERMINÉ" and win.cut_bar.isVisible(), step=step)
-    shot("3_reconnexion.png")
+    assert until(lambda: "RECONNEXION" in win.status.text(), step=step)
     enc.stats["state"] = "en direct"
-    assert until(lambda: not win.cut_bar.isVisible(), step=step)
     until(lambda: False, 0.5, step)
-    assert not win.cut_bar.isVisible() and "attente" in win.status.text()
+    assert "attente" in win.status.text()
     ONLINE["v"] = True
     assert until(lambda: "en ligne" in win.status.text(), step=step)
-    assert len(beeps) == 2
-    # petite fenetre : le bandeau ne bloque pas la reduction
-    ONLINE["v"] = False
-    assert until(lambda: win.cut_bar.isVisible(), step=step)
-    win.resize(640, 480)
-    until(lambda: False, 0.4, step)
-    assert win.width() <= 760 and win.cut_btn.isVisible(), win.width()
-    shot("4_petite_fenetre.png")
     win.toggle_live()
-    assert not win.cut_bar.isVisible() and win.watch.state == "off"
+    assert win.watch.state == "off" and not beeps
     # test de bande passante : la chaine n'est jamais en ligne, donc pas de verification
     cfg["stream"]["bandwidth_test"] = True
     win.toggle_live()
     assert win.watch.state == "off"
     until(lambda: False, 0.4, step)
-    assert not win.cut_bar.isVisible()
     win.toggle_live()
     win._quit_sans_question = True
     win.close()
-    print("3. bandeau rouge et bouton")
+    print("3. ligne d'etat, sans bandeau ni son")
 
 
 if __name__ == "__main__":

@@ -105,3 +105,6 @@ class Watch:
             self.journal.write(tr("Twitch : la chaîne %s est en ligne") % self.channel)
         elif self.state == "cut":
             self.journal.write(tr("Twitch : la vidéo est coupée sur la chaîne %s") % self.channel)
+        elif self.state == "never":
+            self.journal.write(tr("La chaîne %s n'est pas en ligne sur Twitch : vérifiez la clé de stream et le nom "
+                                  "de la chaîne dans Réglages > Twitch.") % self.channel)
