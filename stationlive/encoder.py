@@ -158,13 +158,6 @@ class Encoder:
         self._kill()
         self.stats["state"] = "arrete"
 
-    def resume(self):
-        """0.23.0 : refait tout de suite la connexion avec Twitch (bouton « Reprendre le direct »)."""
-        self._resume = True
-        p = self.proc
-        if self.live and p and p.poll() is None:
-            p.kill()                         # sans attendre : FFmpeg peut etre bloque sur le reseau
-
     def _wait(self, proc):
         """Attend la fin de FFmpeg. Quand Internet coupe, il peut rester bloque plusieurs minutes sans
         erreur, alors que plus rien n'arrive sur Twitch : on l'arrete, le direct reprend ensuite."""

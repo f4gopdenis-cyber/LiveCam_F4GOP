@@ -1,5 +1,11 @@
 # Historique des versions — LiveCam F4GOP (anciennement Station Live F4GOP)
 
+## Version 0.24.1 — plus de bandeau rouge
+
+- Le bandeau rouge « DIRECT TERMINÉ » et son bouton « REPRENDRE LE DIRECT » sont **retirés**, avec le son qui les accompagnait. L'état de la chaîne reste affiché sous l'aperçu (« … en ligne ✓ »), et LiveCam se reconnecte toujours tout seul après une coupure Internet.
+
+*English: the red "Stream ended" bar, its resume button and its sound are gone. The channel state is still shown under the preview, and LiveCam still reconnects by itself after an Internet cut.*
+
 ## Version 0.24.0 — retour du direct dans la fenêtre
 
 - Case **Postes** : le bouton **Retour Twitch** montre le direct **comme les spectateurs le voient**, à la place du S-mètre. La fréquence, le mode et le S restent affichés dessous. **S-mètre** remet le cadran et arrête la vidéo.
